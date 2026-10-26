@@ -44,9 +44,9 @@
 
 /* ---------- floating "+" (app/player/index.tsx fab) — sits above the bar ---------- */
 .fab {
-  position: fixed; z-index: 41; right: 20px; bottom: calc(92px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 41; right: 20px; bottom: calc(108px + env(safe-area-inset-bottom));
   width: 54px; height: 54px; border-radius: 27px; background: var(--accent); color: var(--accent-text);
   display: grid; place-items: center; font-weight: 700; font-size: 26px; line-height: 28px;
   box-shadow: 0 10px 24px rgba(0,0,0,0.25);
 }
-@media (min-width: 680px) { .fab { right: 32px; } }
+@media (min-width: 780px) { .fab { right: 32px; } }

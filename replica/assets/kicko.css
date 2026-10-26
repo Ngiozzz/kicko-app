@@ -310,12 +310,12 @@ svg { flex-shrink: 0; display: block; }
 .legal a { font-weight: 700; font-size: 13.5px; color: var(--accent); }
 
 /* ---------- FLOATING BOTTOM NAV (new design, shared by public + player) ----------
-   Icons only on phones; icon + name side by side from 680px wide. */
+   Icons only on phones; icon + name side by side from 780px wide. */
 .float-nav {
   position: fixed; z-index: 40;
   left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
   display: flex; justify-content: space-around; align-items: center; gap: 4px;
-  padding: 6px;
+  padding: 8px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill);
   box-shadow: 0 12px 32px rgba(30,33,38,0.18), 0 2px 6px rgba(30,33,38,0.08);
 }
@@ -323,7 +323,7 @@ html.dark .float-nav { box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
 
 .nav-item {
   position: relative; display: flex; align-items: center; justify-content: center;
-  height: 48px; min-width: 48px; padding: 0 12px; border-radius: var(--radius-pill);
+  height: 60px; min-width: 60px; padding: 0 14px; border-radius: var(--radius-pill);
   color: var(--text-soft); transition: background-color .2s ease, color .2s ease, padding .25s ease;
 }
 .nav-item:hover { color: var(--text); }
@@ -332,20 +332,23 @@ html.dark .float-nav { box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
 /* the name: hidden (zero width) on phones, slides out beside the icon when wider */
 .nav-label {
   max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
-  font-weight: 600; font-size: 13.5px;
+  font-weight: 600; font-size: 15px;
   transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease;
 }
-.nav-badge { position: absolute; top: 6px; right: 6px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 3px; background: var(--danger); color: #fff; font-weight: 700; font-size: 9px; display: grid; place-items: center; }
+.nav-badge { position: absolute; top: 8px; right: 8px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 3px; background: var(--danger); color: #fff; font-weight: 700; font-size: 9px; display: grid; place-items: center; }
 
-@media (min-width: 680px) {
+/* very small phones: a little tighter so 5 items still fit */
+@media (max-width: 380px) { .nav-item { min-width: 54px; height: 56px; padding: 0 10px; } }
+
+@media (min-width: 780px) {
   /* wide enough: shrink-wrap the bar and centre it, names appear */
   .float-nav { left: 50%; right: auto; transform: translateX(-50%); justify-content: center; }
-  .nav-item { padding: 0 16px; }
-  .nav-label { max-width: 140px; opacity: 1; margin-left: 8px; }
+  .nav-item { padding: 0 20px; }
+  .nav-label { max-width: 160px; opacity: 1; margin-left: 10px; }
   .nav-item[aria-current="page"] .nav-label { font-weight: 700; }
 }
 
 /* public pages: the "Create account" item stands out like the old nav button */
 .nav-item.cta { color: var(--accent); }
 .nav-item.cta[aria-current="page"] { color: var(--accent-text); }
-@media (min-width: 680px) { .nav-item.cta { border: 1.5px solid var(--accent); } }
+@media (min-width: 780px) { .nav-item.cta { border: 1.5px solid var(--accent); } }
