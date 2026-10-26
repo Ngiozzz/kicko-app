@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<script src="../assets/venue.js"></script>
+</head>
+<!-- app/player/explore/[id].tsx — open with ?id=<venue id> (add &open=1 to arrive set to an open match session) -->
+<body data-section="player" data-nav="explore" data-title="Venue">
+<main class="p-content"><div id="venue"></div></main>
+<script>KVenue.mount('venue', { mode: 'player' });</script>
+</body>
+</html>

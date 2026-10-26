@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  .new-btn { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 11px 18px; font-weight: 700; font-size: 13.5px; flex-shrink: 0; }
+  .list-row.lg { border-radius: var(--radius-lg); }
+  .list-row.lg .row-thumb { width: 52px; height: 52px; border-radius: 12px; background: var(--surface-2); }
+  .list-row.lg .row-thumb .grad { background: var(--accent-soft); }
+  .list-row.lg .sport-badge { background: var(--surface); bottom: 3px; right: 3px; width: 18px; height: 18px; }
+  .list-row.lg .row-title { font-size: 14.5px; }
+  .list-row.lg .row-detail { color: var(--text); font-weight: 400; font-size: 12.5px; margin-top: 3px; }
+  .join { font-weight: 600; font-size: 13px; color: var(--accent); }
+  .empty-ring.flat { width: 56px; height: 56px; background: var(--surface-2); font-size: 24px; }
+</style>
+</head>
+<!-- app/player/sessions/index.tsx -->
+<body data-section="player" data-nav="sessions" data-title="Open Sessions">
+<main class="p-content">
+  <div class="head-row" style="margin-bottom:24px">
+    <p class="muted" style="max-width:560px;font-size:14px;line-height:20px">Games and bookings other players have opened up — join directly, no invite needed.</p>
+    <a class="new-btn" href="session-new.html">+ Session</a>
+  </div>
+  <div id="rows"></div>
+</main>
+<script>
+const now = Date.now();
+const sessions = K.DB.sessions.filter((s) => s.is_open && (s.phase === 'joining' || s.phase === 'paying') && K.date(s.start_at).getTime() > now).map((s) => {
+  const v = K.venue(s.venue_id);
+  const n = K.sessionAccepted(s.id).length;
+  const f = s.format ? K.formatLabel(v.sport, s.format) : null;
+  return { href: `session.html?id=${s.id}`, v, start: K.date(s.start_at), kind: f ? `Open · ${f}` : 'Open session', detail: `${n} player${n === 1 ? '' : 's'} joined so far · ${K.kes(s.total_cost)} total` };
+});
+const splits = K.DB.bookings.filter((b) => b.booking_type === 'split' && b.is_open && b.status === 'pending_payment').map((b) => {
+  const v = K.venue(b.venue_id);
+  const parts = K.DB.booking_participants.filter((p) => p.booking_id === b.id);
+  const open = parts.filter((p) => p.status === 'open').length;
+  return { href: `booking.html?id=${b.id}`, v, start: K.date(b.start_at), kind: `Open ${parts.length === 2 ? 'singles' : 'doubles'}`, detail: `${open} spot${open === 1 ? '' : 's'} left · ${K.kes(Math.round(b.total_amount / parts.length))} each` };
+});
+const rows = [...sessions, ...splits].sort((a, b) => a.start - b.start);
+K.put('rows', rows.length ? rows.map((r) => `
+  <a class="list-row lg" href="${r.href}">
+    <div class="row-info">
+      <div class="row-thumb">${r.v.photos[0] ? K.thumb(r.v) : '<div class="grad"></div>'}<span class="sport-badge">${K.sportIcon(r.v.sport, 12)}</span></div>
+      <div style="flex:1;min-width:0">
+        <div class="row-title-line"><span class="row-title">${K.esc(r.v.name)}</span><span class="kind-tag session">${K.esc(r.kind)}</span></div>
+        <p class="row-meta">${K.dayTime(r.start)} · ${K.esc(r.v.location)}</p>
+        <p class="row-detail">${r.detail}</p>
+      </div>
+    </div>
+    <span class="join">Join →</span>
+  </a>`).join('') : `
+  <div class="empty-state">
+    <div class="empty-ring flat">🌐</div>
+    <p class="empty-title">No open games right now</p>
+    <p class="empty-body" style="max-width:420px">When someone marks a match session or split booking "open," it'll show up here for anyone to join. Start your own from Explore.</p>
+    <a class="empty-cta" href="explore.html">Explore venues →</a>
+  </div>`);
+</script>
+</body>
+</html>

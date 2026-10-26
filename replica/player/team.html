@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/player/teams/[id].tsx */
+  .t-title { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .t-title h2 { font-family: var(--serif); font-weight: 700; font-size: 26px; color: var(--text); }
+  .t-sub { font-size: 13.5px; color: var(--text-soft); margin-bottom: 4px; text-transform: capitalize; }
+  .t-card { flex: 1 1 0; min-width: 300px; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; margin-top: 20px; }
+  .v-main .t-card { max-width: 480px; }
+  @media (max-width: 767px) { .t-card { min-width: 0; max-width: none; flex-basis: 100%; } }
+  .t-card-t { font-weight: 600; font-size: 14px; color: var(--text); margin-bottom: 14px; }
+  .inv { display: flex; gap: 10px; }
+  .inv .f-input { flex: 1; }
+  .t-btn { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 13px 20px; font-weight: 700; font-size: 13.5px; text-align: center; }
+  .t-btn.outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .t-btn.grow { flex: 1; }
+  .hint { font-size: 12px; line-height: 17px; color: var(--text-soft); margin-top: 10px; }
+  .m-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .m-av { width: 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); display: grid; place-items: center; font-family: var(--serif); font-weight: 500; font-size: 14px; color: var(--accent); flex-shrink: 0; }
+  .m-name { font-weight: 500; font-size: 13.5px; color: var(--text); }
+  .m-name small { font-weight: 700; font-size: 10.5px; color: var(--accent); text-transform: uppercase; }
+  .m-status { font-size: 12px; color: var(--text-soft); margin-top: 2px; }
+  .remove { font-weight: 600; font-size: 12.5px; color: var(--danger); }
+</style>
+</head>
+<!-- app/player/teams/[id].tsx — open with ?id=<team id> (t-301 you captain, t-302 you're invited) -->
+<body data-section="player" data-nav="teams" data-title="Team">
+<main class="p-content"><div class="v-layout" id="page"></div></main>
+<script>
+const me = K.me('player');
+const t = K.team(K.param('id')) || K.team('t-301');
+const members = K.DB.team_members.filter((m) => m.team_id === t.id && m.status !== 'removed' && m.status !== 'declined');
+const mine = members.find((m) => m.user_id === me.id) || null;
+const isCaptain = t.captain_id === me.id;
+const gone = new Set();
+
+function render() {
+  const list = members.filter((m) => !gone.has(m.id));
+  K.put('page', `
+    <div class="v-main">
+      <div class="t-title">${t.sport ? K.sportIcon(t.sport, 22) : ''}<h2>${K.esc(t.name)}</h2></div>
+      <p class="t-sub">${t.sport || 'No sport set'}</p>
+      ${mine?.status === 'invited' ? `<div class="t-card"><p class="t-card-t">You've been invited to join this team</p><div class="inv"><button class="t-btn grow">Accept</button><button class="t-btn outline grow">Decline</button></div></div>` : ''}
+      ${isCaptain ? `<div class="t-card"><p class="t-card-t">Invite a player by phone</p><div class="inv"><input class="f-input" placeholder="+254 7XX XXX XXX"><button class="t-btn">Invite</button></div><p class="hint">They'll need a Kicko account already — invite by the phone number they signed up with.</p></div>` : ''}
+    </div>
+    <aside class="t-card">
+      <p class="t-card-t">Roster (${list.length})</p>
+      ${list.map((m) => {
+        const u = K.user(m.user_id);
+        const canRemove = m.role !== 'captain' && (isCaptain || m.user_id === me.id);
+        return `<div class="m-row"><span class="m-av">${K.initial(u.name)}</span>
+          <div style="flex:1;min-width:0"><p class="m-name">${K.esc(u.name)} ${m.role === 'captain' ? '<small>Captain</small>' : ''}</p><p class="m-status">${m.status === 'invited' ? 'Invited — awaiting response' : 'Member'}</p></div>
+          ${canRemove ? `<button class="remove" data-remove="${m.id}">${m.user_id === me.id ? 'Leave' : 'Remove'}</button>` : ''}</div>`;
+      }).join('')}
+    </aside>`);
+}
+document.addEventListener('click', (e) => { const r = e.target.closest('[data-remove]'); if (r) { gone.add(r.dataset.remove); render(); } });
+render();
+</script>
+</body>
+</html>

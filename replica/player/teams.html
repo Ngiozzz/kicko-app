@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/player/teams/index.tsx */
+  .new-btn { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 11px 18px; font-weight: 700; font-size: 13.5px; flex-shrink: 0; }
+  .t-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 20px; max-width: 480px; }
+  .sport-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sport-chip { display: flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 8px 13px; font-weight: 500; font-size: 12.5px; color: var(--text-soft); }
+  .sport-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .list-row.lg { border-radius: var(--radius-lg); }
+  .t-thumb { width: 44px; height: 44px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; flex-shrink: 0; font-size: 18px; }
+  .row-meta { text-transform: capitalize; }
+  .role-tag { font-weight: 700; font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; color: var(--text-soft); background: var(--surface-2); padding: 4px 9px; border-radius: var(--radius-pill); }
+  .role-tag.pending { color: var(--accent); background: var(--accent-soft); }
+</style>
+</head>
+<!-- app/player/teams/index.tsx -->
+<body data-section="player" data-nav="teams" data-title="Teams">
+<main class="p-content">
+  <div class="head-row" style="margin-bottom:24px">
+    <p class="muted" style="max-width:520px;font-size:14px;line-height:20px">Build a roster once, reuse it to register for tournaments and play together.</p>
+    <button class="new-btn" data-new>+ New team</button>
+  </div>
+  <div id="form"></div>
+  <div id="rows"></div>
+</main>
+<script>
+const me = K.me('player');
+const SPORTS = ['football', 'basketball', 'tennis', 'padel', 'volleyball', 'rugby'];
+const st = { creating: false, sport: null };
+const mine = K.DB.team_members
+  .filter((m) => m.user_id === me.id && m.status !== 'removed' && m.status !== 'declined')
+  .map((m) => ({ ...K.team(m.team_id), my_role: m.role, my_status: m.status }));
+
+function render() {
+  document.querySelector('[data-new]').textContent = st.creating ? 'Cancel' : '+ New team';
+  K.put('form', st.creating ? `<div class="t-form">
+    <p class="f-label" style="margin-top:0">Team name</p><input class="f-input" placeholder="e.g. Nyali Sevens">
+    <p class="f-label" style="margin-top:14px">Sport (optional)</p>
+    <div class="sport-row">${SPORTS.map((s) => `<button class="sport-chip${st.sport === s ? ' active' : ''}" data-sport="${s}">${K.sportIcon(s, 16)}${K.cap(s)}</button>`).join('')}</div>
+    <button class="book-btn" style="padding:13px 0">Create team</button></div>` : '');
+  K.put('rows', mine.length ? mine.map((t) => `
+    <a class="list-row lg" href="team.html?id=${t.id}">
+      <div class="row-info"><div class="t-thumb">${t.sport ? K.sportIcon(t.sport, 22) : '👥'}</div>
+        <div style="flex:1;min-width:0"><p class="row-title">${K.esc(t.name)}</p><p class="row-meta">${t.sport || 'No sport set'}</p></div></div>
+      ${t.my_status === 'invited' ? '<span class="role-tag pending">Invited</span>' : `<span class="role-tag">${t.my_role === 'captain' ? 'Captain' : 'Member'}</span>`}
+    </a>`).join('') : st.creating ? '' : `
+    <div class="empty-state"><div class="empty-ring" style="width:56px;height:56px;background:var(--surface-2);font-size:24px">👥</div>
+      <p class="empty-title">No teams yet</p><p class="empty-body" style="max-width:420px">Create a team to build a roster you can reuse for tournaments and group play.</p></div>`);
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-new]')) { st.creating = !st.creating; render(); }
+  const sp = e.target.closest('[data-sport]');
+  if (sp) { st.sport = st.sport === sp.dataset.sport ? null : sp.dataset.sport; render(); }
+});
+render();
+</script>
+</body>
+</html>

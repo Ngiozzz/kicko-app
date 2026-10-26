@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/player/bookings/[id].tsx */
+  .title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+  .title-row h2 { font-family: var(--serif); font-weight: 700; font-size: 26px; color: var(--text); }
+  .format-tag { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--accent); background: var(--accent-soft); padding: 4px 9px; border-radius: var(--radius-pill); }
+  .sub { font-size: 13.5px; color: var(--text-soft); margin-bottom: 4px; }
+  .reason { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-top: 20px; }
+  .reason-l { font-weight: 700; font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--danger); margin-bottom: 6px; }
+  .reason-t { font-size: 13px; line-height: 19px; color: var(--text); }
+  .rebook { display: inline-block; margin-top: 24px; font-weight: 600; font-size: 13.5px; color: var(--accent); text-decoration: underline; }
+  .d-card { flex: 1 1 0; min-width: 300px; max-width: 380px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; }
+  @media (max-width: 767px) { .d-card { min-width: 0; max-width: none; flex-basis: 100%; } }
+  .d-card .breakdown { margin-top: 20px; }
+  .d-btn { display: flex; width: 100%; justify-content: center; margin-top: 20px; background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 13px 0; font-weight: 700; font-size: 13.5px; }
+  .d-btn.danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+  .d-btn.outline { background: transparent; border: 1.5px solid var(--border); color: var(--text); }
+  .invite-row { display: flex; gap: 10px; margin-top: 20px; }
+  .invite-row .d-btn { margin-top: 0; }
+  .parts { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .parts-t { font-weight: 600; font-size: 12.5px; color: var(--text-soft); margin-bottom: 10px; }
+  .part { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; }
+  .part-n { font-weight: 500; font-size: 13.5px; color: var(--text); }
+  .part-n small { font-size: 11px; color: var(--text-soft); }
+  .part-s { font-size: 12.5px; color: var(--text-soft); text-align: right; }
+  .stk-inline { margin-top: 20px; text-align: center; }
+</style>
+</head>
+<!-- app/player/bookings/[id].tsx — open with ?id=<booking id> -->
+<body data-section="player" data-nav="bookings" data-title="Booking">
+<main class="p-content"><div class="v-layout" id="page"></div></main>
+
+<script>
+const me = K.me('player');
+const b = K.booking(K.param('id')) || K.booking('b-1002');
+const v = K.venue(b.venue_id);
+const parts = K.DB.booking_participants.filter((p) => p.booking_id === b.id);
+const mine = parts.find((p) => p.user_id === me.id) || null;
+const isSplit = b.booking_type === 'split';
+const isOrganizer = b.player_id === me.id;
+const st = { stage: 'idle', phone: '', error: '' };
+
+function badge() {
+  if (b.status === 'cancelled') return ['bad', `Cancelled${b.refund_pct ? ` · ${b.refund_pct}% refunded` : ''}`];
+  if (b.status === 'completed') return ['good', 'Completed'];
+  if (b.payment_status === 'paid') return ['good', 'Confirmed'];
+  return ['warn', 'Awaiting payment'];
+}
+
+function render() {
+  const [tone, label] = badge();
+  const start = K.date(b.start_at), end = K.date(b.end_at);
+  const canCancel = (b.status === 'pending_payment' || b.status === 'confirmed') && (!isSplit || isOrganizer);
+  const canRespond = isSplit && mine?.status === 'invited';
+  const canPay = isSplit && b.status === 'pending_payment' && mine?.status === 'accepted' && !mine.paid;
+  const canClaim = isSplit && !mine && parts.some((p) => p.status === 'open');
+
+  let pay = '';
+  if (canPay && st.stage === 'idle') pay = `
+    <p class="f-label" style="margin-top:20px">Your share: ${K.kes(mine.share_amount)}</p>
+    <input class="f-input" data-phone placeholder="+254 7XX XXX XXX" value="${K.esc(st.phone)}">
+    ${st.error ? `<p class="form-err">${st.error}</p>` : ''}
+    <button class="d-btn" data-pay>Pay my share with M-Pesa</button>`;
+  if (canPay && st.stage === 'stk') pay = `<div class="stk-inline"><p class="stk-body">Check <strong>${K.esc(st.phone)}</strong> and enter your M-Pesa PIN to pay <strong>${K.kes(mine.share_amount)}</strong>.</p><button class="link-btn" data-confirm>Simulate M-Pesa confirmation →</button></div>`;
+  if (st.stage === 'paid') pay = '<p class="note" style="margin-top:16px">✅ Your share is paid.</p>';
+
+  K.put('page', `
+    <div class="v-main">
+      <div class="title-row">${K.sportIcon(v.sport, 22)}<h2>${K.esc(v.name)}</h2>${b.format ? `<span class="format-tag">${K.esc(K.formatLabel(v.sport, b.format))}</span>` : ''}</div>
+      <p class="sub">${K.esc(v.location)}</p>
+      <p class="sub">${start.toLocaleString('en-KE', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })} – ${K.time(end)}</p>
+      ${b.status === 'cancelled' ? `<div class="reason"><p class="reason-l">Cancelled</p><p class="reason-t">${b.cancelled_at ? K.dayTime(K.date(b.cancelled_at)) : ''}${b.refund_amount ? ` — ${K.kes(b.refund_amount)} refunded (${b.refund_pct}% of the venue rate, per the cancellation policy).` : ' — no refund was due at the time of cancellation.'}</p></div>` : ''}
+      <a class="rebook" href="venue.html?id=${v.id}">Book ${K.esc(v.name)} again →</a>
+    </div>
+    <aside class="d-card">
+      <p class="card-title">Booking details</p>
+      <span class="badge ${tone}">${label}</span>
+      <div class="breakdown">
+        <div class="b-row"><span>Slot (1 hr)${b.is_walk_in ? ' · walk-in' : ''}</span><span>${K.kes(b.subtotal)}</span></div>
+        <div class="b-row"><span>Booking fee</span><span>${K.kes(b.service_fee)}</span></div>
+        <div class="b-row total"><span>${isSplit ? `Total (split ${parts.length} ways)` : 'Total paid'}</span><span>${K.kes(b.total_amount)}</span></div>
+      </div>
+      ${isSplit ? `<div class="parts">
+        <p class="parts-t">${parts.length === 2 ? 'Singles' : 'Doubles'} — who's playing${b.is_open ? ' (open to the public)' : ''}</p>
+        ${parts.map((p) => `<div class="part"><span class="part-n">${p.status === 'open' ? 'Open spot — anyone can claim it' : K.esc(K.user(p.user_id).name)} ${p.is_organizer ? '<small>Organizer</small>' : ''}</span>
+          <span class="part-s">${p.status === 'open' ? 'Waiting for a player' : p.status === 'invited' ? 'Invited' : p.status === 'declined' ? 'Declined' : p.paid || (p === mine && st.stage === 'paid') ? 'Paid' : 'Accepted — awaiting payment'}</span></div>`).join('')}
+      </div>` : ''}
+      ${canClaim ? '<button class="d-btn">Claim this spot</button>' : ''}
+      ${canRespond ? '<div class="invite-row"><button class="d-btn">Accept</button><button class="d-btn outline">Decline</button></div>' : ''}
+      ${pay}
+      ${canCancel ? '<button class="d-btn danger" data-cancel>Cancel booking</button>' : ''}
+    </aside>`);
+}
+document.addEventListener('input', (e) => { if (e.target.matches('[data-phone]')) st.phone = e.target.value; });
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-pay]')) { if (!st.phone.trim()) st.error = 'Enter the phone number to receive the M-Pesa prompt on.'; else { st.error = ''; st.stage = 'stk'; } render(); }
+  if (e.target.closest('[data-confirm]')) { st.stage = 'paid'; render(); }
+  if (e.target.closest('[data-cancel]')) e.target.closest('[data-cancel]').textContent = 'Cancelled (demo)';
+});
+render();
+</script>
+</body>
+</html>

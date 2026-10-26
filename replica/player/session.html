@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/player/sessions/[id].tsx */
+  .s-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+  .s-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .s-title h2 { font-family: var(--serif); font-weight: 700; font-size: 24px; color: var(--text); }
+  .format-tag { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--accent); background: var(--accent-soft); padding: 4px 9px; border-radius: var(--radius-pill); }
+  .s-sub { font-size: 13.5px; color: var(--text-soft); margin-top: 4px; }
+  .cancel-btn { border: 1px solid var(--danger); border-radius: var(--radius-pill); padding: 8px 16px; font-weight: 600; font-size: 12.5px; color: var(--danger); }
+
+  .banner { display: flex; align-items: center; gap: 18px; background-color: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; margin-bottom: 18px; overflow: hidden;
+    background-image: repeating-linear-gradient(-45deg, var(--surface-2) 0px, var(--surface-2) 1px, transparent 1px, transparent 22px); }
+  .banner-l { font-weight: 600; font-size: 13.5px; color: var(--text); margin-bottom: 8px; }
+  .track { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+  .fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 1s linear; }
+  .urgent .fill { background: var(--danger); }
+  .clock { display: flex; flex-direction: column; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px 18px; min-width: 118px; }
+  .clock-l { font-weight: 700; font-size: 9.5px; letter-spacing: .8px; color: var(--text-soft); margin-bottom: 3px; }
+  .clock-t { font-weight: 700; font-size: 26px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .urgent .clock { border-color: var(--danger); } .urgent .clock-l, .urgent .clock-t { color: var(--danger); }
+
+  .s-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 18px; }
+  .s-card-t { font-family: var(--serif); font-weight: 500; font-size: 16px; color: var(--text); margin-bottom: 14px; }
+  .s-price { font-family: var(--serif); font-weight: 700; font-size: 24px; color: var(--text); margin-bottom: 14px; }
+  .link-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+  .link-l { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-soft); margin-bottom: 3px; }
+  .link-v { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .copy-btn { background: var(--accent-soft); border-radius: var(--radius-pill); padding: 8px 14px; font-weight: 700; font-size: 12px; color: var(--accent); flex-shrink: 0; }
+  .row-btns { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .s-btn { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 13px 18px; font-weight: 700; font-size: 13.5px; text-align: center; }
+  .s-btn.outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .s-btn.grow { flex: 1; min-width: 140px; }
+  .s-btn[disabled] { opacity: .4; }
+  .s-input { flex: 1; min-width: 180px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 14px; color: var(--text); outline: none; }
+  .s-input.block { width: 100%; margin-bottom: 14px; }
+  .link-action { display: inline-block; font-weight: 600; font-size: 12.5px; color: var(--accent); margin-top: 14px; }
+  .s-body { font-size: 13px; line-height: 19px; color: var(--text-soft); text-align: center; margin-bottom: 14px; }
+  .s-body strong { color: var(--text); }
+
+  .roster { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .side { flex: 1 0 300px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: var(--radius-lg); padding: 20px; }
+  .side.away { border-top-color: var(--text-soft); }
+  .side-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .side-b { width: 26px; height: 26px; border-radius: 13px; background: var(--accent-soft); display: grid; place-items: center; font-weight: 700; font-size: 11.5px; color: var(--text); }
+  .away .side-b { background: var(--surface-2); }
+  .side-t { font-family: var(--serif); font-weight: 500; font-size: 15px; color: var(--text); }
+  .vs { align-self: center; width: 44px; height: 44px; border-radius: 22px; background: var(--bg); border: 2px solid var(--accent); display: grid; place-items: center; font-family: var(--serif); font-weight: 700; font-size: 13px; color: var(--accent); }
+  .redacted { display: flex; flex-direction: column; align-items: center; padding: 24px 0; font-size: 12.5px; color: var(--text-soft); text-align: center; }
+  .redacted span { font-size: 22px; margin-bottom: 8px; }
+  .p-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+  .p-av { width: 34px; height: 34px; border-radius: 17px; background: var(--accent-soft); display: grid; place-items: center; font-family: var(--serif); font-weight: 700; font-size: 14px; color: var(--accent); flex-shrink: 0; }
+  .p-name { font-weight: 600; font-size: 13.5px; color: var(--text); }
+  .p-name small { font-weight: 700; font-size: 10.5px; color: var(--accent); }
+  .p-meta { font-size: 12px; color: var(--text-soft); margin-top: 2px; }
+  .remove { font-weight: 600; font-size: 12px; color: var(--danger); }
+
+  .t-hero { display: flex; flex-direction: column; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 36px 24px; margin-bottom: 18px; text-align: center; }
+  .t-ring { width: 96px; height: 96px; border-radius: 48px; display: grid; place-items: center; margin-bottom: 18px; background-image: radial-gradient(circle, var(--surface-2), transparent 70%); font-size: 40px; }
+  .t-title { font-family: var(--serif); font-weight: 700; font-size: 24px; color: var(--text); margin-bottom: 10px; }
+  .t-body { font-size: 14px; line-height: 21px; color: var(--text-soft); margin-bottom: 22px; max-width: 440px; }
+  .t-reason { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 20px; margin-bottom: 18px; max-width: 440px; }
+  .t-reason-l { font-weight: 700; font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--danger); margin-bottom: 6px; }
+  .t-reason-t { font-weight: 500; font-size: 13.5px; line-height: 19px; color: var(--text); }
+  .t-details { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px; margin-bottom: 22px; }
+  .t-detail { display: flex; flex-direction: column; align-items: center; min-width: 96px; }
+  .t-detail-l { font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-soft); margin-bottom: 5px; }
+  .t-detail-v { font-weight: 700; font-size: 15px; color: var(--text); }
+
+  /* "Match Success" — fixed dark floodlit panel, ignores light/dark on purpose */
+  .win { position: relative; overflow: hidden; border-radius: var(--radius-lg); margin-bottom: 18px; background-color: #10140F;
+    background-image: radial-gradient(60% 50% at 15% 0%, rgba(232,182,90,0.35), transparent 60%), radial-gradient(55% 45% at 85% 0%, rgba(60,122,92,0.30), transparent 60%), linear-gradient(180deg, #171C14 0%, #0E120D 100%); }
+  .confetti { position: absolute; top: 0; left: 0; right: 0; height: 260px; overflow: hidden; pointer-events: none; }
+  .confetti i { position: absolute; top: 0; animation: fall ease-in infinite; }
+  @keyframes fall { 0% { opacity: 0; transform: translateY(-20px) rotate(0); } 12% { opacity: 1; } 55% { transform: translateY(140px) rotate(190deg); } 100% { opacity: 0; transform: translateY(280px) rotate(380deg); } }
+  @keyframes pulse { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.9); opacity: 0; } }
+  @keyframes pop { 0% { opacity: 0; transform: scale(.4); } 60% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
+  @keyframes up { 0% { opacity: 0; transform: translateY(14px); } 100% { opacity: 1; transform: translateY(0); } }
+  .win-in { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; padding: 44px 24px; text-align: center; }
+  .win .anim { animation: up .5s both; }
+  .kicker { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.14); border-radius: var(--radius-pill); padding: 7px 14px; margin-bottom: 22px; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.85); }
+  .kicker b { width: 6px; height: 6px; border-radius: 3px; background: #3C7A5C; }
+  .badge-wrap { position: relative; width: 116px; height: 116px; display: grid; place-items: center; margin-bottom: 22px; }
+  .ring { position: absolute; top: 50%; left: 50%; margin: -55px 0 0 -55px; width: 110px; height: 110px; border-radius: 55px; border: 2px solid #E8B65A; animation: pulse 2.2s ease-out infinite; }
+  .check { position: relative; z-index: 2; width: 76px; height: 76px; border-radius: 38px; display: grid; place-items: center; background: #E8B65A; box-shadow: 0 0 32px rgba(232,182,90,0.55); animation: pop .6s cubic-bezier(.34,1.56,.64,1) both; }
+  .win-t { font-family: var(--serif); font-weight: 700; font-size: 40px; color: #fff; margin-bottom: 10px; letter-spacing: -.5px; }
+  .win-t span { color: #E8B65A; }
+  .win-s { font-size: 14.5px; line-height: 21px; color: rgba(255,255,255,0.72); margin-bottom: 30px; max-width: 420px; }
+  .ticket { width: 100%; max-width: 560px; display: flex; flex-wrap: wrap; background: #FFFBF3; border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 28px; box-shadow: 0 18px 40px rgba(0,0,0,0.35); text-align: left; }
+  .stub { flex: 1 0 210px; padding: 22px; }
+  .stub-b { width: 44px; height: 44px; border-radius: 22px; background: #F3E7D2; display: grid; place-items: center; margin-bottom: 12px; color: #C08A3E; }
+  .t-k { font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .6px; color: #B08A4E; margin-bottom: 3px; }
+  .t-venue { font-family: var(--serif); font-weight: 500; font-size: 17px; color: #1E2126; margin-bottom: 5px; }
+  .t-date { font-size: 13px; color: #6B6152; }
+  .divider { border-left: 1.5px dashed rgba(30,33,38,0.22); margin: 18px 0; }
+  .t-stats { flex: 1 0 220px; padding: 22px; display: flex; flex-direction: column; gap: 16px; justify-content: center; }
+  .t-stat { display: flex; align-items: center; gap: 11px; }
+  .t-stat-i { width: 30px; height: 30px; border-radius: 15px; background: #F3E7D2; display: grid; place-items: center; flex-shrink: 0; }
+  .t-stat-l { font-weight: 700; font-size: 9.5px; text-transform: uppercase; letter-spacing: .5px; color: #B08A4E; margin-bottom: 2px; }
+  .t-stat-v { font-weight: 600; font-size: 13.5px; color: #1E2126; }
+  .win-btn { background: #E8B65A; border-radius: var(--radius-pill); padding: 15px 28px; font-weight: 700; font-size: 14.5px; color: #1E2126; box-shadow: 0 8px 24px rgba(232,182,90,0.35); }
+
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: grid; place-items: center; z-index: 100; }
+  .modal { width: 90%; max-width: 420px; background: var(--surface); border-radius: var(--radius-lg); border: 1px solid var(--border); padding: 24px; }
+</style>
+</head>
+<!-- app/player/sessions/[id].tsx — open with ?id=<session id>
+     s-201 joining (open, you're Home) · s-202 paying (you organize) · s-203 open, not joined
+     s-206 confirmed · s-207 needs your decision · s-205 cancelled -->
+<body data-section="player" data-nav="sessions" data-title="Match session">
+<main class="p-content"><div id="page"></div></main>
+
+<script>
+const me = K.me('player');
+const s = K.session(K.param('id')) || K.session('s-201');
+const v = K.venue(s.venue_id);
+const sc = K.sportContent(v.sport);
+const W = K.DB.settings;
+const windows = { joining: W.session_join_window_minutes * 60, paying: W.session_pay_window_minutes * 60, awaiting_decision: W.session_decision_grace_minutes * 60 };
+const parts = K.DB.session_participants.filter((p) => p.session_id === s.id && (p.status === 'accepted' || p.status === 'invited'));
+const myP = parts.find((p) => p.user_id === me.id) || null;
+const isOrg = s.organizer_id === me.id;
+const callerSide = isOrg ? 'home' : myP ? myP.side : null;
+const awayClaimed = parts.some((p) => p.side === 'away' && p.is_captain);
+const canSee = { home: callerSide === 'home', away: callerSide === 'away' || (callerSide === 'home' && !awayClaimed) };
+const isCaptain = isOrg || (callerSide === 'away' && myP?.is_captain);
+const canJoinOpen = s.is_open && s.phase === 'joining' && !isOrg && !myP;
+const accepted = parts.filter((p) => p.status === 'accepted');
+const split = K.sessionSplit(s.total_cost, Math.max(1, accepted.length));
+const paidSoFar = parts.reduce((t, p) => t + (p.paid ? p.paid_amount : 0), 0);
+const token = (side) => `${s.id}-${side}-7f3a9c`;
+const link = (side) => `https://kicko-app.co.ke/join-session?token=${token(side)}`;
+const st = { stage: 'idle', phone: '', modal: false, removed: new Set(), joined: null };
+
+const phaseLabel = { joining: 'Building the roster', paying: 'Collecting payment', awaiting_decision: "Needs the organizer's decision", funded: 'Confirmed', cancelled: 'Cancelled' }[s.phase];
+const target = () => s.phase === 'awaiting_decision' ? K.deadline(s.phase_deadline).getTime() + windows.awaiting_decision * 1000 : K.deadline(s.phase_deadline).getTime();
+const secsLeft = () => Math.max(0, Math.floor((target() - Date.now()) / 1000));
+const fmt = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+const icon = (d) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C08A3E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+
+function sideCard(side) {
+  const rows = parts.filter((p) => p.side === side && !st.removed.has(p.id));
+  let body;
+  if (!canSee[side]) body = `<div class="redacted"><span>🔒</span>${rows.filter((p) => p.status === 'accepted').length} accepted — roster hidden until you're on this side</div>`;
+  else if (!rows.length) body = '<p class="muted">Nobody yet.</p>';
+  else body = rows.map((p) => {
+    const canManage = isOrg || (isCaptain && callerSide === side) || p.user_id === me.id;
+    const canRemove = canManage && !(side === 'home' && p.user_id === s.organizer_id) && (s.phase === 'joining' || s.phase === 'paying');
+    return `<div class="p-row"><span class="p-av">${K.initial(K.pName(p))}</span>
+      <div style="flex:1;min-width:0"><p class="p-name">${K.esc(K.pName(p))} ${p.is_captain ? '<small>Captain</small>' : ''}</p>
+      <p class="p-meta">${p.status === 'invited' ? 'Invited — awaiting response' : p.paid ? 'Paid' : 'Accepted — awaiting payment'}</p></div>
+      ${canRemove ? `<button class="remove" data-remove="${p.id}">Remove</button>` : ''}</div>`;
+  }).join('');
+  return `<div class="side ${side}"><div class="side-h"><span class="side-b">${side === 'home' ? sc.sideNames.home.charAt(0) === 'T' ? 'A' : 'H' : sc.sideNames.away.charAt(0) === 'T' ? 'B' : 'A'}</span><span class="side-t">${sc.sideNames[side]}</span></div>${body}</div>`;
+}
+
+function payCard(title, amount) {
+  if (st.stage === 'stk') return `<div class="s-card" style="text-align:center"><p class="stk-icon">📱</p><p class="stk-title">STK push sent</p><p class="s-body">Check <strong>${K.esc(st.phone)}</strong> and enter your M-Pesa PIN to pay <strong>${K.kes(amount)}</strong>.</p><button class="link-btn" data-confirm>Simulate M-Pesa confirmation →</button></div>`;
+  if (st.stage === 'paid') return '<div class="s-card"><p class="s-card-t">Paid ✅</p><p class="muted">Your share is in. We\'ll let you know when everyone else has paid.</p></div>';
+  return `<div class="s-card"><p class="s-card-t">${title}</p><p class="s-price">${K.kes(amount)}</p>
+    <input class="s-input block" data-phone placeholder="+254 7XX XXX XXX" value="${K.esc(st.phone)}">
+    <button class="s-btn" style="width:100%" data-pay>Continue to pay with M-Pesa</button></div>`;
+}
+
+function render() {
+  const start = K.date(s.start_at);
+  const when = K.dayTime(start);
+  const n = parts.filter((p) => p.status === 'accepted').length;
+  let hero = '';
+
+  if (s.phase === 'funded') {
+    const colors = ['#E8B65A', '#3C7A5C', '#FFFFFF', '#C08A3E'];
+    const conf = Array.from({ length: 26 }, (_, i) => { const sz = 5 + (i % 4) * 1.6; return `<i style="left:${(i * 137.5) % 100}%;width:${sz}px;height:${sz}px;background:${colors[i % 4]};border-radius:${i % 3 ? '1.5px' : '50%'};animation-duration:${2.3 + (i % 5) * 0.26}s;animation-delay:${(i % 7) * 0.16}s"></i>`; }).join('');
+    hero = `<div class="win"><div class="confetti">${conf}</div><div class="win-in">
+      <div class="kicker anim" style="animation-delay:.05s"><b></b>Match confirmed</div>
+      <div class="badge-wrap"><span class="ring"></span><span class="ring" style="animation-delay:1.1s"></span><span class="check"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0F1210" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 7"/></svg></span></div>
+      <p class="win-t anim" style="animation-delay:.15s">Game <span>on.</span></p>
+      <p class="win-s anim" style="animation-delay:.22s">Everyone's paid their share — see you on the ${sc.venueWord}.</p>
+      <div class="ticket anim" style="animation-delay:.3s">
+        <div class="stub"><div class="stub-b">${K.sportIcon(v.sport, 24)}</div><p class="t-k">Venue</p><p class="t-venue">${K.esc(v.name)}</p><p class="t-date">${when}</p></div>
+        <div class="divider"></div>
+        <div class="t-stats">
+          <div class="t-stat"><span class="t-stat-i">${icon('<path d="M12 21s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/>')}</span><div><p class="t-stat-l">Location</p><p class="t-stat-v">${K.esc(v.location)}</p></div></div>
+          <div class="t-stat"><span class="t-stat-i">${icon('<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.2a3.2 3.2 0 0 1 0 6.2"/><path d="M21.5 19.4c0-2.8-2-4.9-5-5.3"/>')}</span><div><p class="t-stat-l">Squad</p><p class="t-stat-v">${n} players</p></div></div>
+          <div class="t-stat"><span class="t-stat-i">${icon('<rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10h19"/><path d="M16 14.2h3"/>')}</span><div><p class="t-stat-l">Collected</p><p class="t-stat-v">${K.kes(paidSoFar)}</p></div></div>
+        </div>
+      </div>
+      <a class="win-btn anim" style="animation-delay:.42s" href="bookings.html">View my bookings →</a>
+    </div></div>`;
+  } else if (s.phase === 'cancelled') {
+    hero = `<div class="t-hero"><div class="t-ring">✕</div><p class="t-title">Session cancelled</p>
+      <p class="t-body">This session didn't get fully funded in time and was cancelled.</p>
+      <div class="t-reason"><p class="t-reason-l">Why</p><p class="t-reason-t">${K.esc(s.cancellation_reason || 'This session was cancelled.')}</p></div>
+      <div class="t-details"><div class="t-detail"><span class="t-detail-l">Venue</span><span class="t-detail-v">${K.esc(v.name)}</span></div><div class="t-detail"><span class="t-detail-l">When</span><span class="t-detail-v">${when}</span></div><div class="t-detail"><span class="t-detail-l">Players joined</span><span class="t-detail-v">${n}</span></div></div>
+      <div class="row-btns" style="justify-content:center"><a class="s-btn" href="venue.html?id=${v.id}">Book ${K.esc(v.name)} again</a><a class="s-btn outline" href="bookings.html">Back to bookings</a></div></div>`;
+  } else {
+    const left = secsLeft();
+    hero = `<div class="banner${left <= 120 ? ' urgent' : ''}"><div style="flex:1"><p class="banner-l">${phaseLabel}</p><div class="track"><div class="fill" style="width:${Math.min(100, (left / windows[s.phase]) * 100)}%"></div></div></div>
+      <div class="clock"><span class="clock-l">${s.phase === 'awaiting_decision' ? 'AUTO-CANCEL IN' : s.phase === 'paying' ? 'PAY BY' : 'ROSTER CLOSES'}</span><span class="clock-t" data-clock>${fmt(left)}</span></div></div>`;
+  }
+
+  const cards = [];
+  if (s.phase === 'joining' && (isOrg || (callerSide === 'away' && isCaptain))) {
+    cards.push(`<div class="s-card"><p class="s-card-t">Invite links</p>
+      ${isOrg ? `<div class="link-row"><div style="flex:1;min-width:0"><p class="link-l">${sc.sideNames.home} side</p><p class="link-v">${link('home')}</p></div><button class="copy-btn" data-copy>Copy</button></div>` : ''}
+      ${(isOrg && !awayClaimed) || (callerSide === 'away' && isCaptain) ? `<div class="link-row"><div style="flex:1;min-width:0"><p class="link-l">${callerSide === 'away' ? 'Your team' : `${sc.sideNames.away} captain`}</p><p class="link-v">${link('away')}</p></div><button class="copy-btn" data-copy>Copy</button></div>` : ''}
+    </div>`);
+  }
+  if (s.phase === 'joining' && isCaptain) cards.push(`<div class="s-card"><p class="s-card-t">Invite a player by phone</p><div class="row-btns"><input class="s-input" placeholder="+254 7XX XXX XXX"><button class="s-btn" style="padding:13px 20px">Invite</button></div><a class="link-action" href="#">Close my side's invites now →</a></div>`);
+  if (s.phase === 'joining' && myP?.status === 'invited') cards.push('<div class="s-card"><p class="s-card-t">You\'ve been invited to this session</p><div class="row-btns"><button class="s-btn">Accept</button><button class="s-btn outline">Decline</button></div></div>');
+  if (s.phase === 'paying' && myP?.status === 'accepted' && !myP.paid) cards.push(payCard('Pay your share', split.perPersonShare));
+  if (s.phase === 'awaiting_decision' && isOrg) cards.push(`<div class="s-card"><p class="s-card-t">Funding stalled — pick one</p><p class="s-body" style="text-align:left">${K.kes(paidSoFar)} collected of ${K.kes(split.totalTarget)} needed.</p><div class="row-btns">${s.resplit_active ? '' : '<button class="s-btn outline">Resplit among who\'s paid</button>'}<button class="s-btn outline" data-modal>Cancel &amp; refund</button></div></div>`);
+  if (canJoinOpen && !st.joined) cards.push(`<div class="s-card"><p class="s-card-t">This session is open — anyone can join</p><div class="row-btns"><button class="s-btn grow" data-join="home">Join ${sc.sideNames.home}</button><button class="s-btn outline grow" data-join="away">Join ${sc.sideNames.away}</button></div></div>`);
+  if (st.joined) cards.push(`<div class="s-card"><p class="s-card-t">You're on ${sc.sideNames[st.joined]} ✅</p><p class="muted">You'll pay your share once both rosters are set.</p></div>`);
+
+  K.put('page', `
+    <div class="s-head">
+      <div style="flex:1;min-width:0">
+        <div class="s-title">${K.sportIcon(v.sport, 20)}<h2>${K.esc(v.name)}</h2>${s.format ? `<span class="format-tag">${K.esc(K.formatLabel(v.sport, s.format))}</span>` : ''}</div>
+        <p class="s-sub">${when} · ${K.esc(v.location)}</p>
+      </div>
+      ${s.phase === 'awaiting_decision' && isOrg ? '<button class="cancel-btn" data-modal>Cancel session</button>' : ''}
+    </div>
+    ${hero}
+    ${cards.join('')}
+    <div class="roster">${sideCard('home')}<div class="vs">VS</div>${sideCard('away')}</div>
+    ${st.modal ? `<div class="overlay"><div class="modal"><p class="s-card-t">Cancel this session?</p><p class="s-body">Anyone who's paid will be refunded per the cancellation policy — this can't be undone.</p><div class="row-btns"><button class="s-btn outline" data-close>Keep session</button><button class="s-btn" data-close>Cancel &amp; refund everyone</button></div></div></div>` : ''}`);
+}
+
+document.addEventListener('input', (e) => { if (e.target.matches('[data-phone]')) st.phone = e.target.value; });
+document.addEventListener('click', (e) => {
+  const t = (q) => e.target.closest(q);
+  if (t('[data-pay]')) { if (st.phone.trim()) st.stage = 'stk'; }
+  else if (t('[data-confirm]')) st.stage = 'paid';
+  else if (t('[data-modal]')) st.modal = true;
+  else if (t('[data-close]')) st.modal = false;
+  else if (t('[data-remove]')) st.removed.add(t('[data-remove]').dataset.remove);
+  else if (t('[data-join]')) st.joined = t('[data-join]').dataset.join;
+  else if (t('[data-copy]')) { t('[data-copy]').textContent = 'Copied!'; return; }
+  else return;
+  render();
+});
+render();
+if (!['funded', 'cancelled'].includes(s.phase)) setInterval(() => { const c = document.querySelector('[data-clock]'); if (c) c.textContent = fmt(secsLeft()); }, 1000);
+</script>
+</body>
+</html>

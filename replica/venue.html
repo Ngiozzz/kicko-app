@@ -6,60 +6,13 @@
 <title>Test Turf — football in Kilimani, Nairobi | Kicko</title>
 <meta name="description" content="Book Test Turf in Kilimani, Nairobi from KES 1,500/hr on Kicko. Rated 2/5 from 1 review.">
 <link rel="stylesheet" href="assets/kicko.css">
+<script src="data/db.js"></script>
+<script src="assets/ui.js"></script>
 <script src="assets/kicko.js"></script>
+<script src="assets/venue.js"></script>
 <style>
-  /* app/venues/[id].tsx */
   .page { max-width: 1160px; margin: 0 auto; padding: 32px 32px 90px; }
-  .layout { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
-  .main-col { flex: 1.6 1 0; min-width: 320px; }
-
-  .gallery { display: flex; gap: 12px; height: 320px; margin-bottom: 28px; }
-  .gallery-main { flex: 1.6; border-radius: 20px; background-image: linear-gradient(135deg, var(--accent), var(--surface-2)); overflow: hidden; position: relative; }
-  .gallery-side { flex: 1; display: flex; flex-direction: column; gap: 12px; }
-  .gallery-cell { flex: 1; border-radius: 16px; background-image: linear-gradient(135deg, var(--surface-2), var(--accent-soft)); overflow: hidden; position: relative; }
-  .gallery img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-
-  .venue-name { font-family: var(--serif); font-weight: 700; font-size: 26px; color: var(--text); margin-bottom: 6px; }
-  .venue-meta-row { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
-  .meta-group { display: flex; align-items: center; gap: 6px; }
-  .meta-text { font-size: 13.5px; color: var(--text-soft); text-transform: capitalize; }
-
-  .amenities { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 26px; }
-  .amenity { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 8px 16px; font-size: 12.5px; color: var(--text-soft); }
-
-  .section { margin-bottom: 30px; }
-  .section-title { font-family: var(--serif); font-weight: 500; font-size: 17px; color: var(--text); margin-bottom: 14px; }
-
-  .date-row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .date-chip { padding: 9px 14px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 12.5px; color: var(--text-soft); }
-  .date-chip.active { background: var(--accent); border-color: transparent; color: var(--accent-text); }
-
-  .slots { display: flex; flex-wrap: wrap; gap: 10px; }
-  .slot { padding: 10px 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; font-size: 13px; color: var(--text); }
-  .slot.taken { opacity: .35; }
-  .slots-note { font-size: 12px; color: var(--text-soft); margin-top: 12px; }
-  .empty { font-size: 13px; color: var(--text-soft); }
-
-  /* src/components/ReviewList.tsx */
-  .review-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-  .review { border-top: 1px solid var(--border); padding-top: 14px; }
-  .review-name { font-weight: 600; font-size: 13.5px; color: var(--text); margin-bottom: 4px; }
-  .review .stars { font-size: 13px; margin-bottom: 6px; }
-  .review-comment { font-size: 13.5px; line-height: 19px; color: var(--text); margin-bottom: 6px; }
-  .review-date { font-size: 11.5px; color: var(--text-soft); }
-
-  .booking-card {
-    flex: 1 1 0; min-width: 300px; max-width: 380px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px;
-    position: sticky; top: 20px;
-  }
-  .card-title { font-weight: 600; font-size: 14px; color: var(--text-soft); margin-bottom: 12px; }
-  .price-line { font-family: var(--serif); font-weight: 700; font-size: 24px; color: var(--text); margin-bottom: 18px; }
-  .price-unit { font-family: var(--sans); font-weight: 400; font-size: 14px; color: var(--text-soft); }
-  .cta-note { font-size: 13px; line-height: 19px; color: var(--text-soft); margin-bottom: 18px; }
-  .book-btn { display: flex; justify-content: center; background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 14px 0; font-weight: 700; font-size: 14px; }
-
-  @media (max-width: 767px) { .page { padding: 18px 18px 90px; } .booking-card { max-width: none; position: static; } }
+  @media (max-width: 767px) { .page { padding: 18px 18px 90px; } }
 </style>
 </head>
 <!-- new design: Browse venues / Sign in moved into the floating bottom nav -->
@@ -75,105 +28,9 @@
   </div>
 </header>
 
-<main class="page">
-  <div class="layout">
-    <div class="main-col">
-      <!-- Gallery: photo 1 big, photos 2–3 stacked (gradients when no photo) -->
-      <div class="gallery">
-        <div class="gallery-main"></div>
-        <div class="gallery-side">
-          <div class="gallery-cell"></div>
-          <div class="gallery-cell"></div>
-        </div>
-      </div>
+<main class="page"><div id="venue"></div></main>
 
-      <h1 class="venue-name">Test Turf</h1>
-      <div class="venue-meta-row">
-        <div class="meta-group">
-          <span class="stars" style="font-size:14px"><span class="on">★</span><span class="on">★</span><span>★</span><span>★</span><span>★</span></span>
-          <span class="meta-text">2 (1 review)</span>
-        </div>
-        <span class="meta-text">Kilimani, Nairobi</span>
-        <div class="meta-group">
-          <svg class="sport-icon" width="14" height="14" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,80 298,140 298,260 200,320 102,260 102,140"/><circle cx="200" cy="200" r="46"/></svg>
-          <span class="meta-text">football</span>
-        </div>
-      </div>
-
-      <div class="amenities">
-        <span class="amenity">Floodlit</span>
-        <span class="amenity">Changing rooms</span>
-      </div>
-
-      <section class="section">
-        <h2 class="section-title">Pick a date</h2>
-        <div class="date-row" id="dates">
-          <button class="date-chip active" data-today>Today</button>
-          <button class="date-chip">Tomorrow</button>
-          <button class="date-chip">Wed, 28 Oct</button>
-          <button class="date-chip">Thu, 29 Oct</button>
-          <button class="date-chip">Fri, 30 Oct</button>
-          <button class="date-chip">Sat, 31 Oct</button>
-          <button class="date-chip">Sun, 1 Nov</button>
-        </div>
-      </section>
-
-      <section class="section">
-        <h2 class="section-title">Available slots</h2>
-        <!-- one per opening hour (06:00–22:00); past or booked hours are faded -->
-        <div class="slots" id="slots">
-          <span class="slot taken" data-past>6:00</span>
-          <span class="slot taken" data-past>7:00</span>
-          <span class="slot taken" data-past>8:00</span>
-          <span class="slot taken" data-past>9:00</span>
-          <span class="slot taken" data-past>10:00</span>
-          <span class="slot taken" data-past>11:00</span>
-          <span class="slot taken" data-past>12:00</span>
-          <span class="slot taken" data-past>13:00</span>
-          <span class="slot taken" data-past>14:00</span>
-          <span class="slot taken" data-past>15:00</span>
-          <span class="slot taken" data-past>16:00</span>
-          <span class="slot taken" data-past>17:00</span>
-          <span class="slot">18:00</span>
-          <span class="slot">19:00</span>
-          <span class="slot">20:00</span>
-          <span class="slot">21:00</span>
-        </div>
-        <p class="slots-note">Sign in to book an open slot.</p>
-      </section>
-
-      <section class="section">
-        <h2 class="section-title">Reviews</h2>
-        <div class="review-list">
-          <div class="review">
-            <p class="review-name">Session Organizer</p>
-            <div class="stars"><span class="on">★</span><span class="on">★</span><span>★</span><span>★</span><span>★</span></div>
-            <p class="review-comment">The floodlights kept flickering and the changing rooms were locked.</p>
-            <p class="review-date">8/17/2026</p>
-          </div>
-        </div>
-        <!-- no reviews: <p class="empty">No reviews yet — be the first to play and review this venue.</p> -->
-      </section>
-    </div>
-
-    <aside class="booking-card">
-      <p class="card-title">Book this venue</p>
-      <p class="price-line">KES 2,000 <span class="price-unit">/ hour</span></p>
-      <p class="cta-note">Create a free Kicko account to book a slot, pay with M-Pesa, and manage your bookings.</p>
-      <a class="book-btn" href="sign-up.html?role=player">Sign in to book</a>
-    </aside>
-  </div>
-</main>
-
-<script>
-// Date chips: only "Today" has past hours greyed out.
-document.getElementById('dates').addEventListener('click', (e) => {
-  const chip = e.target.closest('.date-chip');
-  if (!chip) return;
-  document.querySelectorAll('.date-chip').forEach((c) => c.classList.toggle('active', c === chip));
-  const today = chip.hasAttribute('data-today');
-  document.querySelectorAll('#slots [data-past]').forEach((s) => s.classList.toggle('taken', today));
-});
-</script>
+<!-- app/venues/[id].tsx — open with ?id=<venue id> -->
+<script>KVenue.mount('venue', { mode: 'public' });</script>
 </body>
 </html>

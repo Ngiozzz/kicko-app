@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  .list-row.lg { border-radius: var(--radius-lg); }
+  .v-thumb { width: 44px; height: 44px; border-radius: 12px; background: var(--surface-2); display: grid; place-items: center; flex-shrink: 0; }
+  .row-meta { text-transform: capitalize; }
+  .price { font-weight: 700; font-size: 13px; color: var(--accent); }
+</style>
+</head>
+<!-- app/player/sessions/new.tsx -->
+<body data-section="player" data-nav="sessions" data-title="Start an open session">
+<main class="p-content">
+  <p class="muted" style="max-width:520px;font-size:14px;line-height:20px;margin-bottom:24px">Pick a venue — you'll choose the date, time, and game details next.</p>
+  <div id="rows"></div>
+</main>
+<script>
+// squad sports only (football, basketball, rugby)
+const venues = K.DB.venues.filter((v) => v.status === 'verified' && K.sportContent(v.sport).bookingMode === 'squad');
+K.put('rows', venues.length ? venues.map((v) => `
+  <a class="list-row lg" href="venue.html?id=${v.id}&open=1">
+    <div class="row-info">
+      <div class="v-thumb">${K.sportIcon(v.sport, 22)}</div>
+      <div style="flex:1;min-width:0"><p class="row-title">${K.esc(v.name)}</p><p class="row-meta">${v.sport} · ${K.esc(v.location)}</p></div>
+    </div>
+    <span class="price">${K.kes(v.price_off_peak)}/hr</span>
+  </a>`).join('') : '<p class="muted">No football, basketball, or rugby venues are live yet.</p>');
+</script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+</head>
+<!-- app/player/bookings/index.tsx -->
+<body data-section="player" data-nav="bookings" data-title="Bookings">
+<main class="p-content">
+  <div class="head-row">
+    <p class="muted">Every venue you've booked — solo or split with friends, past and upcoming.</p>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div id="callouts"></div>
+  <div id="rows"></div>
+</main>
+
+<script>
+const me = K.me('player');
+const TABS = [['all', 'All'], ['upcoming', 'Upcoming'], ['completed', 'Completed'], ['cancelled', 'Cancelled']];
+let filter = 'all';
+
+// my bookings: ones I made + split bookings I'm a participant in
+const myBookings = K.DB.bookings.filter((b) => b.player_id === me.id || K.DB.booking_participants.some((p) => p.booking_id === b.id && p.user_id === me.id));
+// my sessions: ones I'm on a side of
+const mySessions = K.DB.sessions.filter((s) => K.DB.session_participants.some((p) => p.session_id === s.id && p.user_id === me.id && p.status !== 'removed'));
+const activeSessionIds = new Set(mySessions.filter((s) => s.phase !== 'funded').map((s) => s.id));
+
+function bookingBadge(b) {
+  if (b.status === 'cancelled') return { label: `Cancelled${b.refund_pct ? ` · ${b.refund_pct}% refunded` : ''}`, tone: 'bad' };
+  if (b.status === 'completed') return { label: 'Completed', tone: 'good' };
+  if (b.payment_status === 'paid') return { label: 'Confirmed', tone: 'good' };
+  return { label: 'Awaiting payment', tone: 'warn' };
+}
+function sessionBadge(s) {
+  if (s.phase === 'joining') return { label: 'Joining', tone: 'warn' };
+  if (s.phase === 'paying') return { label: 'Paying', tone: 'warn' };
+  if (s.phase === 'awaiting_decision') return { label: 'Needs a decision', tone: 'bad' };
+  return { label: 'Cancelled', tone: 'bad' };
+}
+
+const rows = [
+  ...myBookings.filter((b) => !(b.session_id && activeSessionIds.has(b.session_id))).map((b) => {
+    const v = K.venue(b.venue_id);
+    return {
+      href: b.booking_type === 'session' && b.session_id ? `session.html?id=${b.session_id}` : `booking.html?id=${b.id}`,
+      v, start: K.date(b.start_at), amount: b.total_amount,
+      kind: b.booking_type === 'session' ? 'session' : b.booking_type === 'split' ? 'split' : 'solo',
+      detail: b.booking_type === 'session' ? (b.player_id === me.id ? 'Organized by you' : '') : b.booking_type === 'split' ? (b.player_id === me.id ? 'Organized by you' : 'Invited to split this booking') : b.format ? K.formatLabel(v.sport, b.format) : '',
+      badge: bookingBadge(b),
+      bucket: b.status === 'cancelled' ? 'cancelled' : b.status === 'completed' ? 'completed' : 'upcoming',
+      cancelId: b.booking_type === 'individual' && (b.status === 'pending_payment' || b.status === 'confirmed') ? b.id : null,
+    };
+  }),
+  ...mySessions.filter((s) => s.phase !== 'funded').map((s) => {
+    const v = K.venue(s.venue_id);
+    const accepted = K.sessionAccepted(s.id).length;
+    return {
+      href: `session.html?id=${s.id}`, v, start: K.date(s.start_at), amount: s.total_cost, kind: 'session',
+      detail: `${s.format ? `${K.formatLabel(v.sport, s.format)} · ` : ''}${accepted} player${accepted === 1 ? '' : 's'} accepted · ${s.organizer_id === me.id ? 'Organized by you' : "Joined a friend's session"}`,
+      badge: sessionBadge(s), bucket: s.phase === 'cancelled' ? 'cancelled' : 'upcoming',
+    };
+  }),
+].sort((a, b) => b.start - a.start);
+
+const decision = mySessions.filter((s) => s.phase === 'awaiting_decision' && s.organizer_id === me.id);
+
+function render() {
+  K.put('tabs', TABS.map(([k, l]) => `<button class="tab${filter === k ? ' active' : ''}" data-f="${k}">${l}</button>`).join(''));
+  K.put('stats', `
+    <div class="stat priority"><p class="stat-l">Upcoming</p><p class="stat-v">${rows.filter((r) => r.bucket === 'upcoming').length}</p></div>
+    <div class="stat"><p class="stat-l">Total bookings</p><p class="stat-v">${rows.length}</p></div>`);
+  K.put('callouts', decision.length ? `<div class="callout"><p class="callout-title">Needs your decision</p>${decision.map((s) => `<a class="callout-row" href="session.html?id=${s.id}">${K.esc(K.venue(s.venue_id).name)} — funding stalled, resplit / pay the gap / cancel</a>`).join('')}</div>` : '');
+  const list = rows.filter((r) => filter === 'all' || r.bucket === filter);
+  K.put('rows', list.length ? list.map((r) => `
+    <a class="list-row" href="${r.href}">
+      <div class="row-info">
+        <div class="row-thumb">${r.v.photos[0] ? K.thumb(r.v) : '<div class="grad"></div>'}<span class="sport-badge">${K.sportIcon(r.v.sport, 12)}</span></div>
+        <div style="flex:1;min-width:0">
+          <div class="row-title-line"><span class="row-title">${K.esc(r.v.name)}</span><span class="kind-tag${r.kind !== 'solo' ? ' session' : ''}">${r.kind === 'session' ? 'Match session' : r.kind === 'split' ? 'Split booking' : 'Solo'}</span></div>
+          <p class="row-meta">${K.dayTime(r.start)} · ${K.esc(r.v.location)} · ${K.kes(r.amount)}</p>
+          ${r.detail ? `<p class="row-detail">${K.esc(r.detail)}</p>` : ''}
+        </div>
+      </div>
+      <div class="row-actions">
+        <span class="badge ${r.badge.tone}">${r.badge.label}</span>
+        ${r.cancelId ? `<button class="cancel-link" data-cancel="${r.cancelId}">Cancel</button>` : ''}
+      </div>
+    </a>`).join('') : `
+    <div class="empty-state">
+      <div class="empty-ring">⚽</div>
+      <p class="empty-title">${rows.length ? 'Nothing here yet' : 'No bookings yet'}</p>
+      <p class="empty-body">${rows.length ? 'No bookings match this filter — try a different tab.' : "Once you book a venue solo or start a match session, it'll show up here."}</p>
+      ${rows.length ? '' : '<a class="empty-cta" href="explore.html">Explore venues →</a>'}
+    </div>`);
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-f]');
+  if (t) { filter = t.dataset.f; render(); }
+  const c = e.target.closest('[data-cancel]');
+  if (c) { e.preventDefault(); c.textContent = 'Cancelled'; c.disabled = true; }
+});
+render();
+</script>
+</body>
+</html>

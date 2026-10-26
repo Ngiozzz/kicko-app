@@ -78,11 +78,17 @@
     },
   };
 
-  const USER = { name: 'Glenn Ngio' };
 
   // No top bar: the page opens with a header row — greeting (Home) or the
   // page title on the left, bell + avatar on the right. Scrolls with the page.
   function pageHead(body, section) {
+    // signed-in user + their notifications come from data/db.js
+    const USER = window.K ? K.me(body.dataset.section || 'player') : { id: null, name: 'Glenn Ngio' };
+    const notes = window.K ? K.DB.notifications.filter((n) => n.user_id === USER.id).sort((a, b) => b.created_at.localeCompare(a.created_at)) : [];
+    const unread = notes.filter((n) => !n.read).length;
+    const noteRows = notes.length
+      ? notes.map((n) => `<a class="notif-row" href="../${n.link || '#'}"><span class="notif-dot${n.read ? '' : ' unread'}"></span><span class="notif-text"><span class="notif-title">${K.esc(n.title)}</span>${n.body ? `<span class="notif-body">${K.esc(n.body)}</span>` : ''}<span class="notif-time">${K.timeAgo(K.date(n.created_at))}</span></span></a>`).join('')
+      : '<p class="notif-empty">No notifications yet.</p>';
     const first = USER.name.split(' ')[0];
     const left = body.dataset.greeting !== undefined
       ? `<h1 class="p-heading">Hi ${first} 👋</h1><p class="p-subheading">${body.dataset.greeting || section.greeting}</p>`
@@ -95,10 +101,10 @@
   <div class="p-head-text">${left}</div>
   <div class="p-actions">
     <div class="bell-wrap">
-      <button class="bell" data-toggle="notif" aria-label="Notifications">🔔</button>
+      <button class="bell" data-toggle="notif" aria-label="Notifications">🔔${unread ? `<span class="bell-badge">${unread > 9 ? '9+' : unread}</span>` : ''}</button>
       <div class="popover notif-panel" id="notif" hidden>
-        <div class="notif-head">Notifications</div>
-        <p class="notif-empty">No notifications yet.</p>
+        <div class="notif-head">Notifications${unread ? '<span class="notif-mark">Mark all read</span>' : ''}</div>
+        <div class="notif-list">${noteRows}</div>
       </div>
     </div>
     <div class="menu-wrap">

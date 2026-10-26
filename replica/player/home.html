@@ -6,6 +6,8 @@
 <title>Kicko</title>
 <link rel="stylesheet" href="../assets/kicko.css">
 <link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
 <script src="../assets/kicko.js"></script>
 <script src="../assets/dashboard.js"></script>
 <style>
@@ -66,67 +68,16 @@
 </head>
 <body data-section="player" data-nav="home" data-greeting>
 <main class="p-content">
-
-
-  <div class="stats-row">
-    <div class="stat-card"><p class="stat-label">Available nearby</p><p class="stat-value">5<span class="stat-unit"> venues</span></p></div>
-    <div class="stat-card"><p class="stat-label">Active bookings</p><p class="stat-value">0<span class="stat-unit"> games</span></p></div>
-    <div class="stat-card accent"><p class="stat-label">Player status</p><p class="stat-value">Active Player</p></div>
-    <div class="stat-card"><p class="stat-label">Loyalty games</p><p class="stat-value">0<span class="stat-unit"> played</span></p></div>
-  </div>
-
+  <div class="stats-row" id="stats"></div>
   <div class="dash-grid">
     <div class="main-col">
-      <!-- Spotlight = first venue in the explore list -->
-      <div class="spotlight">
-        <div class="spotlight-img"><span class="spotlight-badge">Spotlight</span></div>
-        <div class="spotlight-body">
-          <h3 class="spotlight-title">Kicko Padel Courts</h3>
-          <div class="spotlight-meta">
-            <svg class="sport-icon" width="13" height="13" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><rect x="102" y="102" width="196" height="196"/><circle cx="200" cy="200" r="46"/></svg>
-            padel · Westlands, Nairobi · From KES 1,200/hr
-          </div>
-          <div class="spotlight-actions">
-            <a class="btn-sm" href="venue.html">Book now →</a>
-            <a class="btn-sm-outline" href="venue.html">View details</a>
-          </div>
-        </div>
-      </div>
-
+      <div id="spotlight"></div>
       <div class="sec-head">
         <h3 class="sec-title">Trending near you</h3>
         <a class="see-all" href="explore.html">See all ›</a>
       </div>
-
-      <!-- next four venues -->
-      <div class="trend-grid">
-        <a class="trend-card" href="venue.html">
-          <div class="trend-thumb"></div>
-          <p class="trend-title">Kicko Tennis Club</p>
-          <div class="trend-meta"><svg class="sport-icon" width="12" height="12" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,90 310,200 200,310 90,200"/><circle cx="200" cy="200" r="46"/></svg>tennis · Lavington, Nairobi</div>
-          <p class="trend-price">From KES 1,000/hr</p>
-        </a>
-        <a class="trend-card" href="venue.html">
-          <div class="trend-thumb"></div>
-          <p class="trend-title">Kicko Rugby Grounds</p>
-          <div class="trend-meta"><svg class="sport-icon" width="12" height="12" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><ellipse cx="200" cy="200" rx="112" ry="68" transform="rotate(-28 200 200)"/><circle cx="200" cy="200" r="46"/></svg>rugby · Karen, Nairobi</div>
-          <p class="trend-price">From KES 2,200/hr</p>
-        </a>
-        <a class="trend-card" href="venue.html">
-          <div class="trend-thumb"><img src="https://angyrszlptntfkqmcwwn.supabase.co/storage/v1/object/public/venue-photos/4e63b8b1-50a8-485c-84aa-79e40f173f30/1789661151336-ygiyup.png" alt=""></div>
-          <p class="trend-title">Kicko Arena Basketball</p>
-          <div class="trend-meta"><svg class="sport-icon" width="12" height="12" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,72 328,200 200,328 72,200"/><circle cx="200" cy="200" r="46"/></svg>basketball · Kilimani, Nairobi</div>
-          <p class="trend-price">From KES 1,500/hr</p>
-        </a>
-        <a class="trend-card" href="venue.html">
-          <div class="trend-thumb"></div>
-          <p class="trend-title">Test Turf</p>
-          <div class="trend-meta"><svg class="sport-icon" width="12" height="12" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,80 298,140 298,260 200,320 102,260 102,140"/><circle cx="200" cy="200" r="46"/></svg>football · Kilimani, Nairobi</div>
-          <p class="trend-price">From KES 1,500/hr</p>
-        </a>
-      </div>
+      <div class="trend-grid" id="trending"></div>
     </div>
-
     <div class="side-col">
       <div class="side-card">
         <p class="side-title">⚡ Quick actions</p>
@@ -146,16 +97,54 @@
           <span class="action-arrow">›</span>
         </a>
       </div>
-
       <div class="side-card">
         <p class="side-title">Recent activity</p>
-        <p class="empty-text">No bookings yet.</p>
-        <!-- with bookings, each row looks like:
-        <div class="activity-row"><span class="activity-text">Test Turf · KES 2,100</span><span class="activity-status">Paid</span></div> -->
+        <div id="activity"></div>
       </div>
     </div>
   </div>
 </main>
+
+<script>
+// app/player/index.tsx — same numbers, now read from data/db.js
+const me = K.me('player');
+const venues = K.DB.venues.filter((v) => v.status === 'verified');
+const mine = K.DB.bookings.filter((b) => b.player_id === me.id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+const active = mine.filter((b) => b.status === 'pending_payment' || b.status === 'confirmed');
+const completed = mine.filter((b) => b.status === 'completed');
+
+K.put('stats', `
+  <div class="stat-card"><p class="stat-label">Available nearby</p><p class="stat-value">${venues.length}<span class="stat-unit"> venues</span></p></div>
+  <div class="stat-card"><p class="stat-label">Active bookings</p><p class="stat-value">${active.length}<span class="stat-unit"> games</span></p></div>
+  <div class="stat-card accent"><p class="stat-label">Player status</p><p class="stat-value">Active Player</p></div>
+  <div class="stat-card"><p class="stat-label">Loyalty games</p><p class="stat-value">${completed.length}<span class="stat-unit"> played</span></p></div>`);
+
+const spot = venues[0];
+if (spot) K.put('spotlight', `
+  <div class="spotlight">
+    <div class="spotlight-img">${K.thumb(spot)}<span class="spotlight-badge">Spotlight</span></div>
+    <div class="spotlight-body">
+      <h3 class="spotlight-title">${K.esc(spot.name)}</h3>
+      <div class="spotlight-meta">${K.sportIcon(spot.sport, 13)}${spot.sport} · ${K.esc(spot.location)} · From ${K.kes(spot.price_off_peak)}/hr</div>
+      <div class="spotlight-actions">
+        <a class="btn-sm" href="venue.html?id=${spot.id}">Book now →</a>
+        <a class="btn-sm-outline" href="venue.html?id=${spot.id}">View details</a>
+      </div>
+    </div>
+  </div>`);
+
+K.put('trending', venues.slice(1, 5).map((v) => `
+  <a class="trend-card" href="venue.html?id=${v.id}">
+    <div class="trend-thumb">${K.thumb(v)}</div>
+    <p class="trend-title">${K.esc(v.name)}</p>
+    <div class="trend-meta">${K.sportIcon(v.sport, 12)}${v.sport} · ${K.esc(v.location)}</div>
+    <p class="trend-price">From ${K.kes(v.price_off_peak)}/hr</p>
+  </a>`).join('') || '<p class="empty-text">No other venues yet.</p>');
+
+K.put('activity', mine.length
+  ? mine.slice(0, 3).map((b) => `<a class="activity-row" href="booking.html?id=${b.id}"><span class="activity-text">${K.esc(K.venue(b.venue_id).name)} · ${K.kes(b.total_amount)}</span><span class="activity-status">${K.bookingStatusLabel(b)}</span></a>`).join('')
+  : '<p class="empty-text">No bookings yet.</p>');
+</script>
 
 <a class="fab" href="explore.html" aria-label="Book a game">+</a>
 </body>

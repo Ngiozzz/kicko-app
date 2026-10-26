@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<script src="../assets/browse.js"></script>
+</head>
+<!-- app/player/explore/index.tsx -->
+<body data-section="player" data-nav="explore" data-title="Explore">
+<main class="p-content"><div id="browse"></div></main>
+<script>KBrowse.mount('browse', { card: 'player', link: (v) => `venue.html?id=${v.id}` });</script>
+</body>
+</html>
