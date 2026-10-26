@@ -34,16 +34,16 @@
 .notif-empty { font-size: 13px; color: var(--text-soft); text-align: center; padding: 12px 0; }
 
 /* ---------- content area ---------- */
-.p-content { max-width: 1280px; margin: 0 auto; padding: 22px 18px 170px; }
-@media (min-width: 768px) { .p-content { padding: 32px 32px 170px; } }
+.p-content { max-width: 1280px; margin: 0 auto; padding: 22px 18px 140px; }
+@media (min-width: 768px) { .p-content { padding: 32px 32px 140px; } }
 
 /* floating bottom nav: shared, lives in kicko.css */
 
 /* ---------- floating "+" (app/player/index.tsx fab) — sits above the bar ---------- */
 .fab {
-  position: fixed; z-index: 41; right: 20px; bottom: calc(118px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 41; right: 20px; bottom: calc(88px + env(safe-area-inset-bottom));
   width: 54px; height: 54px; border-radius: 27px; background: var(--accent); color: var(--accent-text);
   display: grid; place-items: center; font-weight: 700; font-size: 26px; line-height: 28px;
   box-shadow: 0 10px 24px rgba(0,0,0,0.25);
 }
-@media (min-width: 920px) { .fab { right: 32px; } }
+@media (min-width: 820px) { .fab { right: 32px; } }
