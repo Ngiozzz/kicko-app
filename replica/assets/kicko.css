@@ -102,12 +102,25 @@ svg { flex-shrink: 0; display: block; }
   .landing-nav .web-nav-inner { grid-template-columns: 1fr; justify-items: center; }
   .landing-nav .logo { justify-self: start; }
 }
-.role-switch { display: flex; gap: 2px; padding: 4px; background: var(--surface); border-radius: var(--radius-pill); }
+/* role tabs (new design): bigger, with an icon each */
+.role-switch { display: flex; gap: 4px; padding: 6px; background: var(--surface); border-radius: var(--radius-pill); }
 .role-tab {
-  padding: 8px 16px; border-radius: var(--radius-pill);
-  font-weight: 500; font-size: 13.5px; color: var(--text-soft); transition: all .16s ease;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 22px; border-radius: var(--radius-pill);
+  font-weight: 500; font-size: 15.5px; color: var(--text-soft); transition: all .16s ease;
 }
-.role-tab[aria-selected="true"] { background: var(--bg); color: var(--text); font-weight: 600; }
+.role-icon { width: 24px; height: 24px; }
+.role-tab:hover { color: var(--text); }
+.role-tab[aria-selected="true"] { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 2px 8px rgba(30,33,38,0.10); }
+.role-tab[aria-selected="true"] .role-icon { color: var(--accent); }
+/* phones: drop "For " so all three tabs fit, keep the icons */
+@media (max-width: 599px) {
+  .role-switch { width: 100%; }
+  .role-tab { flex: 1 1 0; justify-content: center; gap: 7px; padding: 11px 8px; font-size: 14.5px; }
+  .role-icon { width: 22px; height: 22px; }
+  .role-for { display: none; }
+  .role-tab > span { text-transform: capitalize; }
+}
 .nav-actions { display: flex; align-items: center; gap: 20px; }
 .nav-browse { font-weight: 500; font-size: 13.5px; color: var(--text-soft); }
 .nav-signin { font-weight: 700; font-size: 13.5px; color: var(--text); transition: color .16s ease; }
@@ -321,7 +334,8 @@ svg { flex-shrink: 0; display: block; }
    (six-item bars, e.g. admin, wait until 1040px). */
 .float-nav {
   position: fixed; z-index: 40;
-  left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 0; right: 0; margin: 0 auto; width: calc(100% - 24px); max-width: 560px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
   display: flex; justify-content: space-between; align-items: center; gap: 6px;
   padding: 10px;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill);
@@ -349,7 +363,7 @@ html.dark .float-nav { box-shadow: 0 14px 36px rgba(0,0,0,0.5); }
 @media (max-width: 380px) { .nav-item { height: 62px; } .float-nav { gap: 4px; padding: 8px; } }
 
 @media (min-width: 920px) {
-  .float-nav { left: 50%; right: auto; transform: translateX(-50%); justify-content: center; }
+  .float-nav { width: auto; max-width: none; left: 50%; right: auto; margin: 0; transform: translateX(-50%); justify-content: center; }
   .nav-item { flex: 0 0 auto; height: 72px; padding: 0 26px; }
   .nav-label { max-width: 180px; opacity: 1; margin-left: 12px; }
   .nav-item[aria-current="page"] .nav-label { font-weight: 700; }
