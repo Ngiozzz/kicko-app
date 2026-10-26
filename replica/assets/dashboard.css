@@ -140,3 +140,31 @@
 .switch.on::after { left: 20px; }
 .outline-sm { border: 1.5px solid var(--border); border-radius: var(--radius-pill); padding: 8px 16px; font-weight: 600; font-size: 12.5px; color: var(--text); }
 .saved { font-size: 12.5px; color: var(--good); margin-bottom: 8px; }
+
+/* venue status pill (owner + admin venue screens) */
+.status-pill { display: inline-block; background: var(--surface-2); border-radius: var(--radius-pill); padding: 4px 10px; font-weight: 600; font-size: 10.5px; color: var(--text-soft); white-space: nowrap; }
+.status-pill.verified { background: rgba(60,122,92,0.14); color: var(--good); }
+.status-pill.suspended { background: rgba(196,69,63,0.12); color: var(--danger); }
+
+/* ---------- data tables (owner payments, admin lists) ----------
+   Real table on wide screens; on phones each row becomes a small card,
+   same as the app (useIsMobile → card layout). */
+.tbl { margin-top: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px; overflow-x: auto; }
+.tbl-head, .tbl-row { display: flex; gap: 16px; }
+.tbl-head { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+.tbl-head span { flex: 1; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-soft); }
+.tbl-row { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.tbl-row:last-child { border-bottom: 0; }
+.tbl-row > * { flex: 1; font-size: 13px; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.tbl-row .good, .tc-row .good { color: var(--accent); }
+.tbl-row .bad, .tc-row .bad { color: var(--danger); }
+.tbl-cards { display: none; margin-top: 22px; flex-direction: column; gap: 14px; }
+.tc { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; }
+.tc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.tc-venue { flex: 1; font-family: var(--serif); font-weight: 500; font-size: 15px; color: var(--text); }
+.tc-date { font-size: 12px; color: var(--text-soft); }
+.tc-player { font-size: 12.5px; color: var(--text-soft); margin: 2px 0 12px; }
+.tc-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--text-soft); }
+.tc-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.tc-row span:last-child { font-weight: 600; font-size: 13px; color: var(--text); }
+@media (max-width: 767px) { .tbl { display: none; } .tbl-cards { display: flex; } }

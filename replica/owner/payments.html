@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+</head>
+<!-- app/owner/payments.tsx — table on wide screens, one card per row on phones -->
+<body data-section="owner" data-nav="payments" data-title="Payments">
+<main class="p-content">
+  <div class="head-row">
+    <p class="muted" style="max-width:480px">Every booking payment, payout, and refund across the venues you own.</p>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div id="list"></div>
+</main>
+<script>
+const me = K.me('owner');
+const TABS = [['all', 'All'], ['attention', 'Needs attention'], ['payout', 'Payouts'], ['refund', 'Refunds']];
+const COLS = ['Venue', 'Date', 'Player', 'Amount', 'Service fee', 'Payout', 'Refund'];
+let filter = 'all';
+const vIds = new Set(K.DB.venues.filter((v) => v.owner_id === me.id).map((v) => v.id));
+const rows = K.DB.bookings.filter((b) => vIds.has(b.venue_id) && b.payment_status !== 'unpaid').sort((a, b) => b.start_at.localeCompare(a.start_at));
+const match = (b) => {
+  const p = b.payouts?.[0], r = b.refunds?.[0];
+  if (filter === 'attention') return p?.status === 'failed' || r?.status === 'pending';
+  if (filter === 'payout') return Boolean(p);
+  if (filter === 'refund') return Boolean(r);
+  return true;
+};
+function render() {
+  K.put('tabs', TABS.map(([k, l]) => `<button class="tab${filter === k ? ' active' : ''}" data-f="${k}">${l}</button>`).join(''));
+  const list = rows.filter(match);
+  if (!list.length) return K.put('list', '<p class="muted" style="text-align:center;padding:30px 0">No transactions match this filter.</p>');
+  const cells = (b) => {
+    const p = b.payouts?.[0], r = b.refunds?.[0];
+    return [
+      K.esc(K.venue(b.venue_id).name),
+      K.date(b.start_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }),
+      K.esc(K.user(b.player_id)?.name ?? '—'),
+      K.kes(b.total_amount),
+      K.kes(b.service_fee),
+      [p ? `${K.kes(p.amount)} · ${p.status}` : '—', p?.status === 'failed' ? 'bad' : p?.status === 'paid' ? 'good' : ''],
+      [r ? `${K.kes(r.amount)} · ${r.pct}%` : '—', r ? 'bad' : ''],
+    ];
+  };
+  K.put('list', `
+    <div class="tbl">
+      <div class="tbl-head">${COLS.map((c) => `<span>${c}</span>`).join('')}</div>
+      ${list.map((b) => `<div class="tbl-row">${cells(b).map((c) => Array.isArray(c) ? `<span class="${c[1]}">${c[0]}</span>` : `<span>${c}</span>`).join('')}</div>`).join('')}
+    </div>
+    <div class="tbl-cards">${list.map((b) => { const c = cells(b); return `
+      <div class="tc"><div class="tc-head"><span class="tc-venue">${c[0]}</span><span class="tc-date">${c[1]}</span></div><p class="tc-player">${c[2]}</p>
+      ${[['Amount', c[3]], ['Service fee', c[4]], ['Payout', c[5]], ['Refund', c[6]]].map(([l, v]) => `<div class="tc-row"><span>${l}</span><span class="${Array.isArray(v) ? v[1] : ''}">${Array.isArray(v) ? v[0] : v}</span></div>`).join('')}</div>`; }).join('')}</div>`);
+}
+document.addEventListener('click', (e) => { const t = e.target.closest('[data-f]'); if (t) { filter = t.dataset.f; render(); } });
+render();
+</script>
+</body>
+</html>

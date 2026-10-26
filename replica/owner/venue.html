@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/owner/venues/[id]/index.tsx */
+  .t-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .t-row h2 { font-family: var(--serif); font-weight: 700; font-size: 28px; color: var(--text); }
+  .t-sub { font-size: 13px; color: var(--text-soft); margin-top: 6px; text-transform: capitalize; }
+  .stats { margin: 24px 0 8px; }
+  .stats .stat { display: flex; flex-direction: column; gap: 6px; }
+  .stats .stat-l { font-size: 12px; margin-bottom: 0; }
+  .stats .stat-v { font-size: 22px; }
+  .rating-row { display: flex; align-items: center; gap: 8px; }
+  .go-t { font-family: var(--serif); font-weight: 500; font-size: 18px; color: var(--text); margin: 34px 0 16px; }
+  .nav-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px 22px; margin-bottom: 14px; }
+  .nav-card-t { font-family: var(--serif); font-weight: 500; font-size: 15px; color: var(--text); margin-bottom: 4px; }
+  .nav-card-d { font-size: 12.5px; line-height: 18px; color: var(--text-soft); }
+  .nav-card-a { color: var(--accent); font-size: 20px; flex-shrink: 0; }
+</style>
+</head>
+<!-- app/owner/venues/[id]/index.tsx — open with ?id=<venue id> -->
+<body data-section="owner" data-nav="venues" data-title="Venue">
+<main class="p-content"><div id="page"></div></main>
+<script>
+const STATUS = { pending: 'Pending review', verified: 'Verified', suspended: 'Suspended' };
+const v = K.venue(K.param('id')) || K.venue('51616d44-7123-410f-8765-c4a439b7e018');
+const bookings = K.DB.bookings.filter((b) => b.venue_id === v.id);
+const revenue = bookings.filter((b) => b.payment_status === 'paid').reduce((s, b) => s + b.subtotal, 0);
+const r = K.venueReviews(v.id);
+K.put('page', `
+  <div class="t-row"><h2>${K.esc(v.name)}</h2><span class="status-pill ${v.status}">${STATUS[v.status]}</span></div>
+  <p class="t-sub">${v.sport} · ${K.esc(v.location)} · Added ${K.shortDate(K.date(v.created_at))}</p>
+  <div class="stats">
+    <div class="stat"><p class="stat-l">Total bookings</p><p class="stat-v">${bookings.length}</p></div>
+    <div class="stat"><p class="stat-l">Revenue collected</p><p class="stat-v">${K.kes(revenue)}</p></div>
+    <div class="stat"><p class="stat-l">Rating</p>${r.count ? `<div class="rating-row"><p class="stat-v">${r.average}</p>${K.stars(r.average)}</div>` : '<p class="stat-v">—</p>'}<p class="stat-sub" style="margin-top:0">${r.count} review${r.count === 1 ? '' : 's'}</p></div>
+    <div class="stat"><p class="stat-l">Peak / off-peak</p><p class="stat-v">${K.num(v.price_peak)} / ${K.num(v.price_off_peak)}</p><p class="stat-sub" style="margin-top:0">KES per hour</p></div>
+  </div>
+  <p class="go-t">Go to</p>
+  <a class="nav-card" href="venue-reviews.html?id=${v.id}"><div style="flex:1"><p class="nav-card-t">Reviews</p><p class="nav-card-d">See what players are saying about this venue${r.count ? ` — ${r.count} so far` : ''}.</p></div><span class="nav-card-a">→</span></a>
+  <a class="nav-card" href="venue-edit.html?id=${v.id}"><div style="flex:1"><p class="nav-card-t">Edit venue</p><p class="nav-card-d">Update photos, pricing, hours, and amenities.</p></div><span class="nav-card-a">→</span></a>`);
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/owner/bookings.tsx (also used by app/manager/bookings.tsx) */
+  .stats { margin-bottom: 8px; }
+  .stats .stat { flex-basis: 200px; }
+  .o-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; margin-top: 22px; }
+  .o-row-info { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .o-row-t { font-weight: 600; font-size: 14px; color: var(--text); }
+  .o-row-m { font-size: 12.5px; color: var(--text-soft); margin-top: 2px; text-transform: capitalize; }
+  .o-row-r { display: flex; flex-direction: column; align-items: flex-end; }
+  .o-amt { font-weight: 700; font-size: 13px; color: var(--accent); }
+  .o-status { font-size: 11.5px; color: var(--text-soft); margin-top: 2px; text-transform: capitalize; }
+</style>
+</head>
+<!-- app/owner/bookings.tsx — ?filter=pending_payment|confirmed|completed|cancelled -->
+<body data-section="owner" data-nav="bookings" data-title="Bookings">
+<main class="p-content">
+  <div class="head-row">
+    <p class="muted">Requests and sessions across every venue you own.</p>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div id="rows"></div>
+</main>
+<script>
+const me = K.me('owner');
+const TABS = [['all', 'All'], ['pending_payment', 'Awaiting payment'], ['confirmed', 'Confirmed'], ['completed', 'Completed'], ['cancelled', 'Cancelled']];
+let filter = TABS.some(([k]) => k === K.param('filter')) ? K.param('filter') : 'all';
+const vIds = new Set(K.DB.venues.filter((v) => v.owner_id === me.id).map((v) => v.id));
+const bookings = K.DB.bookings.filter((b) => vIds.has(b.venue_id)).sort((a, b) => b.start_at.localeCompare(a.start_at));
+const now = new Date();
+const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+const count = (s) => bookings.filter((b) => b.status === s).length;
+
+function render() {
+  K.put('tabs', TABS.map(([k, l]) => `<button class="tab${filter === k ? ' active' : ''}" data-f="${k}">${l}</button>`).join(''));
+  K.put('stats', `
+    <div class="stat priority"><p class="stat-l">Awaiting payment</p><p class="stat-v">${count('pending_payment')}</p></div>
+    <div class="stat"><p class="stat-l">Confirmed</p><p class="stat-v">${count('confirmed')}</p></div>
+    <div class="stat"><p class="stat-l">Completed this month</p><p class="stat-v">${bookings.filter((b) => b.status === 'completed' && K.date(b.start_at) >= monthStart).length}</p></div>
+    <div class="stat"><p class="stat-l">Cancelled</p><p class="stat-v">${count('cancelled')}</p></div>`);
+  const list = bookings.filter((b) => filter === 'all' || b.status === filter);
+  K.put('rows', list.length ? list.map((b) => {
+    const v = K.venue(b.venue_id);
+    return `<div class="o-row"><div class="o-row-info">${K.sportIcon(v.sport, 24)}<div><p class="o-row-t">${K.esc(v.name)}</p><p class="o-row-m">${K.esc(K.user(b.player_id)?.name ?? 'Player')} · ${K.dayTime(K.date(b.start_at))}</p></div></div>
+      <div class="o-row-r"><span class="o-amt">${K.kes(b.subtotal)}</span><span class="o-status">${b.status.replace('_', ' ')}</span></div></div>`;
+  }).join('') : '<p class="muted" style="text-align:center;padding:30px 0">No bookings match this filter.</p>');
+}
+document.addEventListener('click', (e) => { const t = e.target.closest('[data-f]'); if (t) { filter = t.dataset.f; render(); } });
+render();
+</script>
+</body>
+</html>

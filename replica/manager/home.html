@@ -6,21 +6,56 @@
 <title>Kicko</title>
 <link rel="stylesheet" href="../assets/kicko.css">
 <link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="../assets/dash-home.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
 <script src="../assets/kicko.js"></script>
 <script src="../assets/dashboard.js"></script>
 <style>
-  .placeholder-card { background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: 28px; max-width: 560px; }
-  .placeholder-card h2 { font-family: var(--serif); font-weight: 500; font-size: 19px; color: var(--text); margin-bottom: 8px; }
-  .placeholder-card p { font-size: 14px; line-height: 21px; color: var(--text-soft); }
+  /* app/manager/index.tsx */
+  .mv-card { display: flex; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; margin-bottom: 28px; }
+  .mv-thumb { position: relative; width: 64px; height: 64px; border-radius: var(--radius-md); background: var(--accent-soft); overflow: hidden; flex-shrink: 0; }
+  .mv-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .mv-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .mv-name { font-family: var(--serif); font-weight: 500; font-size: 17px; color: var(--text); }
+  .mv-meta { font-size: 12.5px; color: var(--text-soft); margin-top: 4px; text-transform: capitalize; }
+  .mv-hours { font-size: 12px; color: var(--text-soft); margin-top: 2px; }
+  .r-right { display: flex; flex-direction: column; align-items: flex-end; }
+  .r-status { font-size: 11.5px; color: var(--text-soft); margin-top: 2px; text-transform: capitalize; }
 </style>
 </head>
-<!-- Manager section shell — page content is copied when we do the manager section (app/manager/index.tsx) -->
+<!-- app/manager/index.tsx -->
 <body data-section="manager" data-nav="home" data-greeting>
-<main class="p-content">
-  <div class="placeholder-card">
-    <h2>Manager home — coming in the manager section</h2>
-    <p>This page shows the new header and floating bottom nav for manager accounts. The page content will be copied from the current app (app/manager/index.tsx) when we work through this section.</p>
-  </div>
-</main>
+<main class="p-content"><div id="page"></div></main>
+<script>
+const me = K.me('manager');
+const v = K.venue(me.venue_id);
+document.body.dataset.greeting = v ? v.name : 'The venue you run day-to-day.';
+const STATUS = { pending: 'Pending review', verified: 'Verified', suspended: 'Suspended' };
+const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+if (!v) {
+  K.put('page', "<p class=\"empty-text\">You're not assigned to a venue yet — ask your venue owner to assign you one.</p>");
+} else {
+  const bookings = K.DB.bookings.filter((b) => b.venue_id === v.id).sort((a, b) => b.start_at.localeCompare(a.start_at));
+  const revenue = bookings.filter((b) => b.payment_status === 'paid').reduce((s, b) => s + b.subtotal, 0);
+  K.put('page', `
+    <div class="mv-card"><div class="mv-thumb">${K.thumb(v)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="mv-top">${K.sportIcon(v.sport, 16)}<span class="mv-name">${K.esc(v.name)}</span><span class="status-pill ${v.status}">${STATUS[v.status]}</span></div>
+        <p class="mv-meta">${v.sport} · ${K.esc(v.location)} · KES ${K.num(v.price_off_peak)}–${K.num(v.price_peak)}/hr</p>
+        <p class="mv-hours">Open ${fmtTime(v.opening_time)} – ${fmtTime(v.closing_time)}</p>
+      </div></div>
+    <div class="stats-row">
+      <div class="stat-card"><p class="stat-label">Total bookings</p><p class="stat-value">${bookings.length}</p></div>
+      <div class="stat-card"><p class="stat-label">Confirmed</p><p class="stat-value">${bookings.filter((b) => b.status === 'confirmed').length}</p></div>
+      <div class="stat-card"><p class="stat-label">Cancelled</p><p class="stat-value">${bookings.filter((b) => b.status === 'cancelled').length}</p></div>
+      <div class="stat-card"><p class="stat-label">Total revenue</p><p class="stat-value">${K.kes(revenue)}</p><p class="stat-sub">This venue's own cut, all-time</p></div>
+    </div>
+    <div class="sec-head"><h3 class="sec-title">Recent bookings</h3><a class="see-all" href="bookings.html">See all ›</a></div>
+    ${bookings.length ? bookings.slice(0, 5).map((b) => `
+      <div class="d-row"><div><p class="d-title">${K.esc(K.user(b.player_id)?.name ?? 'Player')}</p><p class="d-meta">${K.dayTime(K.date(b.start_at))}</p></div>
+      <div class="r-right"><span class="d-amount">${K.kes(b.subtotal)}</span><span class="r-status">${b.status.replace('_', ' ')}</span></div></div>`).join('') : '<p class="empty-text">No bookings yet.</p>'}`);
+}
+</script>
 </body>
 </html>

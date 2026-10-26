@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="../assets/venue-form.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<script src="../assets/venue-form.js"></script>
+</head>
+<!-- app/owner/venues/new.tsx (clicking an empty photo tile adds a sample photo) -->
+<body data-section="owner" data-nav="venues" data-title="Add a venue">
+<main class="p-content">
+  <div class="vf-head">
+    <p class="muted" style="font-size:13.5px">List a new venue for players to discover and book.</p>
+    <a class="outline-btn" href="venues.html">Cancel</a>
+  </div>
+  <div id="form"></div>
+</main>
+<script>KVenueForm.mount('form', { venue: null });</script>
+</body>
+</html>

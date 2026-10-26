@@ -1,0 +1,49 @@
+/* Dashboard home pieces shared by the owner, manager and admin home pages
+   (app/owner/index.tsx, app/manager/index.tsx, app/admin-dashboard/index.tsx). */
+.stats-row { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 36px; }
+.stat-card { flex: 1 0 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; display: block; }
+.stat-card.priority { border-color: var(--accent); }
+.stat-label { font-weight: 600; font-size: 12.5px; color: var(--text-soft); margin-bottom: 14px; }
+.stat-value { font-family: var(--serif); font-weight: 700; font-size: 26px; color: var(--text); }
+.stat-card.priority .stat-label, .stat-card.priority .stat-value { color: var(--accent); }
+.stat-unit { font-family: var(--sans); font-weight: 500; font-size: 12px; color: var(--text-soft); }
+.stat-sub { font-size: 12px; color: var(--text-soft); margin-top: 6px; }
+
+.dash-grid { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.main-col { flex: 1.65 1 320px; min-width: 0; }
+.side-col { flex: 1 1 260px; min-width: 0; }
+.sec-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.sec-head.gap { margin-top: 32px; }
+.sec-title { font-family: var(--serif); font-weight: 500; font-size: 19px; color: var(--text); }
+.sec-actions { display: flex; align-items: center; gap: 14px; }
+.see-all { font-weight: 600; font-size: 13px; color: var(--accent); }
+.btn-sm { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 10px 16px; font-weight: 700; font-size: 13px; }
+.empty-text { font-size: 13.5px; color: var(--text-soft); }
+
+.d-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 12px; }
+.d-row-info { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.thumb-sm { position: relative; width: 48px; height: 48px; border-radius: 10px; background: var(--accent-soft); overflow: hidden; flex-shrink: 0; }
+.thumb-sm img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.d-title { font-weight: 600; font-size: 14px; color: var(--text); }
+.d-meta { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12.5px; color: var(--text-soft); text-transform: capitalize; }
+.d-amount { font-weight: 700; font-size: 13px; color: var(--accent); white-space: nowrap; }
+
+.earn-card { display: flex; flex-wrap: wrap; gap: 36px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px; margin-bottom: 16px; }
+.earn-l { font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-soft); margin-bottom: 4px; }
+.earn-v { font-family: var(--serif); font-weight: 700; font-size: 22px; color: var(--text); }
+.earn-n { font-size: 12px; color: var(--text-soft); margin-top: 2px; }
+.bars { display: flex; align-items: flex-end; gap: 10px; height: 120px; padding: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.bars span { flex: 1; background: var(--accent-soft); border-radius: 6px; }
+
+.side-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 20px; }
+.side-title { font-weight: 600; font-size: 14px; color: var(--text); margin-bottom: 14px; }
+.action-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.action-item:last-child { border-bottom: 0; }
+.action-icon { width: 36px; height: 36px; border-radius: var(--radius-sm); background: var(--accent-soft); display: grid; place-items: center; flex-shrink: 0; }
+.action-text { flex: 1; display: flex; flex-direction: column; }
+.action-title { font-weight: 600; font-size: 13.5px; color: var(--text); }
+.action-sub { font-size: 12px; color: var(--text-soft); }
+.action-arrow { color: var(--text-soft); font-size: 16px; }
+.mgr-row { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.mgr-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.mgr-row .d-meta { margin-top: 0; }

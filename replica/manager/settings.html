@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>.hint { font-size: 12px; line-height: 17px; color: var(--text-soft); margin: -8px 0 12px; }</style>
+</head>
+<!-- app/manager/settings.tsx -->
+<body data-section="manager" data-nav="settings" data-title="Settings">
+<main class="p-content">
+  <p class="muted" style="font-size:13.5px;margin:-18px 0 24px">Your manager profile and appearance preferences.</p>
+  <div id="page"></div>
+</main>
+<script>
+const me = K.me('manager');
+let saved = false;
+function render() {
+  K.put('page', `
+    <section class="set-card"><p class="set-card-t">Profile</p>
+      <div class="field"><label class="field-label">Full name</label><input class="input" value="${K.esc(me.name)}"></div>
+      <div class="field"><label class="field-label">Phone</label><input class="input" value="${K.esc(me.phone)}" readonly></div>
+      <p class="hint">Your phone number is how you sign in — ask your venue owner if it needs to change.</p>
+      ${saved ? '<p class="saved">Saved.</p>' : ''}
+      <button class="btn-block" data-save>Save changes</button>
+    </section>
+    <section class="set-card"><p class="set-card-t">Appearance</p>
+      <div class="toggle-row"><div><p class="toggle-t">Dark mode</p><p class="toggle-s">Switch between light and dark themes</p></div><button class="outline-sm" data-dark>Toggle</button></div>
+    </section>`);
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-save]')) { saved = true; render(); }
+  if (e.target.closest('[data-dark]')) kickoSetDark(!document.documentElement.classList.contains('dark'));
+});
+render();
+</script>
+</body>
+</html>

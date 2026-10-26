@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/owner/managers.tsx + src/components/owner/Drawer.tsx */
+  .stats { margin: 0 0 30px; }
+  .stats .stat { flex-basis: 200px; }
+  .stat-unit { font-family: var(--sans); font-weight: 500; font-size: 12px; color: var(--text-soft); }
+  .m-sec { font-family: var(--serif); font-weight: 500; font-size: 19px; color: var(--text); margin-bottom: 6px; }
+  .m-sec-sub { font-size: 13px; color: var(--text-soft); margin-bottom: 16px; }
+  .m-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px; margin: 10px 0 8px; }
+  .m-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .m-row:last-child { border-bottom: 0; }
+  .m-name { font-weight: 600; font-size: 14px; color: var(--text); }
+  .m-meta { font-size: 12px; color: var(--text-soft); margin-top: 2px; }
+  .remove { font-weight: 600; font-size: 12.5px; color: var(--danger); }
+  .u-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+  .u-info { display: flex; align-items: center; gap: 14px; }
+  .u-t { font-weight: 600; font-size: 14px; color: var(--text); }
+  .u-m { font-size: 12px; color: var(--text-soft); margin-top: 2px; text-transform: capitalize; }
+  .outline-sm { border: 1.5px solid var(--border); border-radius: var(--radius-pill); padding: 8px 14px; font-weight: 600; font-size: 12.5px; color: var(--text); }
+
+  .drawer-bg { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: flex-end; background: rgba(20,18,14,0.5); }
+  .drawer { width: 460px; max-width: 92%; height: 100%; background: var(--surface); overflow: auto; padding: 28px; }
+  .drawer-h { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+  .drawer-t { flex: 1; font-family: var(--serif); font-weight: 500; font-size: 18px; color: var(--text); }
+  .drawer-x { font-size: 20px; color: var(--text-soft); }
+  .drawer-intro { font-size: 13px; line-height: 20px; color: var(--text-soft); margin-bottom: 20px; }
+  .drawer .input[readonly] { opacity: .6; }
+  .drawer-foot { display: flex; gap: 10px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .drawer-foot button { flex: 1; border-radius: var(--radius-pill); padding: 13px 0; font-weight: 700; font-size: 14px; }
+  .d-cancel { border: 1.5px solid var(--border); color: var(--text); }
+  .d-send { background: var(--accent); color: var(--accent-text); }
+</style>
+</head>
+<!-- app/owner/managers.tsx -->
+<body data-section="owner" data-nav="managers" data-title="Managers">
+<main class="p-content">
+  <p class="muted" style="font-size:13.5px;margin:-18px 0 24px">People you've delegated day-to-day running of a venue to.</p>
+  <div id="page"></div>
+</main>
+<script>
+const me = K.me('owner');
+const venues = K.DB.venues.filter((v) => v.owner_id === me.id);
+let managers = K.DB.users.filter((u) => u.role === 'manager' && u.owner_id === me.id);
+let inviteFor = null;
+function render() {
+  const managed = new Set(managers.map((m) => m.venue_id));
+  const unmanaged = venues.filter((v) => !managed.has(v.id));
+  K.put('page', `
+    <div class="stats">
+      <div class="stat"><p class="stat-l">Active managers</p><p class="stat-v">${managers.length}</p></div>
+      <div class="stat"><p class="stat-l">Venues managed</p><p class="stat-v">${managed.size}<span class="stat-unit"> of ${venues.length}</span></p></div>
+    </div>
+    <p class="m-sec">Your managers</p>
+    <div class="m-panel">${managers.length ? managers.map((m) => `
+      <div class="m-row"><div style="flex:1;min-width:0"><p class="m-name">${K.esc(m.name)}</p><p class="m-meta">${K.esc(m.phone)}${m.venue_id ? ` · ${K.esc(K.venue(m.venue_id).name)}` : ''}</p></div>
+      <button class="remove" data-remove="${m.id}">Remove</button></div>`).join('') : '<p class="muted">No managers added yet.</p>'}</div>
+    <p class="m-sec" style="margin-top:32px">Unmanaged venues</p>
+    <p class="m-sec-sub">You're handling approvals and day-to-day yourself for these.</p>
+    ${!venues.length ? '<p class="muted">You haven\'t added a venue yet.</p>' : !unmanaged.length ? '<p class="muted">Every venue has a manager assigned.</p>' : unmanaged.map((v) => `
+      <div class="u-row"><div class="u-info">${K.sportIcon(v.sport, 28)}<div><p class="u-t">${K.esc(v.name)}</p><p class="u-m">${v.sport} · ${K.esc(v.location)}</p></div></div>
+      <button class="outline-sm" data-invite="${v.id}">+ Assign manager</button></div>`).join('')}
+    ${inviteFor ? `<div class="drawer-bg" data-close><div class="drawer" data-stop>
+      <div class="drawer-h"><p class="drawer-t">Invite a manager</p><button class="drawer-x" data-close>✕</button></div>
+      <p class="drawer-intro">They'll get access to approve bookings and run day-to-day operations for the venue you assign them. Share the phone number and password with them directly — that's how they'll sign in.</p>
+      <div class="field"><label class="field-label">Full name</label><input class="input" placeholder="e.g. Faith Karanja"></div>
+      <div class="field"><label class="field-label">Phone number</label><input class="input" placeholder="+254 700 000 000"></div>
+      <div class="field"><label class="field-label">Email (optional)</label><input class="input" placeholder="faith@example.com"></div>
+      <div class="field"><label class="field-label">Temporary password</label><input class="input" type="password" placeholder="At least 8 characters"></div>
+      <div class="field"><label class="field-label">Assign to venue</label><input class="input" value="${K.esc(K.venue(inviteFor).name)}" readonly></div>
+      <div class="drawer-foot"><button class="d-cancel" data-close>Cancel</button><button class="d-send" data-close>Add manager</button></div>
+    </div></div>` : ''}`);
+}
+document.addEventListener('click', (e) => {
+  const t = (q) => e.target.closest(q);
+  if (t('[data-remove]')) managers = managers.filter((m) => m.id !== t('[data-remove]').dataset.remove);
+  else if (t('[data-invite]')) inviteFor = t('[data-invite]').dataset.invite;
+  else if (t('[data-close]') && (!t('[data-stop]') || e.target.closest('button[data-close]'))) inviteFor = null;
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

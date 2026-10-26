@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/owner/venues/[id]/reviews.tsx + src/components/ReviewList.tsx */
+  .summary { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; font-size: 13.5px; color: var(--text-soft); }
+  .r-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  .r-name-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .flag-badge { font-weight: 700; font-size: 10px; color: var(--danger); background: rgba(196,69,63,0.12); border-radius: var(--radius-pill); padding: 2px 8px; text-transform: uppercase; letter-spacing: .4px; }
+  .flag-reason { font-size: 12px; font-style: italic; color: var(--danger); margin-bottom: 6px; }
+  .flag-link { font-weight: 600; font-size: 12px; color: var(--danger); }
+  .flagged-note { font-weight: 600; font-size: 11.5px; font-style: italic; color: var(--text-soft); }
+  .flag-box { min-width: 220px; }
+  .flag-input { width: 100%; border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius-md); padding: 8px 12px; font-size: 12.5px; color: var(--text); outline: none; }
+  .flag-actions { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  .flag-confirm { background: var(--danger); color: #fff; border-radius: var(--radius-pill); padding: 7px 14px; font-weight: 700; font-size: 12px; }
+  .flag-cancel { font-weight: 500; font-size: 12px; color: var(--text-soft); }
+</style>
+</head>
+<!-- app/owner/venues/[id]/reviews.tsx — open with ?id=<venue id> -->
+<body data-section="owner" data-nav="venues" data-title="Reviews">
+<main class="p-content">
+  <p class="muted" style="font-size:13.5px;margin:-18px 0 18px" id="sub">What players are saying about this venue.</p>
+  <div id="page"></div>
+</main>
+<script>
+const v = K.venue(K.param('id')) || K.venue('51616d44-7123-410f-8765-c4a439b7e018');
+const r = K.venueReviews(v.id);
+const st = { flagging: null, flagged: {} };
+document.getElementById('sub').textContent = `What players are saying about ${v.name}.`;
+function action(rv) {
+  if (rv.flagged_at || st.flagged[rv.id] !== undefined) return '<span class="flagged-note">Flagged for admin</span>';
+  if (st.flagging === rv.id) return `<div class="flag-box"><input class="flag-input" data-reason placeholder="Why should admin look at this? (optional)"><div class="flag-actions"><button class="flag-confirm" data-confirm="${rv.id}">Confirm flag</button><button class="flag-cancel" data-cancel>Cancel</button></div></div>`;
+  return `<button class="flag-link" data-flag="${rv.id}">Flag</button>`;
+}
+function render() {
+  K.put('page', `
+    ${r.count ? `<div class="summary">${K.stars(r.average, 16)}<span>${r.average} · ${r.count} review${r.count === 1 ? '' : 's'}</span></div>` : ''}
+    ${r.count ? `<div class="review-list">${r.list.map((rv) => {
+      const reason = rv.flag_reason || st.flagged[rv.id];
+      const isFlagged = rv.flagged_at || st.flagged[rv.id] !== undefined;
+      return `<div class="review">
+        <div class="r-head"><div style="flex:1"><div class="r-name-row"><span class="review-name" style="margin:0">${K.esc(K.user(rv.player_id)?.name ?? 'A player')}</span>${isFlagged ? '<span class="flag-badge">Flagged</span>' : ''}</div><div class="stars">${K.stars(rv.rating)}</div></div>${action(rv)}</div>
+        ${rv.comment ? `<p class="review-comment">${K.esc(rv.comment)}</p>` : ''}
+        ${isFlagged && reason ? `<p class="flag-reason">Flag reason: ${K.esc(reason)}</p>` : ''}
+        <p class="review-date">${K.shortDate(K.date(rv.created_at))}</p>
+      </div>`;
+    }).join('')}</div>` : '<p class="empty">No reviews yet.</p>'}`);
+}
+document.addEventListener('click', (e) => {
+  const t = (q) => e.target.closest(q);
+  if (t('[data-flag]')) st.flagging = t('[data-flag]').dataset.flag;
+  else if (t('[data-cancel]')) st.flagging = null;
+  else if (t('[data-confirm]')) { st.flagged[t('[data-confirm]').dataset.confirm] = document.querySelector('[data-reason]').value.trim(); st.flagging = null; }
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

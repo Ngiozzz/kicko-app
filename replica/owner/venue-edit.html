@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="../assets/venue-form.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<script src="../assets/venue-form.js"></script>
+</head>
+<!-- app/owner/venues/[id]/edit.tsx — open with ?id=<venue id> -->
+<body data-section="owner" data-nav="venues" data-title="Edit venue">
+<main class="p-content">
+  <div class="vf-head">
+    <div style="flex:1;min-width:240px">
+      <div class="vf-head-t" id="title"></div>
+      <p class="sub">Changes go live immediately for players browsing this venue.</p>
+    </div>
+    <a class="outline-btn" id="view">View venue</a>
+  </div>
+  <div id="form"></div>
+</main>
+<script>
+const STATUS = { pending: 'Pending review', verified: 'Verified', suspended: 'Suspended' };
+const v = K.venue(K.param('id')) || K.venue('51616d44-7123-410f-8765-c4a439b7e018');
+K.put('title', `<h2>Edit ${K.esc(v.name)}</h2><span class="status-pill ${v.status}">${STATUS[v.status]}</span>`);
+document.getElementById('view').href = `venue.html?id=${v.id}`;
+KVenueForm.mount('form', { venue: v });
+</script>
+</body>
+</html>

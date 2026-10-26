@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+</head>
+<!-- app/owner/settings.tsx -->
+<body data-section="owner" data-nav="" data-title="Settings">
+<main class="p-content">
+  <p class="muted" style="font-size:14px;margin:-18px 0 26px">Manage your account, notifications, and preferences.</p>
+  <div id="page"></div>
+</main>
+<script>
+const me = K.me('owner');
+const st = { saved: false, toggles: [true, true, false] };
+const TOGGLES = [['Booking confirmations', 'Get notified when a booking is confirmed'], ['Price drops', 'Alerts when a saved venue lowers pricing'], ['Marketing emails', 'Occasional offers and updates']];
+function render() {
+  K.put('page', `
+    <section class="set-card"><p class="set-card-t">Profile</p>
+      <div class="field"><label class="field-label">Full name</label><input class="input" value="${K.esc(me.name)}"></div>
+      <div class="field"><label class="field-label">Email</label><input class="input" value="${K.esc(me.email)}" readonly></div>
+      <div class="field"><label class="field-label">Phone</label><input class="input" value="${K.esc(me.phone || '')}" placeholder="+254 700 000 000"></div>
+      ${st.saved ? '<p class="saved">Saved.</p>' : ''}
+      <button class="btn-block" data-save>Save changes</button>
+    </section>
+    <section class="set-card"><p class="set-card-t">Notifications</p>
+      ${TOGGLES.map(([t, s], i) => `<div class="toggle-row"><div><p class="toggle-t">${t}</p><p class="toggle-s">${s}</p></div><button class="switch${st.toggles[i] ? ' on' : ''}" data-toggle-i="${i}" aria-label="${t}"></button></div>`).join('')}
+    </section>
+    <section class="set-card"><p class="set-card-t">Appearance</p>
+      <div class="toggle-row"><div><p class="toggle-t">Dark mode</p><p class="toggle-s">Switch between light and dark themes</p></div><button class="outline-sm" data-dark>Toggle</button></div>
+    </section>`);
+}
+document.addEventListener('click', (e) => {
+  const t = (q) => e.target.closest(q);
+  if (t('[data-save]')) st.saved = true;
+  else if (t('[data-toggle-i]')) { const i = t('[data-toggle-i]').dataset.toggleI; st.toggles[i] = !st.toggles[i]; }
+  else if (t('[data-dark]')) kickoSetDark(!document.documentElement.classList.contains('dark'));
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

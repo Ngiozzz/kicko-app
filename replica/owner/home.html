@@ -6,21 +6,93 @@
 <title>Kicko</title>
 <link rel="stylesheet" href="../assets/kicko.css">
 <link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="../assets/dash-home.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
 <script src="../assets/kicko.js"></script>
 <script src="../assets/dashboard.js"></script>
-<style>
-  .placeholder-card { background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: 28px; max-width: 560px; }
-  .placeholder-card h2 { font-family: var(--serif); font-weight: 500; font-size: 19px; color: var(--text); margin-bottom: 8px; }
-  .placeholder-card p { font-size: 14px; line-height: 21px; color: var(--text-soft); }
-</style>
 </head>
-<!-- Owner section shell — page content is copied when we do the owner section (app/owner/index.tsx) -->
+<!-- app/owner/index.tsx -->
 <body data-section="owner" data-nav="home" data-greeting>
 <main class="p-content">
-  <div class="placeholder-card">
-    <h2>Owner home — coming in the owner section</h2>
-    <p>This page shows the new header and floating bottom nav for owner accounts. The page content will be copied from the current app (app/owner/index.tsx) when we work through this section.</p>
+  <div class="stats-row" id="stats"></div>
+  <div class="dash-grid">
+    <div class="main-col">
+      <div class="sec-head">
+        <h3 class="sec-title">My venues</h3>
+        <div class="sec-actions"><a class="see-all" href="venues.html">See all ›</a><a class="btn-sm" href="venue-new.html">+ Add venue</a></div>
+      </div>
+      <div id="venues"></div>
+
+      <div class="sec-head gap"><h3 class="sec-title">Earnings trend</h3></div>
+      <div class="earn-card" id="earn"></div>
+      <div class="bars" id="bars"></div>
+
+      <div class="sec-head gap"><h3 class="sec-title">Pending bookings</h3></div>
+      <div id="pending"></div>
+    </div>
+
+    <div class="side-col">
+      <div class="side-card">
+        <p class="side-title">⚡ Quick actions</p>
+        <a class="action-item" href="venue-new.html"><span class="action-icon">🏟</span><span class="action-text"><span class="action-title">Add a venue</span><span class="action-sub">List a new venue</span></span><span class="action-arrow">›</span></a>
+        <a class="action-item" href="managers.html"><span class="action-icon">👥</span><span class="action-text"><span class="action-title">Assign a manager</span><span class="action-sub">Let someone run a venue for you</span></span><span class="action-arrow">›</span></a>
+      </div>
+      <div class="side-card">
+        <p class="side-title">My managers</p>
+        <div id="managers"></div>
+      </div>
+    </div>
   </div>
 </main>
+<script>
+const me = K.me('owner');
+const venues = K.DB.venues.filter((v) => v.owner_id === me.id);
+const vIds = new Set(venues.map((v) => v.id));
+const bookings = K.DB.bookings.filter((b) => vIds.has(b.venue_id));
+const managers = K.DB.users.filter((u) => u.role === 'manager' && u.owner_id === me.id);
+const paid = (b) => b.payment_status === 'paid' || b.payment_status === 'partially_refunded';
+
+const awaiting = bookings.filter((b) => b.status === 'pending_payment');
+const now = new Date();
+const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+const confirmedThisMonth = bookings.filter((b) => b.status !== 'cancelled' && b.status !== 'pending_payment' && K.date(b.start_at) >= monthStart).length;
+const earnings = bookings.filter(paid).reduce((s, b) => s + b.subtotal, 0);
+const gross = bookings.filter(paid).reduce((s, b) => s + b.total_amount, 0);
+const net = bookings.flatMap((b) => b.payouts || []).filter((p) => p.status === 'paid').reduce((s, p) => s + p.amount, 0);
+
+// last 7 calendar days of gross bookings, oldest first
+const bars = [];
+for (let i = 6; i >= 0; i--) {
+  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - i);
+  const n = new Date(d); n.setDate(d.getDate() + 1);
+  bars.push(bookings.filter(paid).filter((b) => { const at = K.date(b.start_at); return at >= d && at < n; }).reduce((s, b) => s + b.total_amount, 0));
+}
+const maxBar = Math.max(1, ...bars);
+
+K.put('stats', `
+  <div class="stat-card"><p class="stat-label">My venues</p><p class="stat-value">${venues.length}<span class="stat-unit"> listed</span></p></div>
+  <a class="stat-card${awaiting.length ? ' priority' : ''}" href="bookings.html?filter=pending_payment"><p class="stat-label">Awaiting payment</p><p class="stat-value">${awaiting.length}</p><p class="stat-sub">Bookings started, not yet paid →</p></a>
+  <div class="stat-card"><p class="stat-label">Confirmed this month</p><p class="stat-value">${confirmedThisMonth}</p></div>
+  <div class="stat-card"><p class="stat-label">Total earnings</p><p class="stat-value">${K.kes(earnings)}</p><p class="stat-sub">Your cut, all-time</p></div>`);
+
+K.put('venues', venues.length ? venues.slice(0, 3).map((v) => `
+  <a class="d-row" href="venue.html?id=${v.id}">
+    <div class="d-row-info"><div class="thumb-sm">${K.thumb(v)}</div>
+      <div><p class="d-title">${K.esc(v.name)}</p><div class="d-meta">${K.sportIcon(v.sport, 12)}${v.sport} · ${K.esc(v.location)}</div></div></div>
+    <span class="d-amount">From ${K.kes(v.price_off_peak)}/hr</span>
+  </a>`).join('') : '<p class="empty-text">You haven\'t added a venue yet.</p>');
+
+K.put('earn', `
+  <div><p class="earn-l">Gross bookings</p><p class="earn-v">${K.kes(gross)}</p><p class="earn-n">Everything players have actually paid</p></div>
+  <div><p class="earn-l">Net payout</p><p class="earn-v">${K.kes(net)}</p><p class="earn-n">After Kicko's fee — only what's actually landed</p></div>`);
+K.put('bars', bars.map((t) => `<span style="height:${Math.max(6, (t / maxBar) * 100)}%"></span>`).join(''));
+
+K.put('pending', awaiting.length ? awaiting.slice(0, 5).map((b) => `
+  <div class="d-row"><div><p class="d-title">${K.esc(K.venue(b.venue_id).name)}</p><p class="d-meta">${K.esc(K.user(b.player_id)?.name ?? 'Player')} · ${K.date(b.start_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })}</p></div>
+  <span class="d-amount">${K.kes(b.total_amount)}</span></div>`).join('') : '<p class="empty-text">No pending bookings.</p>');
+
+K.put('managers', managers.length ? managers.map((m) => `<div class="mgr-row"><p class="d-title">${K.esc(m.name)}</p><p class="d-meta">${K.esc(K.venue(m.venue_id)?.name ?? 'Unassigned')}</p></div>`).join('') : '<p class="empty-text">No managers yet.</p>');
+</script>
 </body>
 </html>
