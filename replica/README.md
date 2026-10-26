@@ -1,0 +1,25 @@
+# Kicko frontend replica (HTML)
+
+A plain-HTML copy of the current web frontend (`frontend/web`), built so the
+design can be changed here quickly and then ported back to the real app.
+Open any `.html` file directly in a browser. No build step.
+
+Colours, fonts, sizes and spacing are copied from the React Native styles, and
+each block of `assets/kicko.css` names the source file it came from.
+
+## Sections
+
+| Section | Pages | Status |
+|---|---|---|
+| Public | `index.html` (landing), `venues.html`, `venue.html`, `sign-in.html`, `sign-up.html`, `forgot-password.html`, `reset-password.html`, `terms.html`, `privacy.html` | done |
+| Player (logged in) | | next |
+| Owner | | later |
+| Manager | | later |
+| Admin | | later |
+
+## Notes
+
+- `sign-in.html` / `sign-up.html` take `?role=player|owner|manager` like the app.
+- The landing page's role tabs swap the hero, FAQ and nav button in place.
+- Venue data is the real list from `/api/public/venues` as of 26 Oct 2026.
+- Dark mode uses the same `kicko-theme` localStorage key as the app.

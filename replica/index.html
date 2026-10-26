@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kicko</title>
+<link rel="stylesheet" href="assets/kicko.css">
+<script src="assets/kicko.js"></script>
+<style>
+  /* app/index.tsx */
+  .hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 40px;
+    max-width: 1160px; margin: 0 auto; padding: 56px 24px 72px;
+  }
+  .hero-copy { flex: 1; max-width: 520px; }
+  .eyebrow { font-weight: 700; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+  .hero-title { font-family: var(--serif); font-weight: 700; font-size: 52px; line-height: 57px; color: var(--text); margin-bottom: 16px; }
+  .hero-title .accent { color: var(--accent); }
+  .hero-sub { font-size: 16px; line-height: 24px; color: var(--text-soft); margin-bottom: 28px; }
+  .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+
+  /* loosely scattered sport icons, like pins on a board */
+  .collage { position: relative; width: 360px; height: 330px; flex-shrink: 0; }
+  .collage > svg.rings { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .collage .pin { position: absolute; color: var(--accent); }
+
+  .faq-wrap { max-width: 880px; margin: 0 auto; padding: 0 24px 72px; }
+  .faq-kicker { font-weight: 700; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .faq-title { font-family: var(--serif); font-weight: 700; font-size: 28px; line-height: 33px; color: var(--text); margin-bottom: 8px; }
+  .faq-sub { font-size: 14.5px; line-height: 22px; color: var(--text-soft); margin-bottom: 12px; }
+
+  @media (max-width: 899px) {
+    .hero { flex-direction: column; align-items: stretch; }
+    .hero-copy { max-width: 100%; }
+    .hero-title { font-size: 38px; line-height: 43px; }
+    .collage { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ NAV (src/components/WebNav.tsx) ============ -->
+<header class="web-nav">
+  <div class="web-nav-inner">
+    <a class="logo" href="index.html" aria-label="Kicko home">
+      <svg width="22" height="22" viewBox="175 150 260 260" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linejoin="round" aria-hidden="true"><circle cx="305" cy="280" r="120"/><polygon points="305,168 397,224 397,336 305,392 213,336 213,224"/><circle cx="305" cy="280" r="42"/></svg>
+      <span class="logo-word">Kick<span class="o">o</span></span>
+    </a>
+
+    <div class="role-switch" role="tablist" aria-label="Choose your role">
+      <button class="role-tab" role="tab" data-role-tab="player" aria-selected="false">For players</button>
+      <button class="role-tab" role="tab" data-role-tab="owner" aria-selected="true">For owners</button>
+      <button class="role-tab" role="tab" data-role-tab="manager" aria-selected="false">For managers</button>
+    </div>
+
+    <div class="nav-actions">
+      <a class="nav-browse" href="venues.html">Browse venues</a>
+      <a class="nav-signin" href="sign-in.html" data-role-href="sign-in.html">Sign in</a>
+      <a class="nav-cta fade" data-role="player" href="sign-up.html" data-role-href="sign-up.html">Create your account</a>
+      <a class="nav-cta fade" data-role="owner" href="sign-up.html" data-role-href="sign-up.html">Create your account</a>
+      <a class="nav-cta fade" data-role="manager" href="sign-in.html" data-role-href="sign-in.html">Manager sign in</a>
+    </div>
+  </div>
+</header>
+
+<!-- ============ HERO (copy per role: src/content/roleContent.ts) ============ -->
+<section class="hero">
+  <div class="hero-copy fade" data-role="player">
+    <p class="eyebrow">Multi-sport venue booking</p>
+    <h1 class="hero-title">Find a court.<br>Pick a slot.<br><span class="accent">Get playing.</span></h1>
+    <p class="hero-sub">Kicko connects players with venues across every sport — real-time availability, instant confirmation, no back-and-forth with the front desk.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="sign-up.html?role=player">Create your account</a>
+      <a class="btn btn-secondary" href="sign-in.html?role=player">Sign in</a>
+    </div>
+  </div>
+
+  <div class="hero-copy fade" data-role="owner">
+    <p class="eyebrow">Now onboarding early venues</p>
+    <h1 class="hero-title">Your venue.<br>Fully booked.<br><span class="accent">Zero spreadsheets.</span></h1>
+    <p class="hero-sub">List your venue, set your own slots and pricing, and manage bookings and payouts from one dashboard.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="sign-up.html?role=owner">Create your account</a>
+      <a class="btn btn-secondary" href="sign-in.html?role=owner">Sign in</a>
+    </div>
+  </div>
+
+  <div class="hero-copy fade" data-role="manager">
+    <p class="eyebrow">Added by your venue owner, not signed up directly</p>
+    <h1 class="hero-title">Run the day-to-day.<br>Without owning<br><span class="accent">the account.</span></h1>
+    <p class="hero-sub">Managers are added directly by their venue owner to help run daily operations — there's no separate sign-up.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="sign-in.html?role=manager">Manager sign in</a>
+      <a class="btn btn-secondary" href="sign-up.html?role=manager">Help your owner get started</a>
+    </div>
+  </div>
+
+  <!-- Icon collage — same for every role -->
+  <div class="collage" aria-hidden="true">
+    <svg class="rings"><circle cx="180" cy="165" r="168" fill="none" stroke="rgba(192,138,62,0.16)" stroke-width="2"/><circle cx="180" cy="165" r="130" fill="none" stroke="rgba(30,33,38,0.06)" stroke-width="1"/></svg>
+    <!-- football -->
+    <span class="pin" style="top:10px;left:130px;transform:rotate(-8deg)"><svg width="92" height="92" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,80 298,140 298,260 200,320 102,260 102,140"/><circle cx="200" cy="200" r="46"/></svg></span>
+    <!-- basketball -->
+    <span class="pin" style="top:128px;left:8px;transform:rotate(11deg)"><svg width="58" height="58" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,72 328,200 200,328 72,200"/><circle cx="200" cy="200" r="46"/></svg></span>
+    <!-- tennis -->
+    <span class="pin" style="top:30px;left:268px;transform:rotate(16deg)"><svg width="50" height="50" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,90 310,200 200,310 90,200"/><circle cx="200" cy="200" r="46"/></svg></span>
+    <!-- padel -->
+    <span class="pin" style="top:226px;left:196px;transform:rotate(-13deg)"><svg width="56" height="56" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><rect x="102" y="102" width="196" height="196"/><circle cx="200" cy="200" r="46"/></svg></span>
+    <!-- volleyball -->
+    <span class="pin" style="top:244px;left:44px;transform:rotate(7deg)"><svg width="46" height="46" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,72 261,111 328,132 328,268 261,289 200,328 139,289 72,268 72,132 139,111"/><circle cx="200" cy="200" r="46"/></svg></span>
+    <!-- rugby -->
+    <span class="pin" style="top:100px;left:220px;transform:rotate(20deg)"><svg width="48" height="48" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><ellipse cx="200" cy="200" rx="112" ry="68" transform="rotate(-28 200 200)"/><circle cx="200" cy="200" r="46"/></svg></span>
+  </div>
+</section>
+
+<!-- ============ FAQ (src/components/FaqAccordion.tsx) ============ -->
+<section class="faq-wrap fade" data-role="player">
+  <p class="faq-kicker">Questions, players ask most</p>
+  <h2 class="faq-title">What people ask</h2>
+  <p class="faq-sub">What booking on Kicko will actually look like.</p>
+  <div class="faq-list">
+    <div class="faq-item open"><button class="faq-q"><span class="faq-q-text">Is Kicko live yet?</span><span class="faq-icon">+</span></button><p class="faq-a">Kicko is in early development. You can create a player account now on web or the mobile app — booking features are rolling out next.</p></div>
+    <div class="faq-item"><button class="faq-q"><span class="faq-q-text">What sports does Kicko support?</span><span class="faq-icon">+</span></button><p class="faq-a">Football, basketball, tennis, padel, volleyball, and rugby to start, with more sports planned.</p></div>
+    <div class="faq-item"><button class="faq-q"><span class="faq-q-text">How will I book a court?</span><span class="faq-icon">+</span></button><p class="faq-a">Once you're signed in, you'll search by sport and location, pick a slot, and confirm instantly — that's what we're building next.</p></div>
+    <div class="faq-item"><button class="faq-q"><span class="faq-q-text">Can I list my own venue instead?</span><span class="faq-icon">+</span></button><p class="faq-a">Yes — create an owner account instead of a player account, and you can list your venue right away.</p></div>
+  </div>
+</section>
+
+<section class="faq-wrap fade" data-role="owner">
+  <p class="faq-kicker">Questions, owners ask most</p>
+  <h2 class="faq-title">What people ask</h2>
+  <p class="faq-sub">What listing your venue actually involves.</p>
+  <div class="faq-list">
+    <div class="faq-item open"><button class="faq-q"><span class="faq-q-text">Does it cost anything to list my venue?</span><span class="faq-icon">+</span></button><p class="faq-a">Listing is free while Kicko is in early access.</p></div>
+    <div class="faq-item"><button class="faq-q"><span class="faq-q-text">How do I get paid?</span><span class="faq-icon">+</span></button><p class="faq-a">Payouts run through Paystack. Full payout support is rolling out as we onboard early venues.</p></div>
+    <div class="faq-item"><button class="faq-q"><span class="faq-q-text">Can I add staff to help run things?</span><span class="faq-icon">+</span></button><p class="faq-a">Yes — once your account is set up, you can add managers who handle bookings without owning the account.</p></div>
+    <div class="faq-item"><button class="faq-q"><span class="faq-q-text">What sports can I list?</span><span class="faq-icon">+</span></button><p class="faq-a">Football, basketball, tennis, padel, volleyball, and rugby venues are all supported.</p></div>
+  </div>
+</section>
+
+<section class="faq-wrap fade" data-role="manager">
+  <p class="faq-kicker">Questions, managers ask most</p>
+  <h2 class="faq-title">What people ask</h2>
+  <p class="faq-sub">How the manager role actually works.</p>
+  <div class="faq-list">
+    <div class="faq-item open"><button class="faq-q"><span class="faq-q-text">Can I sign up as a manager directly?</span><span class="faq-icon">+</span></button><p class="faq-a">No — a manager account only exists once your venue owner creates it for you.</p></div>
+    <div class="faq-item"><button class="faq-q"><span class="faq-q-text">What will I be able to do once I’m added?</span><span class="faq-icon">+</span></button><p class="faq-a">Help manage bookings and day-to-day operations for your owner's venues — those tools are part of what's being built next.</p></div>
+    <div class="faq-item"><button class="faq-q"><span class="faq-q-text">Does the owner still see everything?</span><span class="faq-icon">+</span></button><p class="faq-a">Yes — owners keep full visibility into their venues even after adding a manager.</p></div>
+    <div class="faq-item"><button class="faq-q"><span class="faq-q-text">I don't have an owner account set up yet — what do I do?</span><span class="faq-icon">+</span></button><p class="faq-a">Get your owner registered first. Once they create your manager account, sign in here.</p></div>
+  </div>
+</section>
+
+<!-- ============ FOOTER (src/components/Footer.tsx) ============ -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="logo" href="index.html" aria-label="Kicko home">
+          <svg width="22" height="22" viewBox="175 150 260 260" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linejoin="round" aria-hidden="true"><circle cx="305" cy="280" r="120"/><polygon points="305,168 397,224 397,336 305,392 213,336 213,224"/><circle cx="305" cy="280" r="42"/></svg>
+          <span class="logo-word">Kick<span class="o">o</span></span>
+        </a>
+        <p class="footer-tagline">Multi-sport venue booking, one dashboard.</p>
+        <div class="social-row">
+          <span class="social-icon" aria-label="Instagram"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="16.8" cy="7.2" r="0.6" fill="currentColor" stroke="none"/></svg></span>
+          <span class="social-icon" aria-label="X (Twitter)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4"/></svg></span>
+          <span class="social-icon" aria-label="Facebook"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M14 8.5h-1.4c-.9 0-1.6.7-1.6 1.6V12h3l-.4 2.6h-2.6V21"/></svg></span>
+        </div>
+      </div>
+
+      <div class="footer-cols">
+        <div class="footer-col">
+          <p class="footer-heading">Product</p>
+          <button class="footer-link" data-select-role="player">For players</button>
+          <button class="footer-link" data-select-role="owner">For owners</button>
+          <button class="footer-link" data-select-role="manager">For managers</button>
+        </div>
+        <div class="footer-col">
+          <p class="footer-heading">Legal</p>
+          <a class="footer-link" href="privacy.html">Privacy Policy</a>
+          <a class="footer-link" href="terms.html">Terms of Service</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p class="footer-copy">© 2026 Kicko. All rights reserved.</p>
+      <a class="admin-dot" href="#" aria-label="Staff sign in"><span></span></a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browse sports venues in Kenya | Kicko</title>
+<meta name="description" content="Find and book football, basketball, tennis, padel, volleyball, and rugby venues near you on Kicko.">
+<link rel="stylesheet" href="assets/kicko.css">
+<script src="assets/kicko.js"></script>
+<style>
+  /* app/venues/index.tsx */
+  .page { max-width: 1160px; margin: 0 auto; padding: 32px 32px 90px; }
+  .welcome { margin-bottom: 22px; }
+  @media (max-width: 767px) { .page { padding: 18px 18px 90px; } }
+</style>
+</head>
+<body>
+
+<!-- ============ NAV (src/components/PublicVenuesNav.tsx) ============ -->
+<header class="web-nav">
+  <div class="web-nav-inner">
+    <a class="logo" href="index.html" aria-label="Kicko home">
+      <svg width="22" height="22" viewBox="175 150 260 260" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linejoin="round" aria-hidden="true"><circle cx="305" cy="280" r="120"/><polygon points="305,168 397,224 397,336 305,392 213,336 213,224"/><circle cx="305" cy="280" r="42"/></svg>
+      <span class="logo-word">Kick<span class="o">o</span></span>
+    </a>
+    <div class="pv-actions">
+      <a class="pv-link" href="venues.html">Browse venues</a>
+      <a class="pv-signin" href="sign-in.html?role=player">Sign in</a>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+  <div class="welcome">
+    <h1 class="page-title">Find your next game</h1>
+    <p class="page-sub">5 venues on Kicko right now.</p>
+  </div>
+
+  <!-- Search + filter chips -->
+  <div class="filters-row">
+    <label class="search-box">
+      <input id="q" placeholder='Search by area, e.g. "Kilimani"' aria-label="Search venues">
+    </label>
+
+    <div class="filter-wrap">
+      <button class="filter-chip" data-panel="price"><span data-label>Price</span><span class="chev">▾</span></button>
+      <div class="panel" id="panel-price" hidden>
+        <div class="panel-row">
+          <div class="field"><span class="field-label">Min KES/hr</span><input class="field-input" id="price-min" type="number" min="0" step="1" placeholder="0"></div>
+          <div class="field"><span class="field-label">Max KES/hr</span><input class="field-input" id="price-max" type="number" min="0" step="1" placeholder="Any"></div>
+        </div>
+        <div class="panel-foot">
+          <button class="panel-clear" data-clear="price">Clear</button>
+          <button class="panel-done" data-done>Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="filter-wrap">
+      <button class="filter-chip" data-panel="amenities"><span data-label>Amenities</span><span class="chev">▾</span></button>
+      <div class="panel" id="panel-amenities" hidden>
+        <div class="amenity-list">
+          <button class="amenity-row" data-amenity="Changing Rooms"><span class="checkbox"><span>✓</span></span>Changing Rooms</button>
+          <button class="amenity-row" data-amenity="Changing rooms"><span class="checkbox"><span>✓</span></span>Changing rooms</button>
+          <button class="amenity-row" data-amenity="First Aid"><span class="checkbox"><span>✓</span></span>First Aid</button>
+          <button class="amenity-row" data-amenity="Floodlights"><span class="checkbox"><span>✓</span></span>Floodlights</button>
+          <button class="amenity-row" data-amenity="Floodlit"><span class="checkbox"><span>✓</span></span>Floodlit</button>
+          <button class="amenity-row" data-amenity="Parking"><span class="checkbox"><span>✓</span></span>Parking</button>
+          <button class="amenity-row" data-amenity="Pro Shop"><span class="checkbox"><span>✓</span></span>Pro Shop</button>
+        </div>
+        <div class="panel-foot">
+          <button class="panel-clear" data-clear="amenities">Clear</button>
+          <button class="panel-done" data-done>Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="filter-wrap">
+      <button class="filter-chip" data-panel="date"><span data-label>Date &amp; time</span><span class="chev">▾</span></button>
+      <div class="panel" id="panel-date" hidden>
+        <div class="date-grid">
+          <button class="date-option">Today</button>
+          <button class="date-option">Tomorrow</button>
+          <button class="date-option">Wed, 28 Oct</button>
+          <button class="date-option">Thu, 29 Oct</button>
+          <button class="date-option">Fri, 30 Oct</button>
+          <button class="date-option">Sat, 31 Oct</button>
+          <button class="date-option">Sun, 1 Nov</button>
+        </div>
+        <p class="panel-note">Shows venues with at least one open hour that day.</p>
+        <div class="panel-foot">
+          <button class="panel-clear" data-clear="date">Clear</button>
+          <button class="panel-done" data-done>Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sport tabs (order = first appearance in the venue list) -->
+  <div class="sport-tabs">
+    <button class="sport-tab active" data-sport-tab="all">All</button>
+    <button class="sport-tab" data-sport-tab="padel"><svg class="sport-icon" width="19" height="19" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><rect x="102" y="102" width="196" height="196"/><circle cx="200" cy="200" r="46"/></svg>padel</button>
+    <button class="sport-tab" data-sport-tab="tennis"><svg class="sport-icon" width="19" height="19" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,90 310,200 200,310 90,200"/><circle cx="200" cy="200" r="46"/></svg>tennis</button>
+    <button class="sport-tab" data-sport-tab="rugby"><svg class="sport-icon" width="19" height="19" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><ellipse cx="200" cy="200" rx="112" ry="68" transform="rotate(-28 200 200)"/><circle cx="200" cy="200" r="46"/></svg>rugby</button>
+    <button class="sport-tab" data-sport-tab="basketball"><svg class="sport-icon" width="19" height="19" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,72 328,200 200,328 72,200"/><circle cx="200" cy="200" r="46"/></svg>basketball</button>
+    <button class="sport-tab" data-sport-tab="football"><svg class="sport-icon" width="19" height="19" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,80 298,140 298,260 200,320 102,260 102,140"/><circle cx="200" cy="200" r="46"/></svg>football</button>
+  </div>
+
+  <div class="results-bar">
+    <p class="results-text" id="results">Showing 5 of 5</p>
+    <div class="filter-wrap">
+      <button class="sort-text" data-panel="sort">Sort: <span id="sort-label">Recommended</span> ▾</button>
+      <div class="panel sort-panel" id="panel-sort" hidden>
+        <button class="sort-option active" data-sort="recommended">Recommended</button>
+        <button class="sort-option" data-sort="price_asc">Price: Low to High</button>
+        <button class="sort-option" data-sort="price_desc">Price: High to Low</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="empty-text" id="empty" hidden>No venues match your search.</p>
+
+  <!-- Venue cards — real venues from /api/public/venues (26 Oct 2026) -->
+  <div class="venue-grid" id="grid">
+
+    <a class="venue-card" href="venue.html" data-sport="padel" data-name="Kicko Padel Courts" data-location="Westlands, Nairobi" data-price="1200" data-amenities="Floodlights|Changing Rooms">
+      <div class="venue-thumb">
+        <div class="placeholder"><svg class="sport-icon" width="56" height="56" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><rect x="102" y="102" width="196" height="196"/><circle cx="200" cy="200" r="46"/></svg></div>
+        <span class="thumb-badge">Floodlights</span>
+      </div>
+      <div class="venue-body">
+        <div class="venue-title-row"><h3 class="venue-title">Kicko Padel Courts</h3></div>
+        <div class="venue-meta"><svg class="sport-icon" width="13" height="13" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><rect x="102" y="102" width="196" height="196"/><circle cx="200" cy="200" r="46"/></svg>padel · Westlands, Nairobi</div>
+        <div class="venue-foot"><span class="venue-price">From KES 1,200/hr</span><span class="venue-cta">View venue →</span></div>
+      </div>
+    </a>
+
+    <a class="venue-card" href="venue.html" data-sport="tennis" data-name="Kicko Tennis Club" data-location="Lavington, Nairobi" data-price="1000" data-amenities="Floodlights|Pro Shop">
+      <div class="venue-thumb">
+        <div class="placeholder"><svg class="sport-icon" width="56" height="56" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,90 310,200 200,310 90,200"/><circle cx="200" cy="200" r="46"/></svg></div>
+        <span class="thumb-badge">Floodlights</span>
+      </div>
+      <div class="venue-body">
+        <div class="venue-title-row"><h3 class="venue-title">Kicko Tennis Club</h3></div>
+        <div class="venue-meta"><svg class="sport-icon" width="13" height="13" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,90 310,200 200,310 90,200"/><circle cx="200" cy="200" r="46"/></svg>tennis · Lavington, Nairobi</div>
+        <div class="venue-foot"><span class="venue-price">From KES 1,000/hr</span><span class="venue-cta">View venue →</span></div>
+      </div>
+    </a>
+
+    <a class="venue-card" href="venue.html" data-sport="rugby" data-name="Kicko Rugby Grounds" data-location="Karen, Nairobi" data-price="2200" data-amenities="Floodlights|Changing Rooms|First Aid">
+      <div class="venue-thumb">
+        <div class="placeholder"><svg class="sport-icon" width="56" height="56" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><ellipse cx="200" cy="200" rx="112" ry="68" transform="rotate(-28 200 200)"/><circle cx="200" cy="200" r="46"/></svg></div>
+        <span class="thumb-badge">Floodlights</span>
+      </div>
+      <div class="venue-body">
+        <div class="venue-title-row"><h3 class="venue-title">Kicko Rugby Grounds</h3></div>
+        <div class="venue-meta"><svg class="sport-icon" width="13" height="13" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><ellipse cx="200" cy="200" rx="112" ry="68" transform="rotate(-28 200 200)"/><circle cx="200" cy="200" r="46"/></svg>rugby · Karen, Nairobi</div>
+        <div class="venue-foot"><span class="venue-price">From KES 2,200/hr</span><span class="venue-cta">View venue →</span></div>
+      </div>
+    </a>
+
+    <a class="venue-card" href="venue.html" data-sport="basketball" data-name="Kicko Arena Basketball" data-location="Kilimani, Nairobi" data-price="1500" data-amenities="Floodlights|Changing Rooms|Parking">
+      <div class="venue-thumb">
+        <img src="https://angyrszlptntfkqmcwwn.supabase.co/storage/v1/object/public/venue-photos/4e63b8b1-50a8-485c-84aa-79e40f173f30/1789661151336-ygiyup.png" alt="">
+        <span class="thumb-badge">Floodlights</span>
+      </div>
+      <div class="venue-body">
+        <div class="venue-title-row"><h3 class="venue-title">Kicko Arena Basketball</h3></div>
+        <div class="venue-meta"><svg class="sport-icon" width="13" height="13" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,72 328,200 200,328 72,200"/><circle cx="200" cy="200" r="46"/></svg>basketball · Kilimani, Nairobi</div>
+        <div class="venue-foot"><span class="venue-price">From KES 1,500/hr</span><span class="venue-cta">View venue →</span></div>
+      </div>
+    </a>
+
+    <a class="venue-card" href="venue.html" data-sport="football" data-name="Test Turf" data-location="Kilimani, Nairobi" data-price="1500" data-amenities="Floodlit|Changing rooms">
+      <div class="venue-thumb">
+        <div class="placeholder"><svg class="sport-icon" width="56" height="56" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,80 298,140 298,260 200,320 102,260 102,140"/><circle cx="200" cy="200" r="46"/></svg></div>
+        <span class="thumb-badge">Floodlit</span>
+      </div>
+      <div class="venue-body">
+        <div class="venue-title-row">
+          <h3 class="venue-title">Test Turf</h3>
+          <div class="venue-rating"><span class="stars" style="font-size:11px"><span class="on">★</span><span class="on">★</span><span>★</span><span>★</span><span>★</span></span>2</div>
+        </div>
+        <div class="venue-meta"><svg class="sport-icon" width="13" height="13" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,80 298,140 298,260 200,320 102,260 102,140"/><circle cx="200" cy="200" r="46"/></svg>football · Kilimani, Nairobi</div>
+        <div class="venue-foot"><span class="venue-price">From KES 1,500/hr</span><span class="venue-cta">View venue →</span></div>
+      </div>
+    </a>
+  </div>
+</main>
+
+<script>
+// Same filter/sort behaviour as the real page, run over the static cards above.
+(function () {
+  const grid = document.getElementById('grid');
+  const cards = Array.from(grid.children);
+  const state = { sport: 'all', q: '', min: null, max: null, amenities: [], sort: 'recommended', date: null };
+
+  function apply() {
+    let shown = cards.filter((c) => {
+      const d = c.dataset;
+      if (state.sport !== 'all' && d.sport !== state.sport) return false;
+      const q = state.q.trim().toLowerCase();
+      if (q && !d.name.toLowerCase().includes(q) && !d.location.toLowerCase().includes(q)) return false;
+      const price = Number(d.price);
+      if (state.min !== null && price < state.min) return false;
+      if (state.max !== null && price > state.max) return false;
+      const ams = d.amenities.split('|');
+      if (state.amenities.length && !state.amenities.every((a) => ams.includes(a))) return false;
+      return true;
+    });
+    if (state.sort === 'price_asc') shown.sort((a, b) => a.dataset.price - b.dataset.price);
+    if (state.sort === 'price_desc') shown.sort((a, b) => b.dataset.price - a.dataset.price);
+    if (state.sort === 'recommended') shown.sort((a, b) => cards.indexOf(a) - cards.indexOf(b));
+    cards.forEach((c) => (c.hidden = !shown.includes(c)));
+    shown.forEach((c) => grid.appendChild(c));
+    document.getElementById('results').textContent = `Showing ${shown.length} of ${cards.length}`;
+    document.getElementById('empty').hidden = shown.length > 0;
+
+    // chip labels + active states
+    const priceChip = document.querySelector('[data-panel="price"]');
+    const priceOn = state.min !== null || state.max !== null;
+    priceChip.classList.toggle('active', priceOn);
+    priceChip.querySelector('[data-label]').textContent = priceOn ? `KES ${state.min ?? '0'}–${state.max ?? '∞'}` : 'Price';
+    const amChip = document.querySelector('[data-panel="amenities"]');
+    const n = state.amenities.length;
+    amChip.classList.toggle('active', n > 0);
+    amChip.querySelector('[data-label]').textContent = n ? `${n} amenit${n === 1 ? 'y' : 'ies'}` : 'Amenities';
+    const dateChip = document.querySelector('[data-panel="date"]');
+    dateChip.classList.toggle('active', Boolean(state.date));
+    dateChip.querySelector('[data-label]').textContent = state.date || 'Date & time';
+  }
+
+  function closePanels(except) {
+    document.querySelectorAll('.panel').forEach((p) => { if (p !== except) p.hidden = true; });
+  }
+
+  document.addEventListener('click', (e) => {
+    const opener = e.target.closest('[data-panel]');
+    if (opener) {
+      const panel = document.getElementById('panel-' + opener.dataset.panel);
+      closePanels(panel);
+      panel.hidden = !panel.hidden;
+      return;
+    }
+    if (!e.target.closest('.panel')) closePanels();
+    if (e.target.closest('[data-done]')) closePanels();
+
+    const tab = e.target.closest('[data-sport-tab]');
+    if (tab) {
+      document.querySelectorAll('[data-sport-tab]').forEach((t) => t.classList.toggle('active', t === tab));
+      state.sport = tab.dataset.sportTab;
+    }
+    const am = e.target.closest('[data-amenity]');
+    if (am) {
+      am.classList.toggle('active');
+      state.amenities = Array.from(document.querySelectorAll('[data-amenity].active')).map((x) => x.dataset.amenity);
+    }
+    const day = e.target.closest('.date-option');
+    if (day) {
+      const on = !day.classList.contains('active');
+      document.querySelectorAll('.date-option').forEach((x) => x.classList.remove('active'));
+      day.classList.toggle('active', on);
+      state.date = on ? day.textContent : null;
+    }
+    const sort = e.target.closest('[data-sort]');
+    if (sort) {
+      document.querySelectorAll('[data-sort]').forEach((x) => x.classList.toggle('active', x === sort));
+      state.sort = sort.dataset.sort;
+      document.getElementById('sort-label').textContent = sort.textContent;
+      closePanels();
+    }
+    const clear = e.target.closest('[data-clear]');
+    if (clear) {
+      const what = clear.dataset.clear;
+      if (what === 'price') { document.getElementById('price-min').value = ''; document.getElementById('price-max').value = ''; state.min = state.max = null; }
+      if (what === 'amenities') { document.querySelectorAll('[data-amenity]').forEach((x) => x.classList.remove('active')); state.amenities = []; }
+      if (what === 'date') { document.querySelectorAll('.date-option').forEach((x) => x.classList.remove('active')); state.date = null; }
+    }
+    apply();
+  });
+
+  document.getElementById('q').addEventListener('input', (e) => { state.q = e.target.value; apply(); });
+  ['price-min', 'price-max'].forEach((id) =>
+    document.getElementById(id).addEventListener('input', () => {
+      const v = (id) => document.getElementById(id).value;
+      state.min = v('price-min') ? Number(v('price-min')) : null;
+      state.max = v('price-max') ? Number(v('price-max')) : null;
+      apply();
+    })
+  );
+})();
+</script>
+</body>
+</html>

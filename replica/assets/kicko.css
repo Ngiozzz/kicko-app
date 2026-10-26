@@ -1,0 +1,310 @@
+/* Kicko — HTML replica of the current web frontend (frontend/web).
+   Values are copied from the React Native styles so this looks the same as
+   the live app; change things here and in the pages, then port back.
+
+   Source of truth for each block is noted above it. */
+
+/* Fraunces pinned to optical size 9 — that's the static cut the app ships
+   (@expo-google-fonts/fraunces); the variable font's auto sizing is narrower. */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9,500;9,700&display=swap');
+/* Inter from its own CDN: the Google Fonts subset lacks the arrows/checkmarks the app uses (← → ✓) */
+@import url('https://rsms.me/inter/inter.css');
+
+/* ---------- tokens: frontend/web/src/lib/theme.ts ---------- */
+:root {
+  --bg: #F7F4EF;
+  --surface: #EAE3D7;
+  --surface-2: #E0D7C8;
+  --text: #1E2126;
+  --text-soft: #5A5F66;
+  --accent: #C08A3E;
+  --accent-soft: rgba(192,138,62,0.14);
+  --accent-text: #1E2126;
+  --border: rgba(30,33,38,0.17);
+  --shadow: rgba(30,33,38,0.12);
+  --good: #3C7A5C;
+  --danger: #C4453F;
+
+  /* frontend/shared/theme.web.ts */
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  --serif: 'Fraunces', Georgia, serif;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+html.dark {
+  --bg: #1E2126;
+  --surface: #262A31;
+  --surface-2: #2D323A;
+  --text: #F3EFE6;
+  --text-soft: #9B9E9F;
+  --accent: #D9A857;
+  --accent-soft: rgba(217,168,87,0.16);
+  --accent-text: #1E2126;
+  --border: rgba(255,255,255,0.10);
+  --shadow: rgba(0,0,0,0.35);
+  --good: #6FBE95;
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .2s ease, color .2s ease;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+input, textarea, select { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; font-weight: inherit; }
+svg { flex-shrink: 0; display: block; }
+[hidden] { display: none !important; }
+
+/* Fraunces weights the app loads (Fraunces_700Bold / Fraunces_500Medium) */
+.serif { font-family: var(--serif); font-weight: 700; }
+.serif-medium { font-family: var(--serif); font-weight: 500; }
+
+/* ---------- logo: src/components/Logo.tsx ---------- */
+.logo { display: inline-flex; align-items: center; gap: 7px; transition: opacity .16s ease; }
+.logo:hover { opacity: .75; }
+.logo-word { font-family: var(--serif); font-weight: 700; font-size: 20px; letter-spacing: -0.5px; color: var(--text); }
+.logo-word .o { color: var(--accent); }
+
+/* ---------- buttons: app/index.tsx btnBase / primaryBtn / secondaryBtn ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-pill); padding: 13px 24px;
+  font-weight: 700; font-size: 14.5px; transition: opacity .16s ease;
+}
+.btn-primary { background: var(--accent); color: var(--accent-text); }
+.btn-primary:hover { opacity: .85; }
+.btn-secondary { border: 1.5px solid var(--border); color: var(--text); }
+.btn-coming-soon { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+/* ---------- public nav: src/components/WebNav.tsx ---------- */
+.web-nav { position: sticky; top: 0; z-index: 30; width: 100%; background: var(--bg); border-bottom: 1px solid var(--border); }
+.web-nav-inner {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
+  max-width: 1160px; margin: 0 auto; padding: 14px 24px;
+}
+/* React Native views never shrink (flex-shrink: 0), so on a phone the live
+   nav overflows instead of squeezing — kept the same here on purpose. */
+.web-nav-inner > *, .nav-actions > *, .pv-actions > *, .role-switch > * { flex-shrink: 0; }
+.role-switch { display: flex; gap: 2px; padding: 4px; background: var(--surface); border-radius: var(--radius-pill); }
+.role-tab {
+  padding: 8px 16px; border-radius: var(--radius-pill);
+  font-weight: 500; font-size: 13.5px; color: var(--text-soft); transition: all .16s ease;
+}
+.role-tab[aria-selected="true"] { background: var(--bg); color: var(--text); font-weight: 600; }
+.nav-actions { display: flex; align-items: center; gap: 20px; }
+.nav-browse { font-weight: 500; font-size: 13.5px; color: var(--text-soft); }
+.nav-signin { font-weight: 700; font-size: 13.5px; color: var(--text); transition: color .16s ease; }
+.nav-signin:hover { color: var(--accent); }
+/* fixed min-width so the nav row doesn't shift when the label changes */
+.nav-cta {
+  display: inline-flex; justify-content: center; min-width: 190px;
+  background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill);
+  padding: 10px 20px; font-weight: 700; font-size: 13.5px; transition: opacity .16s ease;
+}
+.nav-cta:hover { opacity: .85; }
+.nav-cta.coming-soon { background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; padding: 10px 18px; }
+
+/* ---------- footer: src/components/Footer.tsx ---------- */
+.footer { background: var(--surface); border-top: 1px solid var(--border); margin-top: 8px; }
+.footer-inner { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+.footer-top { display: flex; gap: 56px; padding: 56px 0 40px; }
+.footer-brand { flex: 1.1; max-width: 300px; display: flex; flex-direction: column; gap: 12px; }
+.footer-tagline { font-size: 13px; line-height: 19px; color: var(--text-soft); }
+.social-row { display: flex; gap: 10px; margin-top: 4px; }
+.social-icon { width: 32px; height: 32px; border-radius: var(--radius-pill); border: 1px solid var(--border); display: grid; place-items: center; color: var(--text-soft); }
+.footer-cols { flex: 1; display: flex; gap: 40px; }
+.footer-col { flex: 1; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.footer-heading { font-weight: 700; font-size: 11.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-soft); margin-bottom: 4px; }
+.footer-link { font-size: 13.5px; color: var(--text); }
+.footer-bottom { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; border-top: 1px solid var(--border); }
+.footer-copy { font-size: 12.5px; color: var(--text-soft); }
+/* unlabeled on purpose — the discreet staff link to /admin */
+.admin-dot { width: 28px; height: 28px; display: grid; place-items: center; }
+.admin-dot span { width: 5px; height: 5px; border-radius: 2.5px; background: var(--border); }
+@media (max-width: 719px) {
+  .footer-top { flex-direction: column; gap: 36px; }
+  .footer-brand { max-width: 100%; }
+}
+
+/* ---------- FAQ: src/components/FaqAccordion.tsx ---------- */
+.faq-item { border-bottom: 1px solid var(--border); }
+.faq-q { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
+.faq-q-text { flex: 1; font-weight: 600; font-size: 15.5px; color: var(--text); }
+.faq-icon { font-weight: 500; font-size: 20px; color: var(--accent); transition: transform .16s ease; }
+.faq-item.open .faq-icon { transform: rotate(45deg); }
+.faq-a { display: none; padding: 0 32px 20px 0; font-size: 14.5px; line-height: 22px; color: var(--text-soft); }
+.faq-item.open .faq-a { display: block; }
+
+/* role-swapped content crossfade (src/lib/useFade.ts) */
+.fade { transition: opacity 220ms ease; }
+.fade.out { opacity: 0; }
+
+/* ---------- sport icon: src/components/SportIcon.tsx ---------- */
+.sport-icon { color: var(--accent); }
+
+/* ---------- public venues nav: src/components/PublicVenuesNav.tsx ---------- */
+.pv-actions { display: flex; align-items: center; gap: 20px; }
+.pv-link { font-weight: 700; font-size: 13.5px; color: var(--text); }
+.pv-signin { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 10px 20px; font-weight: 700; font-size: 13.5px; }
+
+/* ---------- form field: src/components/owner/WebInput.tsx ---------- */
+.field { margin-bottom: 16px; display: flex; flex-direction: column; }
+.field-label { font-weight: 600; font-size: 11px; color: var(--text-soft); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.field-input {
+  width: 100%; border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius-md);
+  padding: 13px 16px; font-size: 14px; color: var(--text); outline: none;
+}
+
+/* ---------- venue browse: app/venues/index.tsx + app/player/explore/index.tsx ---------- */
+.page-title { font-family: var(--serif); font-weight: 700; font-size: 26px; color: var(--text); margin-bottom: 4px; }
+.page-sub { font-size: 13.5px; color: var(--text-soft); }
+
+.filters-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin-bottom: 6px; position: relative; z-index: 5; }
+.search-box { flex-grow: 1; min-width: 200px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 0 20px; display: flex; }
+.search-box input { flex: 1; border: 0; background: transparent; outline: none; font-size: 13px; color: var(--text); padding: 12px 0; }
+.search-box input::placeholder { color: var(--text-soft); }
+
+.filter-wrap { position: relative; }
+.filter-chip {
+  display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-pill); padding: 11px 18px; font-weight: 600; font-size: 13px; color: var(--text);
+}
+.filter-chip .chev { font-size: 10px; color: var(--text-soft); }
+.filter-chip.active { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.filter-chip.active .chev { color: var(--accent); }
+
+.panel {
+  position: absolute; top: 48px; left: 0; min-width: 260px; z-index: 40;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+}
+.panel-row { display: flex; gap: 12px; }
+.panel-row > * { flex: 1; }
+.panel-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.panel-clear { font-weight: 600; font-size: 12.5px; color: var(--text-soft); }
+.panel-done { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 8px 16px; font-weight: 700; font-size: 12.5px; }
+.panel-note { font-size: 11.5px; color: var(--text-soft); margin: 10px 0 4px; }
+
+.amenity-list { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; }
+.amenity-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: var(--text); }
+.checkbox { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--border); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--accent-text); }
+.amenity-row.active .checkbox { background: var(--accent); border-color: var(--accent); }
+.amenity-row:not(.active) .checkbox span { display: none; }
+
+.date-grid { display: flex; flex-wrap: wrap; gap: 8px; max-width: 320px; }
+.date-option { padding: 8px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border); font-weight: 600; font-size: 12px; color: var(--text-soft); }
+.date-option.active { background: var(--accent); border-color: transparent; color: var(--accent-text); }
+
+.sport-tabs { display: flex; flex-wrap: wrap; gap: 22px; border-bottom: 1px solid var(--border); margin: 26px 0 16px; padding-bottom: 2px; }
+.sport-tab { display: flex; align-items: center; gap: 7px; padding-bottom: 12px; border-bottom: 2px solid transparent; font-size: 14px; color: var(--text-soft); text-transform: capitalize; }
+.sport-tab.active { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+
+.results-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; position: relative; z-index: 3; }
+.results-text, .sort-text { font-size: 13px; color: var(--text-soft); }
+.sort-panel { top: 26px; right: 0; left: auto; min-width: 200px; }
+.sort-option { display: block; width: 100%; padding: 9px 0; font-size: 13px; color: var(--text-soft); }
+.sort-option.active { font-weight: 600; color: var(--accent); }
+.empty-text { font-size: 13.5px; color: var(--text-soft); padding: 20px 0; }
+
+.venue-grid { display: flex; flex-wrap: wrap; gap: 22px; }
+.venue-card {
+  flex: 1 0 260px; max-width: 340px; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden;
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.venue-card:hover { transform: translateY(-5px); border-color: var(--accent); box-shadow: 0 18px 34px rgba(0,0,0,0.32); }
+.venue-thumb { position: relative; height: 150px; background-image: linear-gradient(135deg, var(--accent), var(--surface-2)); overflow: hidden; }
+.venue-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.venue-card:hover .venue-thumb img { transform: scale(1.08); }
+.venue-thumb .placeholder { position: absolute; inset: 0; display: grid; place-items: center; opacity: .5; }
+.thumb-badge { position: absolute; top: 10px; left: 10px; background: rgba(30,33,38,0.55); border-radius: var(--radius-pill); padding: 4px 10px; font-weight: 700; font-size: 10.5px; color: #fff; }
+.venue-body { padding: 16px; }
+.venue-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.venue-title { flex: 1; font-family: var(--serif); font-weight: 500; font-size: 16px; color: var(--text); }
+.venue-rating { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-weight: 600; font-size: 11.5px; color: var(--text-soft); }
+.stars { display: flex; gap: 2px; color: var(--border); }
+.stars .on { color: var(--accent); }
+.venue-meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12.5px; color: var(--text-soft); text-transform: capitalize; }
+.venue-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.venue-price { font-weight: 700; font-size: 13px; color: var(--accent); }
+.venue-cta { font-weight: 600; font-size: 12px; color: var(--text-soft); transition: color .2s ease, transform .2s ease; }
+.venue-card:hover .venue-cta { color: var(--accent); transform: translateX(2px); }
+
+/* ---------- auth pages: src/components/AuthLayout.tsx ---------- */
+.auth { display: flex; min-height: 100vh; background: var(--bg); }
+/* brand panel uses the text colour as its background (dark in light mode) */
+.brand-panel { flex: 1; max-width: 480px; background: var(--text); padding: 48px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+.brand-logo { display: flex; align-items: center; gap: 8px; }
+.brand-word { font-family: var(--serif); font-weight: 700; font-size: 20px; color: var(--bg); letter-spacing: -0.5px; }
+.brand-word .o, .narrow-word .o { color: var(--accent); }
+.brand-headline { font-family: var(--serif); font-weight: 700; font-size: 38px; line-height: 44px; color: var(--bg); margin-bottom: 16px; max-width: 380px; }
+.brand-subhead { font-size: 15px; line-height: 23px; color: rgba(247,244,239,0.7); max-width: 340px; }
+.sport-strip { margin-top: 28px; }
+.sport-row { display: flex; gap: 10px; color: var(--accent); }
+.sport-caption { font-weight: 500; font-size: 10.5px; letter-spacing: 0.5px; color: rgba(247,244,239,0.45); text-transform: uppercase; margin-top: 10px; white-space: pre-wrap; }
+.bullet-list { display: flex; flex-direction: column; gap: 14px; margin-top: 40px; }
+.bullet-row { display: flex; align-items: flex-start; gap: 12px; }
+.check-badge { width: 20px; height: 20px; border-radius: 10px; background: rgba(192,138,62,0.16); display: grid; place-items: center; flex-shrink: 0; margin-top: 1px; font-weight: 700; font-size: 11px; color: var(--accent); }
+.bullet-text { flex: 1; font-size: 14px; line-height: 21px; color: rgba(247,244,239,0.85); }
+
+.form-panel { flex: 1; display: flex; align-items: center; justify-content: center; padding: 48px 24px; position: relative; }
+.form-inner { width: 100%; max-width: 380px; display: flex; flex-direction: column; } /* flex: RN margins never collapse */
+.form-inner > div { display: flex; flex-direction: column; }
+.back-link { align-self: flex-start; font-weight: 500; font-size: 13px; color: var(--text-soft); margin-bottom: 24px; }
+.narrow-logo { display: none; position: absolute; top: 28px; left: 24px; align-items: center; gap: 7px; }
+.narrow-word { font-family: var(--serif); font-weight: 700; font-size: 18px; color: var(--text); letter-spacing: -0.5px; }
+@media (max-width: 879px) {
+  .auth { flex-direction: column; }
+  .brand-panel { display: none; }
+  .narrow-logo { display: flex; }
+}
+
+.auth-title { font-family: var(--serif); font-weight: 700; font-size: 27px; color: var(--text); margin-bottom: 6px; }
+.auth-title.sm { font-size: 24px; }
+.auth-sub { font-size: 14px; line-height: 20px; color: var(--text-soft); margin-bottom: 28px; }
+
+/* src/components/ui.tsx — Field / Button / Checkbox */
+.input { width: 100%; border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius-md); padding: 13px 16px; font-size: 14px; color: var(--text); outline: none; }
+.input::placeholder { color: var(--text-soft); }
+.input.error { border-color: var(--danger); }
+.field-error { font-size: 12px; color: var(--danger); margin-top: 6px; }
+.form-error { font-size: 12.5px; line-height: 18px; color: var(--danger); margin-bottom: 4px; }
+.btn-block { display: flex; width: 100%; justify-content: center; background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 15px 0; margin-top: 8px; font-weight: 700; font-size: 15px; }
+.btn-block:active { opacity: .85; }
+.check-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.check-box { width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid var(--border); background: var(--bg); display: grid; place-items: center; margin-top: 1px; flex-shrink: 0; font-weight: 700; font-size: 13px; line-height: 13px; color: var(--accent-text); }
+.check-row input { position: absolute; opacity: 0; pointer-events: none; }
+.check-row input:not(:checked) + .check-box span { display: none; }
+.check-row input:checked + .check-box { background: var(--accent); border-color: var(--accent); }
+.check-label { flex: 1; font-size: 13px; line-height: 19px; color: var(--text-soft); }
+.inline-link { font-weight: 600; color: var(--accent); }
+
+.forgot-link { display: block; text-align: right; font-weight: 500; font-size: 12.5px; color: var(--text-soft); margin: -8px 0 8px; }
+.forgot-note { text-align: right; font-size: 12px; color: var(--text-soft); margin: -8px 0 8px; }
+.foot-note { font-size: 13px; color: var(--text-soft); margin-top: 24px; }
+.foot-link { font-weight: 700; color: var(--accent); }
+
+/* src/components/GoogleSignInButton.tsx */
+.divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; }
+.divider span { flex: 1; height: 1px; background: var(--border); }
+.divider em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--text-soft); }
+.google-btn { display: flex; width: 100%; align-items: center; justify-content: center; gap: 10px; border: 1.5px solid var(--border); background: var(--bg); border-radius: var(--radius-pill); padding: 14px 0; font-weight: 600; font-size: 14.5px; color: var(--text); }
+.terms-note { font-size: 12px; line-height: 17px; color: var(--text-soft); margin-top: 12px; text-align: center; }
+.terms-note a { font-weight: 600; color: var(--accent); }
+
+/* src/components/LegalPlaceholder.tsx */
+.legal { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+.legal h1 { font-family: var(--serif); font-weight: 700; font-size: 28px; color: var(--text); margin-bottom: 10px; }
+.legal p { font-size: 14px; color: var(--text-soft); margin-bottom: 24px; max-width: 380px; }
+.legal a { font-weight: 700; font-size: 13.5px; color: var(--accent); }
