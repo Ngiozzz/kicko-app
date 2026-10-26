@@ -1,7 +1,8 @@
-// Player section shell: top bar + floating bottom nav, injected into every
+// Player section shell: page header row + floating bottom nav, injected into every
 // player page so the nav lives in ONE place. Edit NAV below to rename,
 // reorder or add items. A page says which item is active with
-// <body data-nav="home"> and its top-bar title with data-title="Home".
+// <body data-nav="home">; its heading with data-title="Bookings", or
+// data-greeting (optionally with custom sub-text) for the Home greeting.
 
 (function () {
   const ICON = (paths) =>
@@ -18,10 +19,16 @@
 
   const USER = { name: 'Glenn Ngio', role: 'Player' };
 
-  function topbar(title) {
+  // No top bar: the page opens with a header row — greeting (Home) or the
+  // page title on the left, bell + avatar on the right. Scrolls with the page.
+  function pageHead(body) {
+    const first = USER.name.split(' ')[0];
+    const left = body.dataset.greeting !== undefined
+      ? `<h1 class="p-heading">Hi ${first} 👋</h1><p class="p-subheading">${body.dataset.greeting || 'Ready for your next game?'}</p>`
+      : `<h1 class="p-heading">${body.dataset.title || ''}</h1>`;
     return `
-<header class="p-topbar">
-  <h1 class="p-title">${title}</h1>
+<div class="p-head">
+  <div class="p-head-text">${left}</div>
   <div class="p-actions">
     <div class="bell-wrap">
       <button class="bell" data-toggle="notif" aria-label="Notifications">🔔</button>
@@ -41,7 +48,7 @@
       </div>
     </div>
   </div>
-</header>`;
+</div>`;
   }
 
   function floatNav(current) {
@@ -53,7 +60,8 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const body = document.body;
-    body.insertAdjacentHTML('afterbegin', topbar(body.dataset.title || ''));
+    const main = body.querySelector('.p-content') || body;
+    main.insertAdjacentHTML('afterbegin', pageHead(body));
     body.insertAdjacentHTML('beforeend', floatNav(body.dataset.nav));
 
     // bell + account popovers: one open at a time, click outside closes

@@ -1,32 +1,29 @@
-/* Player section (logged in) — shell + floating bottom nav.
+/* Player section (logged in) — page header + floating bottom nav.
    Source: src/components/player/PlayerShell.tsx, src/components/MobileTabBar.tsx,
    src/components/MobileAccountMenu.tsx, src/components/NotifBell.tsx.
 
    CHANGE vs the live app: the left sidebar is gone at every size. Navigation
    is one floating bar at the bottom — icons only on phones, icon + name
-   side by side once the screen is wide enough (see .float-nav below). */
+   side by side once the screen is wide enough (.float-nav in kicko.css).
+   The top bar is gone too: bell + avatar sit in each page's header row. */
 
-/* ---------- top bar (the app's mobile top bar, now used at all sizes) ---------- */
-.p-topbar {
-  position: sticky; top: 0; z-index: 30;
-  background: var(--surface); border-bottom: 1px solid var(--border);
-  display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  padding: 16px 18px;
-}
-.p-title { font-family: var(--serif); font-weight: 500; font-size: 15px; color: var(--text); }
-.p-actions { display: flex; align-items: center; gap: 14px; }
+/* ---------- page header row (replaces the top bar — new design) ---------- */
+.p-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 26px; }
+.p-heading { font-family: var(--serif); font-weight: 700; font-size: 26px; color: var(--text); }
+.p-subheading { font-size: 14px; color: var(--text-soft); margin-top: 4px; }
+.p-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 
-.bell { position: relative; width: 36px; height: 36px; border-radius: 18px; background: var(--bg); border: 1px solid var(--border); display: grid; place-items: center; font-size: 15px; }
+.bell { position: relative; width: 40px; height: 40px; border-radius: 20px; background: var(--bg); border: 1px solid var(--border); display: grid; place-items: center; font-size: 15px; }
 .bell-badge { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 3px; background: var(--danger); color: #fff; font-weight: 700; font-size: 9.5px; display: grid; place-items: center; }
 
-.avatar { width: 30px; height: 30px; border-radius: 15px; background: var(--accent); color: var(--accent-text); display: grid; place-items: center; font-family: var(--serif); font-weight: 700; font-size: 13px; }
+.avatar { width: 40px; height: 40px; border-radius: 20px; background: var(--accent); color: var(--accent-text); display: grid; place-items: center; font-family: var(--serif); font-weight: 700; font-size: 16px; }
 .popover {
   position: absolute; top: 46px; right: 0; z-index: 55;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: 0 12px 30px rgba(0,0,0,0.28);
 }
 .menu-wrap, .bell-wrap { position: relative; }
-.account-menu { top: 40px; min-width: 190px; padding: 8px 0; }
+.account-menu { top: 48px; min-width: 190px; padding: 8px 0; }
 .account-head { padding: 8px 14px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 .account-name { font-weight: 600; font-size: 13px; color: var(--text); }
 .account-role { font-size: 11.5px; color: var(--text-soft); margin-top: 1px; }
@@ -37,8 +34,8 @@
 .notif-empty { font-size: 13px; color: var(--text-soft); text-align: center; padding: 12px 0; }
 
 /* ---------- content area ---------- */
-.p-content { max-width: 1280px; margin: 0 auto; padding: 18px 18px 160px; }
-@media (min-width: 768px) { .p-content { padding: 32px 32px 160px; } .p-topbar { padding: 16px 28px; } }
+.p-content { max-width: 1280px; margin: 0 auto; padding: 22px 18px 160px; }
+@media (min-width: 768px) { .p-content { padding: 32px 32px 160px; } }
 
 /* floating bottom nav: shared, lives in kicko.css */
 
