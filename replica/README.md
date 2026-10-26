@@ -12,10 +12,10 @@ each block of `assets/kicko.css` names the source file it came from.
 | Section | Pages | Status |
 |---|---|---|
 | Public | `index.html` (landing), `venues.html`, `venue.html`, `sign-in.html`, `sign-up.html`, `forgot-password.html`, `reset-password.html`, `terms.html`, `privacy.html` | done |
-| Player (logged in) | `player/home.html` (+ new floating bottom nav, `assets/player.js`) | in progress |
-| Owner | | later |
-| Manager | | later |
-| Admin | | later |
+| Player (logged in) | `player/home.html` | in progress |
+| Owner | `owner/home.html` (shell + nav only) | later |
+| Manager | `manager/home.html` (shell + nav only) | later |
+| Admin | `admin/home.html` (shell + nav only) | later |
 
 ## Notes
 
@@ -27,6 +27,6 @@ each block of `assets/kicko.css` names the source file it came from.
 ## Design changes so far
 
 - **Floating bottom nav (public):** landing, venues and venue pages. Top bar keeps only the logo (+ role tabs on the landing page); Home / Browse venues / Sign in / Create account move into the bar. Items in `PUBLIC_NAV` in `assets/kicko.js`. Sign-in/up pages keep their split layout.
-- **Floating bottom nav (player):** replaces the left sidebar at every screen size. Icons only below 780px wide; icon + name side by side from 780px up. Items are listed once in `assets/player.js` (`NAV`). Both bars share the `.float-nav` styles in `assets/kicko.css`.
+- **Floating bottom nav (player):** replaces the left sidebar at every screen size. Same bar for player, owner, manager and admin (items per section in `SECTIONS` in `assets/dashboard.js`). Icons only below 920px wide; icon + name from 920px (admin's six items from 1040px). All bars share the `.float-nav` styles in `assets/kicko.css`: 70–72px tall items, 28px icons, 16.5px names.
 - **No player top bar:** each player page opens with a header row (Home: "Hi Glenn 👋 / Ready for your next game?"; other pages: the page title) with the bell and avatar on the right. Set via `data-greeting` / `data-title` on `<body>`.
 - **Landing header:** logo left, role tabs centred (they stack under the logo on phones).

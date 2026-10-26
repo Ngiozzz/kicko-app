@@ -79,7 +79,7 @@
   // Public floating bottom nav (new design). A page opts in with
   // <body data-public-nav="home|venues">; edit PUBLIC_NAV to change items.
   const ICON = (paths) =>
-    `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
   const PUBLIC_NAV = [
     { key: 'home', label: 'Home', href: 'index.html', icon: ICON('<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1H9a1 1 0 0 0 1-1v-4.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V20a1 1 0 0 0 1 1h2.5a1 1 0 0 0 1-1V9.5"/>') },
     { key: 'venues', label: 'Browse venues', href: 'venues.html', icon: ICON('<rect x="4.5" y="3.5" width="10" height="17" rx="1"/><path d="M14.5 9.5H19a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1h-4.5"/><path d="M8 7.5h.01M11 7.5h.01M8 11h.01M11 11h.01M8 14.5h.01M11 14.5h.01"/>') },
@@ -98,7 +98,7 @@
       return `<a class="nav-item${n.cta ? ' cta' : ''}" href="${href}"${roleAttr} aria-label="${n.label}" title="${n.label}"${n.key === current ? ' aria-current="page"' : ''}>${n.icon}<span class="nav-label">${n.label}</span></a>`;
     }).join('');
     body.insertAdjacentHTML('beforeend', `<nav class="float-nav" aria-label="Main">${items}</nav>`);
-    body.style.paddingBottom = '112px';
+    body.style.paddingBottom = '130px';
   }
 
   document.addEventListener('DOMContentLoaded', () => {
