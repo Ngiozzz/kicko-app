@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your booking · Kicko</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js"></script>
+</head>
+<body data-tab="games">
+<main class="page" style="max-width:640px">
+
+  <a class="back" href="games.html">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>My games
+  </a>
+
+  <div class="hero">
+    <svg class="pitch-art" width="230" height="170" viewBox="0 0 220 160" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="10" y="10" width="200" height="140" rx="4"/><line x1="110" y1="10" x2="110" y2="150"/><circle cx="110" cy="80" r="28"/></svg>
+    <div class="between">
+      <span class="hero-label">You're booked</span>
+      <span class="badge badge-on-hero">Paid</span>
+    </div>
+    <h1 class="display" style="font-size:36px">Venue name</h1>
+    <div class="hero-stats">
+      <div class="hero-stat"><span class="k">Date</span><span class="v">Sat 26 Oct</span></div>
+      <div class="hero-stat"><span class="k">Time</span><span class="v">7 – 8 PM</span></div>
+    </div>
+    <div class="row" style="gap:8px">
+      <a class="btn btn-on-hero" href="#" style="flex:1">Get directions</a>
+      <a class="btn btn-ghost-hero" href="#" style="flex:1">Invite friends</a>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="list">
+      <div class="list-row"><div class="grow"><span class="tiny soft">Where</span><span class="bold">Nyali, Mombasa</span></div></div>
+      <div class="list-row"><div class="grow"><span class="tiny soft">Sport</span><span class="bold">Football · 5-a-side</span></div></div>
+      <div class="list-row"><div class="grow"><span class="tiny soft">Paid</span><span class="bold">KES [total] · M-Pesa [receipt no.]</span></div></div>
+      <div class="list-row"><div class="grow"><span class="tiny soft">Booking ref</span><span class="bold">[ref]</span></div></div>
+    </div>
+  </section>
+
+  <section class="card stack">
+    <span class="bold">Need to cancel?</span>
+    <span class="small soft">Cancel before [time] to get [n]% back to your M-Pesa.</span>
+    <button class="btn btn-ghost btn-sm" style="align-self:flex-start">Cancel booking</button>
+  </section>
+</main>
+</body>
+</html>

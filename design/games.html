@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My games · Kicko</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js"></script>
+</head>
+<body data-tab="games">
+<main class="page" style="max-width:720px">
+
+  <h1 class="display" style="font-size:32px">My games</h1>
+
+  <div class="segmented" role="tablist">
+    <button role="tab" data-panel="upcoming" aria-selected="true">Upcoming</button>
+    <button role="tab" data-panel="open" aria-selected="false">Open games</button>
+    <button role="tab" data-panel="past" aria-selected="false">Past</button>
+  </div>
+
+  <section id="upcoming" class="stack">
+    <a class="card row" href="booking.html" style="gap:12px">
+      <div class="date-block"><span class="d">Sat</span><span class="n">26</span></div>
+      <div class="stack" style="gap:2px;flex:1;min-width:0">
+        <span class="bold">Venue name</span>
+        <span class="small soft">7:00 – 8:00 PM · Football</span>
+        <span class="badge badge-good" style="align-self:flex-start;margin-top:4px">Paid · in 8h</span>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="opacity:.5"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <a class="card row" href="session.html" style="gap:12px">
+      <div class="date-block"><span class="d">Sun</span><span class="n">27</span></div>
+      <div class="stack" style="gap:2px;flex:1;min-width:0">
+        <span class="bold">Sunday 7-a-side</span>
+        <span class="small soft">8:00 AM · Venue name · You're on Home</span>
+        <span class="badge badge-warn" style="align-self:flex-start;margin-top:4px">Pay your share by [time]</span>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="opacity:.5"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+    <a class="card row" href="booking.html" style="gap:12px">
+      <div class="date-block"><span class="d">Wed</span><span class="n">30</span></div>
+      <div class="stack" style="gap:2px;flex:1;min-width:0">
+        <span class="bold">Venue name</span>
+        <span class="small soft">6:00 PM · Padel · Doubles, split 4 ways</span>
+        <span class="badge badge-muted" style="align-self:flex-start;margin-top:4px">[n] of 4 paid</span>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="opacity:.5"><path d="m9 18 6-6-6-6"/></svg>
+    </a>
+  </section>
+
+  <section id="open" class="stack" hidden>
+    <a class="card stack" href="session.html">
+      <div class="between"><span class="small bold ink">RUGBY · TONIGHT 6:30 PM</span><span class="badge badge-good">[n] spots left</span></div>
+      <span class="bold">Touch rugby run</span>
+      <span class="small soft">Venue name · Mombasa · KES [share] each</span>
+      <div class="meter"><span style="width:70%"></span></div>
+    </a>
+    <a class="card stack" href="session.html">
+      <div class="between"><span class="small bold ink">BASKETBALL · MON 5:30 PM</span><span class="badge badge-good">[n] spots left</span></div>
+      <span class="bold">After-work 5v5</span>
+      <span class="small soft">Venue name · Kizingo · KES [share] each</span>
+      <div class="meter"><span style="width:55%"></span></div>
+    </a>
+    <a class="btn btn-ghost" href="venue.html">Start your own open game</a>
+  </section>
+
+  <section id="past" class="card" hidden>
+    <div class="list">
+      <div class="list-row">
+        <div class="date-block muted"><span class="d">Sat</span><span class="n">19</span></div>
+        <div class="grow"><span class="bold">Venue name</span><span class="small soft">Football · Completed</span></div>
+        <a class="btn btn-ghost btn-sm" href="venue.html">Book again</a>
+      </div>
+      <div class="list-row">
+        <div class="date-block muted"><span class="d">Tue</span><span class="n">15</span></div>
+        <div class="grow"><span class="bold">Venue name</span><span class="small soft">Tennis · Completed · <a class="ink bold" href="#">Leave a review</a></span></div>
+        <a class="btn btn-ghost btn-sm" href="venue.html">Book again</a>
+      </div>
+      <div class="list-row">
+        <div class="date-block muted"><span class="d">Sun</span><span class="n">13</span></div>
+        <div class="grow"><span class="bold">Venue name</span><span class="small soft">Rugby · Cancelled · Refunded KES [amount]</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

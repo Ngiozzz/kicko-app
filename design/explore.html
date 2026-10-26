@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore · Kicko</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js"></script>
+</head>
+<body data-tab="explore">
+<main class="page">
+
+  <h1 class="display" style="font-size:32px">Find a place to play</h1>
+
+  <label class="search">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span class="sr-only">Search venues</span>
+    <input placeholder="Venue, area or sport">
+  </label>
+
+  <section class="stack">
+    <h2 class="display" style="font-size:18px">Pick your sport</h2>
+    <div class="grid-2 wide" data-single>
+      <button class="sport-tile" aria-pressed="true" style="text-align:left">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 7 4 3-1.5 4.5h-5L8 10z"/></svg>
+        <span class="name">Football</span><span class="tiny soft">[n] venues</span>
+      </button>
+      <button class="sport-tile" aria-pressed="false" style="text-align:left">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="1.8" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-35 12 12)"/><path d="m9 15 6-6M10.5 10.5l1 1M12.5 12.5l1 1"/></svg>
+        <span class="name">Rugby</span><span class="tiny soft">[n] venues</span>
+      </button>
+      <button class="sport-tile" aria-pressed="false" style="text-align:left">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></svg>
+        <span class="name">Basketball</span><span class="tiny soft">[n] venues</span>
+      </button>
+      <button class="sport-tile" aria-pressed="false" style="text-align:left">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="1.8" aria-hidden="true"><ellipse cx="10" cy="9" rx="6" ry="6.5"/><path d="m14.5 14 5.5 6"/><circle cx="19" cy="5" r="2"/></svg>
+        <span class="name">Tennis &amp; Padel</span><span class="tiny soft">[n] venues</span>
+      </button>
+    </div>
+  </section>
+
+  <div class="chips" data-single role="group" aria-label="When">
+    <button class="chip" aria-pressed="true">Any time</button>
+    <button class="chip" aria-pressed="false">Today</button>
+    <button class="chip" aria-pressed="false">Tomorrow</button>
+    <button class="chip" aria-pressed="false">This weekend</button>
+    <button class="chip" aria-pressed="false">Evenings</button>
+  </div>
+
+  <section class="stack">
+    <div class="section-head">
+      <h2 class="display">[n] football venues</h2>
+      <span class="small soft">Mombasa</span>
+    </div>
+
+    <div class="grid-2 wide" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">
+      <a class="card card-tight stack" href="venue.html">
+        <div class="thumb thumb-wide"><svg width="120" height="80" viewBox="0 0 44 30" fill="none" stroke-width=".8" aria-hidden="true"><rect x="1" y="1" width="42" height="28" rx="2"/><line x1="22" y1="1" x2="22" y2="29"/><circle cx="22" cy="15" r="5"/></svg><span class="badge badge-on-hero tag" style="background:var(--surface);color:var(--text)">Venue photo</span></div>
+        <div class="between"><span class="bold">Venue name</span><span class="small">★ [rating]</span></div>
+        <span class="small soft">Nyali · 5-a-side &amp; 7-a-side · Floodlights</span>
+        <div class="between"><span class="small bold ink">From KES [price]/hr</span><span class="badge badge-good">Free tonight</span></div>
+      </a>
+      <a class="card card-tight stack" href="venue.html">
+        <div class="thumb thumb-wide"><svg width="120" height="80" viewBox="0 0 44 30" fill="none" stroke-width=".8" aria-hidden="true"><rect x="1" y="1" width="42" height="28" rx="2"/><line x1="22" y1="1" x2="22" y2="29"/><circle cx="22" cy="15" r="5"/></svg><span class="badge tag" style="background:var(--surface);color:var(--text)">Venue photo</span></div>
+        <div class="between"><span class="bold">Venue name</span><span class="small">★ [rating]</span></div>
+        <span class="small soft">Bamburi · Artificial turf · Parking</span>
+        <div class="between"><span class="small bold ink">From KES [price]/hr</span><span class="badge badge-muted">Next: Sun 8 AM</span></div>
+      </a>
+      <a class="card card-tight stack" href="venue.html">
+        <div class="thumb thumb-wide"><svg width="120" height="80" viewBox="0 0 44 30" fill="none" stroke-width=".8" aria-hidden="true"><rect x="1" y="1" width="42" height="28" rx="2"/><line x1="22" y1="1" x2="22" y2="29"/><circle cx="22" cy="15" r="5"/></svg><span class="badge tag" style="background:var(--surface);color:var(--text)">Venue photo</span></div>
+        <div class="between"><span class="bold">Venue name</span><span class="small">★ [rating]</span></div>
+        <span class="small soft">Kizingo · Grass · Changing rooms</span>
+        <div class="between"><span class="small bold ink">From KES [price]/hr</span><span class="badge badge-good">Free tonight</span></div>
+      </a>
+    </div>
+  </section>
+</main>
+</body>
+</html>

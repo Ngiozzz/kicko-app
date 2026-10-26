@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pay · Kicko</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js"></script>
+</head>
+<body data-tab="explore" data-no-tabbar>
+<main class="page" style="padding-bottom:130px;max-width:560px">
+
+  <a class="back" href="venue.html">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>Back
+  </a>
+
+  <h1 class="display" style="font-size:32px">Lock in your slot</h1>
+
+  <section class="card row" style="gap:12px">
+    <div class="date-block"><span class="d">Sat</span><span class="n">26</span></div>
+    <div class="stack" style="gap:2px;flex:1;min-width:0">
+      <span class="bold">Venue name</span>
+      <span class="small soft">7:00 – 8:00 PM · Football · Book the pitch</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="summary-line"><span class="soft">Pitch, 1 hr (peak)</span><span>KES [subtotal]</span></div>
+    <div class="summary-line"><span class="soft">Service fee</span><span>KES [fee]</span></div>
+    <div class="summary-line total"><span>Total</span><span>KES [total]</span></div>
+  </section>
+
+  <section class="stack">
+    <div class="field">
+      <label for="phone">M-Pesa number</label>
+      <div class="input">
+        <span class="mpesa" aria-hidden="true">M-PESA</span>
+        <input id="phone" inputmode="tel" value="07XX XXX XXX">
+      </div>
+    </div>
+    <span class="tiny soft">We'll send a payment prompt to this phone.</span>
+  </section>
+
+  <section class="card stack">
+    <span class="bold">What happens next</span>
+    <ol class="steps">
+      <li><span class="num">1</span><span>Tap <b>Pay with M-Pesa</b>. A prompt pops up on your phone.</span></li>
+      <li><span class="num">2</span><span>Enter your M-Pesa PIN to approve.</span></li>
+      <li><span class="num">3</span><span>Your slot is confirmed and you get an SMS and email.</span></li>
+    </ol>
+    <span class="badge badge-warn" style="align-self:flex-start">Slot held for [n] minutes</span>
+  </section>
+
+  <span class="tiny soft">By paying you agree to the venue's cancellation policy. Cancel early for a refund.</span>
+</main>
+
+<div class="action-bar">
+  <div class="inner">
+    <div class="price"><span class="tiny soft">Total</span><span class="v">KES [total]</span></div>
+    <a class="btn btn-cta" href="booking.html">Pay with M-Pesa</a>
+  </div>
+</div>
+</body>
+</html>

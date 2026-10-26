@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · Kicko</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js"></script>
+</head>
+<body data-tab="home">
+<main class="page">
+
+  <div class="topbar mobile-only">
+    <div class="stack" style="gap:2px">
+      <span class="small soft">Saturday, 26 Oct</span>
+      <h1 class="display" style="font-size:30px">Ready to play, Glenn?</h1>
+    </div>
+    <button class="icon-btn" aria-label="Notifications">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span class="dot"></span>
+    </button>
+  </div>
+  <h1 class="display desk-only" style="font-size:40px">Ready to play, Glenn?</h1>
+
+  <label class="search">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span class="sr-only">Search venues</span>
+    <input placeholder="Search a venue, sport or area">
+  </label>
+
+  <div class="chips" data-single role="group" aria-label="Sport">
+    <button class="chip" aria-pressed="true">All sports</button>
+    <button class="chip" aria-pressed="false">Football</button>
+    <button class="chip" aria-pressed="false">Rugby</button>
+    <button class="chip" aria-pressed="false">Basketball</button>
+    <button class="chip" aria-pressed="false">Tennis</button>
+    <button class="chip" aria-pressed="false">Padel</button>
+  </div>
+
+  <div class="desk-cols">
+    <div class="stack-lg">
+
+      <!-- Next game -->
+      <a class="hero" href="booking.html">
+        <svg class="pitch-art" width="230" height="170" viewBox="0 0 220 160" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><rect x="10" y="10" width="200" height="140" rx="4"/><line x1="110" y1="10" x2="110" y2="150"/><circle cx="110" cy="80" r="28"/><rect x="10" y="45" width="36" height="70"/><rect x="174" y="45" width="36" height="70"/></svg>
+        <div class="between">
+          <span class="hero-label">Your next game</span>
+          <span class="badge badge-on-hero">Paid</span>
+        </div>
+        <div class="stack" style="gap:4px">
+          <h2 class="display" style="font-size:34px">Venue name</h2>
+          <span class="small" style="font-weight:500">Football · 5-a-side · Nyali, Mombasa</span>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat"><span class="k">Kick-off</span><span class="v">Sat 7:00 PM</span></div>
+          <div class="hero-stat"><span class="k">Starts in</span><span class="v">08h 42m</span></div>
+        </div>
+      </a>
+
+      <!-- Open games -->
+      <section class="stack">
+        <div class="section-head">
+          <h2 class="display">Open games near you</h2>
+          <a href="games.html">See all</a>
+        </div>
+        <div class="scroll-x">
+          <a class="card game-card" href="session.html">
+            <div class="between"><span class="when">Rugby · Tonight</span><span class="tiny soft">6:30 PM</span></div>
+            <span class="bold">Touch rugby run</span>
+            <span class="small soft">Venue name · Mombasa</span>
+            <div class="meter"><span style="width:70%"></span></div>
+            <div class="between"><span class="tiny soft">[n] spots left</span><span class="small bold">KES [share]</span></div>
+          </a>
+          <a class="card game-card" href="session.html">
+            <div class="between"><span class="when">Football · Sun</span><span class="tiny soft">8:00 AM</span></div>
+            <span class="bold">Sunday 7-a-side</span>
+            <span class="small soft">Venue name · Bamburi</span>
+            <div class="meter"><span style="width:40%"></span></div>
+            <div class="between"><span class="tiny soft">[n] spots left</span><span class="small bold">KES [share]</span></div>
+          </a>
+          <a class="card game-card" href="session.html">
+            <div class="between"><span class="when">Basketball · Mon</span><span class="tiny soft">5:30 PM</span></div>
+            <span class="bold">After-work 5v5</span>
+            <span class="small soft">Venue name · Kizingo</span>
+            <div class="meter"><span style="width:55%"></span></div>
+            <div class="between"><span class="tiny soft">[n] spots left</span><span class="small bold">KES [share]</span></div>
+          </a>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack-lg">
+      <!-- Book a pitch -->
+      <section class="stack">
+        <div class="section-head">
+          <h2 class="display">Book a pitch</h2>
+          <a href="explore.html">Explore</a>
+        </div>
+        <a class="card card-tight row" href="venue.html" style="gap:12px">
+          <div class="thumb thumb-sq"><svg width="44" height="30" viewBox="0 0 44 30" fill="none" stroke-width="1.5" aria-hidden="true"><rect x="1" y="1" width="42" height="28" rx="2"/><line x1="22" y1="1" x2="22" y2="29"/><circle cx="22" cy="15" r="5"/></svg></div>
+          <div class="stack" style="gap:3px;flex:1;min-width:0">
+            <span class="bold">Venue name</span>
+            <span class="small soft">Football · Bamburi · ★ [rating]</span>
+            <span class="small bold ink">From KES [price]/hr</span>
+          </div>
+        </a>
+        <a class="card card-tight row" href="venue.html" style="gap:12px">
+          <div class="thumb thumb-sq"><svg width="44" height="30" viewBox="0 0 44 30" fill="none" stroke-width="1.5" aria-hidden="true"><rect x="1" y="1" width="42" height="28" rx="2"/><line x1="22" y1="1" x2="22" y2="29"/><circle cx="22" cy="15" r="5"/></svg></div>
+          <div class="stack" style="gap:3px;flex:1;min-width:0">
+            <span class="bold">Venue name</span>
+            <span class="small soft">Rugby · Nyali · ★ [rating]</span>
+            <span class="small bold ink">From KES [price]/hr</span>
+          </div>
+        </a>
+      </section>
+
+      <!-- Team nudge -->
+      <section class="card stack">
+        <span class="bold">Play with the same crew?</span>
+        <span class="small soft">Make a team, then book and split the cost in one go.</span>
+        <a class="btn btn-ghost btn-sm" href="profile.html" style="align-self:flex-start">Create a team</a>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>
