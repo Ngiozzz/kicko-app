@@ -1,0 +1,85 @@
+/* Player section (logged in) — shell + floating bottom nav.
+   Source: src/components/player/PlayerShell.tsx, src/components/MobileTabBar.tsx,
+   src/components/MobileAccountMenu.tsx, src/components/NotifBell.tsx.
+
+   CHANGE vs the live app: the left sidebar is gone at every size. Navigation
+   is one floating bar at the bottom — icons only on phones, icon + name
+   side by side once the screen is wide enough (see .float-nav below). */
+
+/* ---------- top bar (the app's mobile top bar, now used at all sizes) ---------- */
+.p-topbar {
+  position: sticky; top: 0; z-index: 30;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 16px 18px;
+}
+.p-title { font-family: var(--serif); font-weight: 500; font-size: 15px; color: var(--text); }
+.p-actions { display: flex; align-items: center; gap: 14px; }
+
+.bell { position: relative; width: 36px; height: 36px; border-radius: 18px; background: var(--bg); border: 1px solid var(--border); display: grid; place-items: center; font-size: 15px; }
+.bell-badge { position: absolute; top: -3px; right: -3px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 3px; background: var(--danger); color: #fff; font-weight: 700; font-size: 9.5px; display: grid; place-items: center; }
+
+.avatar { width: 30px; height: 30px; border-radius: 15px; background: var(--accent); color: var(--accent-text); display: grid; place-items: center; font-family: var(--serif); font-weight: 700; font-size: 13px; }
+.popover {
+  position: absolute; top: 46px; right: 0; z-index: 55;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: 0 12px 30px rgba(0,0,0,0.28);
+}
+.menu-wrap, .bell-wrap { position: relative; }
+.account-menu { top: 40px; min-width: 190px; padding: 8px 0; }
+.account-head { padding: 8px 14px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.account-name { font-weight: 600; font-size: 13px; color: var(--text); }
+.account-role { font-size: 11.5px; color: var(--text-soft); margin-top: 1px; }
+.menu-item { display: block; width: 100%; padding: 9px 14px; font-weight: 600; font-size: 13.5px; color: var(--text-soft); }
+.menu-item.static { opacity: .6; }
+.notif-panel { width: 320px; max-width: calc(100vw - 36px); padding: 16px; }
+.notif-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 600; font-size: 13.5px; color: var(--text); }
+.notif-empty { font-size: 13px; color: var(--text-soft); text-align: center; padding: 12px 0; }
+
+/* ---------- content area ---------- */
+.p-content { max-width: 1280px; margin: 0 auto; padding: 18px 18px 160px; }
+@media (min-width: 768px) { .p-content { padding: 32px 32px 160px; } .p-topbar { padding: 16px 28px; } }
+
+/* ---------- FLOATING BOTTOM NAV (new) ---------- */
+.float-nav {
+  position: fixed; z-index: 40;
+  left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex; justify-content: space-around; align-items: center; gap: 4px;
+  padding: 6px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill);
+  box-shadow: 0 12px 32px rgba(30,33,38,0.18), 0 2px 6px rgba(30,33,38,0.08);
+}
+html.dark .float-nav { box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
+
+.nav-item {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  height: 48px; min-width: 48px; padding: 0 12px; border-radius: var(--radius-pill);
+  color: var(--text-soft); transition: background-color .2s ease, color .2s ease, padding .25s ease;
+}
+.nav-item:hover { color: var(--text); }
+.nav-item[aria-current="page"] { background: var(--accent); color: var(--accent-text); }
+
+/* the name: hidden (zero width) on phones, slides out beside the icon when wider */
+.nav-label {
+  max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+  font-weight: 600; font-size: 13.5px;
+  transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease;
+}
+.nav-badge { position: absolute; top: 6px; right: 6px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 3px; background: var(--danger); color: #fff; font-weight: 700; font-size: 9px; display: grid; place-items: center; }
+
+@media (min-width: 680px) {
+  /* wide enough: shrink-wrap the bar and centre it, names appear */
+  .float-nav { left: 50%; right: auto; transform: translateX(-50%); justify-content: center; }
+  .nav-item { padding: 0 16px; }
+  .nav-label { max-width: 140px; opacity: 1; margin-left: 8px; }
+  .nav-item[aria-current="page"] .nav-label { font-weight: 700; }
+}
+
+/* ---------- floating "+" (app/player/index.tsx fab) — sits above the bar ---------- */
+.fab {
+  position: fixed; z-index: 41; right: 20px; bottom: calc(92px + env(safe-area-inset-bottom));
+  width: 54px; height: 54px; border-radius: 27px; background: var(--accent); color: var(--accent-text);
+  display: grid; place-items: center; font-weight: 700; font-size: 26px; line-height: 28px;
+  box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+}
+@media (min-width: 680px) { .fab { right: 32px; } }

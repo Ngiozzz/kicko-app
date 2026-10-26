@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/player.css">
+<script src="../assets/kicko.js"></script>
+<script src="../assets/player.js"></script>
+<style>
+  /* app/player/index.tsx */
+  .welcome { margin-bottom: 26px; }
+  .welcome h2 { font-family: var(--serif); font-weight: 700; font-size: 26px; color: var(--text); }
+
+  .stats-row { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 36px; }
+  .stat-card { flex: 1 0 200px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .stat-card.accent { background: var(--accent); border-color: transparent; }
+  .stat-label { font-weight: 600; font-size: 12.5px; color: var(--text-soft); margin-bottom: 14px; }
+  .stat-card.accent .stat-label { color: var(--accent-text); opacity: .85; }
+  .stat-value { font-family: var(--serif); font-weight: 700; font-size: 26px; color: var(--text); }
+  .stat-card.accent .stat-value { font-size: 22px; color: var(--accent-text); }
+  .stat-unit { font-family: var(--sans); font-weight: 500; font-size: 12px; color: var(--text-soft); }
+
+  .dash-grid { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .main-col { flex: 1.65 1 320px; min-width: 0; }
+  .side-col { flex: 1 1 260px; min-width: 0; }
+
+  .spotlight { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; overflow: hidden; margin-bottom: 32px; }
+  .spotlight-img { position: relative; height: 200px; background: var(--accent-soft); }
+  .spotlight-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .spotlight-badge { position: absolute; top: 14px; left: 14px; background: rgba(30,33,38,0.55); border-radius: var(--radius-pill); padding: 5px 12px; font-weight: 700; font-size: 11px; color: #fff; }
+  .spotlight-body { padding: 22px; }
+  .spotlight-title { font-family: var(--serif); font-weight: 500; font-size: 22px; color: var(--text); margin-bottom: 8px; }
+  .spotlight-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 18px; font-size: 13px; color: var(--text-soft); text-transform: capitalize; }
+  .spotlight-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn-sm { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 12px 20px; font-weight: 700; font-size: 13.5px; }
+  .btn-sm-outline { border: 1.5px solid var(--border); color: var(--text); border-radius: var(--radius-pill); padding: 12px 20px; font-weight: 700; font-size: 13.5px; }
+
+  .sec-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
+  .sec-title { font-family: var(--serif); font-weight: 500; font-size: 19px; color: var(--text); }
+  .see-all { font-weight: 600; font-size: 13px; color: var(--accent); }
+
+  .trend-grid { display: flex; flex-wrap: wrap; gap: 16px; }
+  .trend-card { flex: 1 0 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; }
+  .trend-thumb { position: relative; height: 90px; border-radius: 10px; margin-bottom: 12px; background: var(--accent-soft); overflow: hidden; }
+  .trend-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .trend-title { font-weight: 600; font-size: 14px; color: var(--text); margin-bottom: 4px; }
+  .trend-meta { display: flex; align-items: center; gap: 5px; margin-bottom: 8px; font-size: 12.5px; color: var(--text-soft); text-transform: capitalize; }
+  .trend-price { font-weight: 700; font-size: 12.5px; color: var(--accent); }
+
+  .side-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 20px; }
+  .side-title { font-weight: 600; font-size: 14px; color: var(--text); margin-bottom: 14px; }
+  .action-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .action-item:last-child { border-bottom: 0; }
+  .action-icon { width: 36px; height: 36px; border-radius: var(--radius-sm); background: var(--accent-soft); display: grid; place-items: center; }
+  .action-text { flex: 1; }
+  .action-title { font-weight: 600; font-size: 13.5px; color: var(--text); }
+  .action-sub { font-size: 12px; color: var(--text-soft); }
+  .action-arrow { color: var(--text-soft); font-size: 16px; }
+  .empty-text { font-size: 13.5px; color: var(--text-soft); }
+  .activity-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .activity-text { flex: 1; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .activity-status { font-weight: 600; font-size: 11.5px; color: var(--accent); }
+</style>
+</head>
+<body data-nav="home" data-title="Home">
+<main class="p-content">
+
+  <div class="welcome"><h2>Home</h2></div>
+
+  <div class="stats-row">
+    <div class="stat-card"><p class="stat-label">Available nearby</p><p class="stat-value">5<span class="stat-unit"> venues</span></p></div>
+    <div class="stat-card"><p class="stat-label">Active bookings</p><p class="stat-value">0<span class="stat-unit"> games</span></p></div>
+    <div class="stat-card accent"><p class="stat-label">Player status</p><p class="stat-value">Active Player</p></div>
+    <div class="stat-card"><p class="stat-label">Loyalty games</p><p class="stat-value">0<span class="stat-unit"> played</span></p></div>
+  </div>
+
+  <div class="dash-grid">
+    <div class="main-col">
+      <!-- Spotlight = first venue in the explore list -->
+      <div class="spotlight">
+        <div class="spotlight-img"><span class="spotlight-badge">Spotlight</span></div>
+        <div class="spotlight-body">
+          <h3 class="spotlight-title">Kicko Padel Courts</h3>
+          <div class="spotlight-meta">
+            <svg class="sport-icon" width="13" height="13" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><rect x="102" y="102" width="196" height="196"/><circle cx="200" cy="200" r="46"/></svg>
+            padel · Westlands, Nairobi · From KES 1,200/hr
+          </div>
+          <div class="spotlight-actions">
+            <a class="btn-sm" href="venue.html">Book now →</a>
+            <a class="btn-sm-outline" href="venue.html">View details</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-head">
+        <h3 class="sec-title">Trending near you</h3>
+        <a class="see-all" href="explore.html">See all ›</a>
+      </div>
+
+      <!-- next four venues -->
+      <div class="trend-grid">
+        <a class="trend-card" href="venue.html">
+          <div class="trend-thumb"></div>
+          <p class="trend-title">Kicko Tennis Club</p>
+          <div class="trend-meta"><svg class="sport-icon" width="12" height="12" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,90 310,200 200,310 90,200"/><circle cx="200" cy="200" r="46"/></svg>tennis · Lavington, Nairobi</div>
+          <p class="trend-price">From KES 1,000/hr</p>
+        </a>
+        <a class="trend-card" href="venue.html">
+          <div class="trend-thumb"></div>
+          <p class="trend-title">Kicko Rugby Grounds</p>
+          <div class="trend-meta"><svg class="sport-icon" width="12" height="12" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><ellipse cx="200" cy="200" rx="112" ry="68" transform="rotate(-28 200 200)"/><circle cx="200" cy="200" r="46"/></svg>rugby · Karen, Nairobi</div>
+          <p class="trend-price">From KES 2,200/hr</p>
+        </a>
+        <a class="trend-card" href="venue.html">
+          <div class="trend-thumb"><img src="https://angyrszlptntfkqmcwwn.supabase.co/storage/v1/object/public/venue-photos/4e63b8b1-50a8-485c-84aa-79e40f173f30/1789661151336-ygiyup.png" alt=""></div>
+          <p class="trend-title">Kicko Arena Basketball</p>
+          <div class="trend-meta"><svg class="sport-icon" width="12" height="12" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,72 328,200 200,328 72,200"/><circle cx="200" cy="200" r="46"/></svg>basketball · Kilimani, Nairobi</div>
+          <p class="trend-price">From KES 1,500/hr</p>
+        </a>
+        <a class="trend-card" href="venue.html">
+          <div class="trend-thumb"></div>
+          <p class="trend-title">Test Turf</p>
+          <div class="trend-meta"><svg class="sport-icon" width="12" height="12" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width="20" stroke-linejoin="round"><circle cx="200" cy="200" r="128"/><polygon points="200,80 298,140 298,260 200,320 102,260 102,140"/><circle cx="200" cy="200" r="46"/></svg>football · Kilimani, Nairobi</div>
+          <p class="trend-price">From KES 1,500/hr</p>
+        </a>
+      </div>
+    </div>
+
+    <div class="side-col">
+      <div class="side-card">
+        <p class="side-title">⚡ Quick actions</p>
+        <a class="action-item" href="explore.html">
+          <span class="action-icon">🔍</span>
+          <span class="action-text"><span class="action-title" style="display:block">Browse venues</span><span class="action-sub">Find a venue to book</span></span>
+          <span class="action-arrow">›</span>
+        </a>
+        <a class="action-item" href="bookings.html">
+          <span class="action-icon">↻</span>
+          <span class="action-text"><span class="action-title" style="display:block">My bookings</span><span class="action-sub">See your upcoming games</span></span>
+          <span class="action-arrow">›</span>
+        </a>
+        <a class="action-item" href="settings.html">
+          <span class="action-icon">⚙</span>
+          <span class="action-text"><span class="action-title" style="display:block">Edit profile</span><span class="action-sub">Update your details</span></span>
+          <span class="action-arrow">›</span>
+        </a>
+      </div>
+
+      <div class="side-card">
+        <p class="side-title">Recent activity</p>
+        <p class="empty-text">No bookings yet.</p>
+        <!-- with bookings, each row looks like:
+        <div class="activity-row"><span class="activity-text">Test Turf · KES 2,100</span><span class="activity-status">Paid</span></div> -->
+      </div>
+    </div>
+  </div>
+</main>
+
+<a class="fab" href="explore.html" aria-label="Book a game">+</a>
+</body>
+</html>

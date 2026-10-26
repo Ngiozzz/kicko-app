@@ -12,7 +12,7 @@ each block of `assets/kicko.css` names the source file it came from.
 | Section | Pages | Status |
 |---|---|---|
 | Public | `index.html` (landing), `venues.html`, `venue.html`, `sign-in.html`, `sign-up.html`, `forgot-password.html`, `reset-password.html`, `terms.html`, `privacy.html` | done |
-| Player (logged in) | | next |
+| Player (logged in) | `player/home.html` (+ new floating bottom nav, `assets/player.js`) | in progress |
 | Owner | | later |
 | Manager | | later |
 | Admin | | later |
@@ -23,3 +23,7 @@ each block of `assets/kicko.css` names the source file it came from.
 - The landing page's role tabs swap the hero, FAQ and nav button in place.
 - Venue data is the real list from `/api/public/venues` as of 26 Oct 2026.
 - Dark mode uses the same `kicko-theme` localStorage key as the app.
+
+## Design changes so far
+
+- **Floating bottom nav (player):** replaces the left sidebar at every screen size. Icons only below 680px wide; icon + name side by side from 680px up. Items are listed once in `assets/player.js` (`NAV`).
