@@ -26,4 +26,5 @@ each block of `assets/kicko.css` names the source file it came from.
 
 ## Design changes so far
 
-- **Floating bottom nav (player):** replaces the left sidebar at every screen size. Icons only below 680px wide; icon + name side by side from 680px up. Items are listed once in `assets/player.js` (`NAV`).
+- **Floating bottom nav (public):** landing, venues and venue pages. Top bar keeps only the logo (+ role tabs on the landing page); Home / Browse venues / Sign in / Create account move into the bar. Items in `PUBLIC_NAV` in `assets/kicko.js`. Sign-in/up pages keep their split layout.
+- **Floating bottom nav (player):** replaces the left sidebar at every screen size. Icons only below 680px wide; icon + name side by side from 680px up. Items are listed once in `assets/player.js` (`NAV`). Both bars share the `.float-nav` styles in `assets/kicko.css`.

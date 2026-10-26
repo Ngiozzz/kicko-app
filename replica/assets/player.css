@@ -40,40 +40,7 @@
 .p-content { max-width: 1280px; margin: 0 auto; padding: 18px 18px 160px; }
 @media (min-width: 768px) { .p-content { padding: 32px 32px 160px; } .p-topbar { padding: 16px 28px; } }
 
-/* ---------- FLOATING BOTTOM NAV (new) ---------- */
-.float-nav {
-  position: fixed; z-index: 40;
-  left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
-  display: flex; justify-content: space-around; align-items: center; gap: 4px;
-  padding: 6px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill);
-  box-shadow: 0 12px 32px rgba(30,33,38,0.18), 0 2px 6px rgba(30,33,38,0.08);
-}
-html.dark .float-nav { box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
-
-.nav-item {
-  position: relative; display: flex; align-items: center; justify-content: center;
-  height: 48px; min-width: 48px; padding: 0 12px; border-radius: var(--radius-pill);
-  color: var(--text-soft); transition: background-color .2s ease, color .2s ease, padding .25s ease;
-}
-.nav-item:hover { color: var(--text); }
-.nav-item[aria-current="page"] { background: var(--accent); color: var(--accent-text); }
-
-/* the name: hidden (zero width) on phones, slides out beside the icon when wider */
-.nav-label {
-  max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
-  font-weight: 600; font-size: 13.5px;
-  transition: max-width .25s ease, opacity .2s ease, margin-left .25s ease;
-}
-.nav-badge { position: absolute; top: 6px; right: 6px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 3px; background: var(--danger); color: #fff; font-weight: 700; font-size: 9px; display: grid; place-items: center; }
-
-@media (min-width: 680px) {
-  /* wide enough: shrink-wrap the bar and centre it, names appear */
-  .float-nav { left: 50%; right: auto; transform: translateX(-50%); justify-content: center; }
-  .nav-item { padding: 0 16px; }
-  .nav-label { max-width: 140px; opacity: 1; margin-left: 8px; }
-  .nav-item[aria-current="page"] .nav-label { font-weight: 700; }
-}
+/* floating bottom nav: shared, lives in kicko.css */
 
 /* ---------- floating "+" (app/player/index.tsx fab) — sits above the bar ---------- */
 .fab {

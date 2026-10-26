@@ -37,10 +37,11 @@
   }
 </style>
 </head>
-<body>
+<!-- new design: Browse venues / Sign in / Create account moved into the floating bottom nav -->
+<body data-public-nav="home" data-nav-role="owner">
 
 <!-- ============ NAV (src/components/WebNav.tsx) ============ -->
-<header class="web-nav">
+<header class="web-nav landing-nav">
   <div class="web-nav-inner">
     <a class="logo" href="index.html" aria-label="Kicko home">
       <svg width="22" height="22" viewBox="175 150 260 260" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linejoin="round" aria-hidden="true"><circle cx="305" cy="280" r="120"/><polygon points="305,168 397,224 397,336 305,392 213,336 213,224"/><circle cx="305" cy="280" r="42"/></svg>
@@ -53,13 +54,6 @@
       <button class="role-tab" role="tab" data-role-tab="manager" aria-selected="false">For managers</button>
     </div>
 
-    <div class="nav-actions">
-      <a class="nav-browse" href="venues.html">Browse venues</a>
-      <a class="nav-signin" href="sign-in.html" data-role-href="sign-in.html">Sign in</a>
-      <a class="nav-cta fade" data-role="player" href="sign-up.html" data-role-href="sign-up.html">Create your account</a>
-      <a class="nav-cta fade" data-role="owner" href="sign-up.html" data-role-href="sign-up.html">Create your account</a>
-      <a class="nav-cta fade" data-role="manager" href="sign-in.html" data-role-href="sign-in.html">Manager sign in</a>
-    </div>
   </div>
 </header>
 
