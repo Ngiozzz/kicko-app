@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  .tbl-head span:first-child, .tbl-row > *:first-child { flex: 2; }
+  .tbl-row .venue { font-weight: 600; }
+  .tbl-row .profit { font-weight: 700; color: var(--accent); }
+</style>
+</head>
+<!-- app/admin-dashboard/finance/venues.tsx — CEO only -->
+<body data-section="admin" data-nav="finance" data-title="Revenue by venue">
+<main class="p-content">
+  <a class="back" href="finance.html">← Finance</a>
+  <p class="muted" style="font-size:13.5px">Every venue with a paid booking, ranked by the platform profit it's driven — highest first.</p>
+  <div id="list"></div>
+</main>
+<script>
+const rows = K.DB.venues.map((v) => {
+  const bs = K.DB.bookings.filter((b) => b.venue_id === v.id && b.payment_status !== 'unpaid');
+  return { v, bookings: bs.length, revenue: bs.reduce((s, b) => s + b.total_amount, 0), profit: bs.reduce((s, b) => s + b.service_fee, 0) };
+}).filter((r) => r.bookings > 0).sort((a, b) => b.profit - a.profit);
+K.put('list', `<div class="tbl"><div class="tbl-head"><span>Venue</span><span>Bookings</span><span>Revenue</span><span>Profit</span></div>
+  ${rows.length ? rows.map((r) => `<a class="tbl-row" href="venue.html?id=${r.v.id}"><span class="venue">${K.esc(r.v.name)}</span><span>${r.bookings}</span><span>${K.kes(r.revenue)}</span><span class="profit">${K.kes(r.profit)}</span></a>`).join('') : '<p class="muted" style="text-align:center;padding:30px 0">No paid bookings yet — nothing to rank.</p>'}</div>`);
+</script>
+</body>
+</html>

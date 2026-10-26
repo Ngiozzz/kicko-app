@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/admin-dashboard/venues/index.tsx */
+  .a-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 18px; margin: 22px 0 30px; }
+  .a-table { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 8px; overflow-x: auto; }
+  .a-th, .a-tr { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); min-width: 760px; }
+  .a-tr { padding: 14px; }
+  .a-tr:last-child { border-bottom: 0; }
+  .a-th span { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-soft); }
+  .c-venue { flex: 2.4; min-width: 240px; display: flex; align-items: center; gap: 12px; }
+  .c-owner { flex: 1.2; min-width: 120px; font-size: 13px; color: var(--text); }
+  .c-price { flex: 1; min-width: 100px; font-weight: 600; font-size: 13px; color: var(--text); }
+  .c-status { flex: 1; min-width: 110px; }
+  .c-act { flex: .8; min-width: 90px; display: flex; justify-content: flex-end; }
+  .thumb-sm { position: relative; width: 44px; height: 44px; border-radius: 10px; background: var(--accent-soft); overflow: hidden; flex-shrink: 0; }
+  .thumb-sm img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .v-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .v-name { font-weight: 600; font-size: 14px; color: var(--text); }
+  .pa-badge { background: var(--accent-soft); border-radius: var(--radius-pill); padding: 2px 8px; font-weight: 600; font-size: 10.5px; color: var(--accent); }
+  .v-meta { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12px; color: var(--text-soft); text-transform: capitalize; }
+  .manage { border: 1.5px solid var(--border); border-radius: var(--radius-pill); padding: 7px 16px; font-weight: 600; font-size: 12.5px; color: var(--text); }
+</style>
+</head>
+<!-- app/admin-dashboard/venues/index.tsx — ?status=pending|verified|suspended -->
+<body data-section="admin" data-nav="venues" data-title="Venues">
+<main class="p-content">
+  <div class="head-row">
+    <p class="muted" style="max-width:420px">Verify that a listed venue is real and its details are accurate before it goes live to players.</p>
+    <div class="tabs" id="tabs"></div>
+  </div>
+  <div class="a-stats" id="stats"></div>
+  <div id="list"></div>
+</main>
+<script>
+const STATUS = { pending: 'Pending review', verified: 'Verified', suspended: 'Suspended' };
+const TABS = [['all', 'All'], ['pending', 'Pending review'], ['verified', 'Verified'], ['suspended', 'Suspended'], ['photo_assist', 'Photo help requested']];
+let filter = ['pending', 'verified', 'suspended'].includes(K.param('status')) ? K.param('status') : 'all';
+const venues = [...K.DB.venues].sort((a, b) => b.created_at.localeCompare(a.created_at));
+const n = (s) => venues.filter((v) => v.status === s).length;
+const pa = venues.filter((v) => v.photo_assist_requested_at).length;
+function render() {
+  K.put('tabs', TABS.map(([k, l]) => `<button class="tab${filter === k ? ' active' : ''}" data-f="${k}">${l}</button>`).join(''));
+  K.put('stats', `
+    <div class="stat"><p class="stat-l">Total venues</p><p class="stat-v">${venues.length}</p></div>
+    <div class="stat priority"><p class="stat-l">Pending review</p><p class="stat-v">${n('pending')}</p></div>
+    <div class="stat"><p class="stat-l">Verified</p><p class="stat-v">${n('verified')}</p></div>
+    <div class="stat"><p class="stat-l">Suspended</p><p class="stat-v">${n('suspended')}</p></div>
+    ${pa ? `<div class="stat priority"><p class="stat-l">Photo help requested</p><p class="stat-v">${pa}</p></div>` : ''}`);
+  const list = venues.filter((v) => filter === 'all' || (filter === 'photo_assist' ? v.photo_assist_requested_at : v.status === filter));
+  K.put('list', list.length ? `<div class="a-table">
+    <div class="a-th"><span class="c-venue">Venue</span><span class="c-owner">Owner</span><span class="c-price">Price</span><span class="c-status">Status</span><span class="c-act"> </span></div>
+    ${list.map((v) => `<a class="a-tr" href="venue.html?id=${v.id}">
+      <div class="c-venue"><div class="thumb-sm">${K.thumb(v)}</div><div><div class="v-name-row"><span class="v-name">${K.esc(v.name)}</span>${v.photo_assist_requested_at ? '<span class="pa-badge">📷 Photo help</span>' : ''}</div><div class="v-meta">${K.sportIcon(v.sport, 12)}${v.sport} · ${K.esc(v.location)}</div></div></div>
+      <span class="c-owner">${K.esc(K.user(v.owner_id)?.name ?? 'Unknown')}</span>
+      <span class="c-price">${K.kes(v.price_peak)}/hr</span>
+      <div class="c-status"><span class="status-pill ${v.status}">${STATUS[v.status]}</span></div>
+      <div class="c-act"><span class="manage">Manage</span></div>
+    </a>`).join('')}</div>` : '<p class="muted" style="text-align:center;padding:12px 0">No venues match this filter.</p>');
+}
+document.addEventListener('click', (e) => { const t = e.target.closest('[data-f]'); if (t) { filter = t.dataset.f; render(); } });
+render();
+</script>
+</body>
+</html>

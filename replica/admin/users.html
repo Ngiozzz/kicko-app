@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/admin-dashboard/users.tsx */
+  .head-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .view-toggle { display: flex; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 3px; gap: 2px; }
+  .view-toggle button { padding: 7px 14px; border-radius: var(--radius-pill); font-weight: 600; font-size: 12.5px; color: var(--text-soft); }
+  .view-toggle button.active { background: var(--accent); color: var(--accent-text); }
+  .btn-sm { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 10px 16px; font-weight: 700; font-size: 13px; }
+  .u-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 18px; margin: 22px 0 30px; }
+  .u-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .u-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; cursor: pointer; }
+  .u-card.susp { opacity: .75; border-color: rgba(196,69,63,0.35); }
+  .u-top { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+  .r-av { display: grid; place-items: center; border-radius: 50%; flex-shrink: 0; font-weight: 600; }
+  .u-name { font-weight: 600; font-size: 14.5px; color: var(--text); margin-bottom: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .u-name small { font-weight: 500; font-size: 12px; color: var(--text-soft); }
+  .role-badge { display: inline-block; border-radius: var(--radius-pill); padding: 4px 11px; font-weight: 700; font-size: 11.5px; }
+  .u-status { display: inline-block; border-radius: var(--radius-pill); padding: 4px 10px; font-weight: 600; font-size: 11px; background: rgba(60,122,92,0.14); color: var(--good); white-space: nowrap; }
+  .u-status.susp { background: rgba(196,69,63,0.12); color: var(--danger); }
+  .u-status.pend { background: rgba(212,160,60,0.16); color: #96731e; }
+  .u-info { margin-bottom: 12px; display: flex; flex-direction: column; gap: 2px; }
+  .u-email { font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .u-meta { font-size: 12px; color: var(--text-soft); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chips span { background: var(--surface-2); border-radius: var(--radius-pill); padding: 4px 10px; font-weight: 500; font-size: 11px; color: var(--text-soft); }
+  .u-foot { display: flex; justify-content: space-between; align-items: flex-end; padding-top: 14px; border-top: 1px solid var(--border); }
+  .joined-l { font-weight: 700; font-size: 9.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-soft); margin-bottom: 2px; }
+  .joined { font-size: 12.5px; color: var(--text-soft); }
+  .acts { display: flex; align-items: center; gap: 12px; }
+  .approve { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 7px 14px; font-weight: 700; font-size: 12px; }
+  .act { border: 1.5px solid var(--border); border-radius: var(--radius-pill); padding: 7px 14px; font-weight: 600; font-size: 12px; color: var(--text); }
+  .act.restore { border-color: var(--accent); color: var(--accent); }
+  .act[disabled], .del[disabled] { opacity: .4; }
+  .del { font-weight: 600; font-size: 12px; color: var(--danger); }
+  .confirm { background: var(--danger); color: #fff; border-radius: var(--radius-pill); padding: 7px 14px; font-weight: 700; font-size: 12px; }
+  .cancel { font-weight: 500; font-size: 12px; color: var(--text-soft); }
+  .u-table { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 8px; overflow-x: auto; }
+  .u-th, .u-tr { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); min-width: 860px; }
+  .u-tr { padding: 14px; cursor: pointer; }
+  .u-tr:last-child { border-bottom: 0; }
+  .u-th span { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-soft); }
+  .c-user { flex: 2.2; min-width: 190px; display: flex; align-items: center; gap: 10px; }
+  .c-role { flex: .9; min-width: 85px; } .c-meta { flex: 1.4; min-width: 130px; font-size: 12.5px; color: var(--text-soft); }
+  .c-status { flex: .9; min-width: 85px; } .c-joined { flex: .9; min-width: 95px; } .c-act { flex: 1.3; min-width: 160px; display: flex; justify-content: flex-end; }
+  .role-toggle { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 3px; gap: 2px; margin-bottom: 18px; }
+  .role-toggle button { padding: 8px 18px; border-radius: var(--radius-pill); font-weight: 600; font-size: 12.5px; color: var(--text-soft); }
+  .role-toggle button.active { background: var(--accent); color: var(--accent-text); }
+  .d-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .d-name { font-family: var(--serif); font-weight: 500; font-size: 18px; color: var(--text); margin-bottom: 6px; }
+  .d-badges { display: flex; gap: 8px; }
+  .d-fields { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+  .d-field { flex: 1 0 45%; min-width: 0; }
+  .d-fl { font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-soft); margin-bottom: 4px; }
+  .d-fv { font-weight: 500; font-size: 13.5px; color: var(--text); overflow-wrap: anywhere; }
+  .d-fv.mono { font-weight: 400; font-size: 11.5px; color: var(--text-soft); }
+  .d-sec { font-family: var(--serif); font-weight: 500; font-size: 14.5px; color: var(--text); margin: 8px 0 12px; }
+  .d-stats { display: flex; gap: 10px; margin-bottom: 24px; }
+  .d-stat { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; text-align: center; }
+  .d-stat-v { font-family: var(--serif); font-weight: 700; font-size: 17px; color: var(--text); margin-bottom: 2px; }
+  .d-stat-l { font-size: 10.5px; color: var(--text-soft); }
+  .a-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+  .a-t { font-weight: 600; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .a-t small { font-weight: 500; font-size: 11.5px; color: var(--accent); }
+  .a-m { font-size: 11.5px; color: var(--text-soft); margin-top: 2px; }
+  .a-b { font-weight: 600; font-size: 11px; color: var(--text-soft); }
+</style>
+</head>
+<!-- app/admin-dashboard/users.tsx — click a user for the detail drawer -->
+<body data-section="admin" data-nav="users" data-title="Users">
+<main class="p-content">
+  <div class="head-row">
+    <p class="muted">Every account on the platform, across all roles. Click one for the full picture.</p>
+    <div class="head-actions"><div class="tabs" id="tabs"></div><div class="view-toggle" id="view"></div><button class="btn-sm" data-add>+ Add admin</button></div>
+  </div>
+  <div class="u-stats" id="stats"></div>
+  <div id="list"></div>
+  <div id="drawer"></div>
+</main>
+<script>
+const me = K.me('admin');
+const isCeo = me.role === 'ceo';
+const TABS = [['all', 'All'], ['player', 'Players'], ['owner', 'Owners'], ['manager', 'Managers'], ['admin', 'Admins'], ['ceo', 'CEOs']];
+const ROLE = { player: ['var(--accent-soft)', 'var(--accent)', 'Player'], owner: ['rgba(60,122,92,0.14)', 'var(--good)', 'Owner'], manager: ['rgba(90,95,102,0.16)', 'var(--text-soft)', 'Manager'], admin: ['rgba(196,69,63,0.12)', 'var(--danger)', 'Admin'], ceo: ['rgba(154,111,219,0.16)', '#7b4fc9', 'CEO'] };
+const users = K.DB.users.map((u) => ({ ...u }));
+const st = { filter: 'all', view: 'grid', confirm: null, add: false, addRole: 'admin', detail: null };
+const pending = (u) => u.role === 'admin' && u.approved === false;
+const activeAdmins = () => users.filter((u) => (u.role === 'admin' || u.role === 'ceo') && !u.suspended).length;
+const av = (u, size, ts) => `<span class="r-av" style="width:${size}px;height:${size}px;background:${ROLE[u.role][0]};color:${ROLE[u.role][1]};font-size:${ts}px">${K.initial(u.name)}</span>`;
+const badge = (u) => `<span class="role-badge" style="background:${ROLE[u.role][0]};color:${ROLE[u.role][1]}">${ROLE[u.role][2]}</span>`;
+const status = (u) => `<span class="u-status${pending(u) ? ' pend' : u.suspended ? ' susp' : ''}">${pending(u) ? 'Pending approval' : u.suspended ? 'Suspended' : 'Active'}</span>`;
+const chips = (u) => {
+  const c = [];
+  if (u.role === 'player') { if (u.sport) c.push(K.cap(u.sport)); if (u.position) c.push(u.position); }
+  if (u.role === 'owner') { const n = K.DB.venues.filter((v) => v.owner_id === u.id).length; c.push(`${n} venue${n === 1 ? '' : 's'}`); }
+  if (u.role === 'manager' && u.owner_id) c.push('Manages a venue');
+  return c;
+};
+function actions(u) {
+  const self = u.id === me.id;
+  const lastAdmin = (u.role === 'admin' || u.role === 'ceo') && !u.suspended && activeAdmins() <= 1;
+  if (st.confirm === u.id) return `<div class="acts"><button class="confirm" data-del-yes="${u.id}">Confirm</button><button class="cancel" data-del-no>Cancel</button></div>`;
+  return `<div class="acts">
+    ${isCeo && pending(u) ? `<button class="approve" data-approve="${u.id}">Approve</button>` : ''}
+    <button class="act${u.suspended ? ' restore' : ''}" data-suspend="${u.id}"${self || lastAdmin ? ' disabled' : ''}>${u.suspended ? 'Unsuspend' : 'Suspend'}</button>
+    ${u.role === 'admin' && !self ? `<button class="del" data-del="${u.id}"${lastAdmin && !u.suspended ? ' disabled' : ''}>Delete</button>` : ''}
+  </div>`;
+}
+function drawer() {
+  if (st.add) return `<div class="drawer-bg" data-bg><div class="drawer">
+    <div class="drawer-h"><p class="drawer-t">${st.addRole === 'ceo' ? 'Add a CEO' : 'Add an admin'}</p><button class="drawer-x" data-close>✕</button></div>
+    <p class="drawer-intro">They'll get full admin access — every venue, every account, platform-wide. Only add people you'd trust with that.</p>
+    ${isCeo ? `<div class="role-toggle"><button class="${st.addRole === 'admin' ? 'active' : ''}" data-addrole="admin">Admin</button><button class="${st.addRole === 'ceo' ? 'active' : ''}" data-addrole="ceo">CEO</button></div>` : ''}
+    <div class="field"><label class="field-label">Full name</label><input class="input" placeholder="Jane Doe"></div>
+    <div class="field"><label class="field-label">Email</label><input class="input" placeholder="jane@kicko.app"></div>
+    <div class="field"><label class="field-label">Phone (optional)</label><input class="input" placeholder="+254 700 000 000"></div>
+    <div class="field"><label class="field-label">Temporary password</label><input class="input" type="password" placeholder="At least 8 characters"></div>
+    <p class="drawer-hint">They'll sign in the same way — from the admin sign-in page — and can change this password themselves under Settings → Role once logged in.${isCeo ? '' : " They won't have dashboard access until Kicko's CEO approves the account."}</p>
+    <button class="btn-block" data-close>Create ${st.addRole === 'ceo' ? 'CEO' : 'admin'} account</button>
+  </div></div>`;
+  const u = st.detail && users.find((x) => x.id === st.detail);
+  if (!u) return '';
+  let act = '';
+  if (u.role === 'player') {
+    const bks = K.DB.bookings.filter((b) => b.player_id === u.id).sort((a, b) => b.start_at.localeCompare(a.start_at));
+    const spent = bks.filter((b) => b.payment_status === 'paid').reduce((s, b) => s + b.total_amount, 0);
+    const org = K.DB.sessions.filter((s) => s.organizer_id === u.id).length;
+    act = `<p class="d-sec">Activity</p><div class="d-stats"><div class="d-stat"><p class="d-stat-v">${bks.length}</p><p class="d-stat-l">Bookings</p></div><div class="d-stat"><p class="d-stat-v">${K.kes(spent)}</p><p class="d-stat-l">Total spent</p></div><div class="d-stat"><p class="d-stat-v">${org}</p><p class="d-stat-l">Sessions organized</p></div></div>
+      <p class="d-sec">Recent bookings</p>${bks.length ? bks.slice(0, 5).map((b) => `<div class="a-row"><div style="flex:1;min-width:0"><p class="a-t">${K.esc(K.venue(b.venue_id).name)} ${b.booking_type === 'session' ? '<small>· Session</small>' : b.booking_type === 'split' ? '<small>· Split</small>' : ''}</p><p class="a-m">${K.date(b.start_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })} · ${K.kes(b.total_amount)}</p></div><span class="a-b">${K.bookingStatusLabel(b).replace('Paid', 'Confirmed')}</span></div>`).join('') : '<p class="muted" style="text-align:center">No bookings yet.</p>'}`;
+  } else if (u.role === 'owner') {
+    const vs = K.DB.venues.filter((v) => v.owner_id === u.id);
+    act = `<p class="d-sec">Venues (${vs.length})</p>${vs.length ? vs.map((v) => `<div class="a-row"><div style="flex:1;min-width:0"><p class="a-t">${K.esc(v.name)}</p><p class="a-m">${K.esc(v.location)} · ${v.sport} · ${K.kes(v.price_peak)}/hr</p></div><span class="a-b">${K.cap(v.status)}</span></div>`).join('') : '<p class="muted" style="text-align:center">No venues listed yet.</p>'}`;
+  } else if (u.role === 'manager') {
+    const o = K.user(u.owner_id);
+    act = `<p class="d-sec">Reports to</p>${o ? `<div class="a-row"><div style="flex:1"><p class="a-t">${K.esc(o.name)}</p><p class="a-m">${K.esc(o.email)}</p></div></div>` : '<p class="muted">No owner on file.</p>'}`;
+  }
+  return `<div class="drawer-bg" data-bg><div class="drawer">
+    <div class="drawer-h"><p class="drawer-t">User details</p><button class="drawer-x" data-close>✕</button></div>
+    <div class="d-head">${av(u, 52, 18)}<div style="flex:1;min-width:0"><p class="d-name">${K.esc(u.name || 'Unnamed')}</p><div class="d-badges">${badge(u)}${status(u)}</div></div>${isCeo && pending(u) ? `<button class="approve" data-approve="${u.id}">Approve</button>` : ''}</div>
+    <div class="d-fields">
+      <div class="d-field"><p class="d-fl">Email</p><p class="d-fv">${K.esc(u.email || '—')}</p></div>
+      <div class="d-field"><p class="d-fl">Phone</p><p class="d-fv">${K.esc(u.phone || '—')}</p></div>
+      <div class="d-field"><p class="d-fl">Joined</p><p class="d-fv">${K.date(u.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+      <div class="d-field"><p class="d-fl">User ID</p><p class="d-fv mono">${u.id}</p></div>
+    </div>${act}</div></div>`;
+}
+function render() {
+  K.put('tabs', TABS.map(([k, l]) => `<button class="tab${st.filter === k ? ' active' : ''}" data-f="${k}">${l}</button>`).join(''));
+  K.put('view', `<button class="${st.view === 'grid' ? 'active' : ''}" data-view="grid">Grid</button><button class="${st.view === 'table' ? 'active' : ''}" data-view="table">Table</button>`);
+  const n = (r) => users.filter((u) => u.role === r).length;
+  const pend = users.filter(pending).length;
+  K.put('stats', [['Total users', users.length], ['Players', n('player')], ['Owners', n('owner')], ['Managers', n('manager')], ['Admins', n('admin')], ['CEOs', n('ceo')]].map(([l, v]) => `<div class="stat"><p class="stat-l">${l}</p><p class="stat-v">${v}</p></div>`).join('') + (pend ? `<div class="stat priority"><p class="stat-l">Pending approval</p><p class="stat-v">${pend}</p></div>` : ''));
+  const list = users.filter((u) => st.filter === 'all' || u.role === st.filter);
+  if (!list.length) K.put('list', '<p class="muted" style="text-align:center;padding:12px 0">No users match this filter.</p>');
+  else if (st.view === 'grid') K.put('list', `<div class="u-grid">${list.map((u) => `
+    <div class="u-card${u.suspended ? ' susp' : ''}" data-open="${u.id}">
+      <div class="u-top">${av(u, 40, 14)}<div style="flex:1;min-width:0"><p class="u-name">${K.esc(u.name)}${u.id === me.id ? '<small> · You</small>' : ''}</p>${badge(u)}</div>${status(u)}</div>
+      <div class="u-info"><p class="u-email">${K.esc(u.email || '—')}</p><p class="u-meta">${K.esc(u.phone || 'No phone on file')}</p></div>
+      ${chips(u).length ? `<div class="chips">${chips(u).map((c) => `<span>${K.esc(c)}</span>`).join('')}</div>` : ''}
+      <div class="u-foot"><div><p class="joined-l">Joined</p><p class="joined">${K.shortDate(K.date(u.created_at))}</p></div>${actions(u)}</div>
+    </div>`).join('')}</div>`);
+  else K.put('list', `<div class="u-table"><div class="u-th"><span class="c-user">User</span><span class="c-role">Role</span><span class="c-meta">Phone Number</span><span class="c-status">Status</span><span class="c-joined">Joined</span><span class="c-act"> </span></div>
+    ${list.map((u) => `<div class="u-tr" data-open="${u.id}"><div class="c-user">${av(u, 32, 14)}<div style="min-width:0"><p class="u-name" style="margin:0">${K.esc(u.name)}${u.id === me.id ? '<small> · You</small>' : ''}</p><p class="u-email">${K.esc(u.email || '—')}</p></div></div>
+      <div class="c-role">${badge(u)}</div><span class="c-meta">${K.esc(u.phone || '—')}</span><div class="c-status">${status(u)}</div><span class="c-joined joined">${K.shortDate(K.date(u.created_at))}</span><div class="c-act">${actions(u)}</div></div>`).join('')}</div>`);
+  K.put('drawer', drawer());
+}
+document.addEventListener('click', (e) => {
+  const t = (q) => e.target.closest(q);
+  let el;
+  if ((el = t('[data-f]'))) st.filter = el.dataset.f;
+  else if ((el = t('[data-view]'))) st.view = el.dataset.view;
+  else if ((el = t('[data-suspend]'))) { const u = users.find((x) => x.id === el.dataset.suspend); u.suspended = !u.suspended; }
+  else if ((el = t('[data-approve]'))) users.find((x) => x.id === el.dataset.approve).approved = true;
+  else if ((el = t('[data-del]'))) st.confirm = el.dataset.del;
+  else if (t('[data-del-no]')) st.confirm = null;
+  else if ((el = t('[data-del-yes]'))) { users.splice(users.findIndex((x) => x.id === el.dataset.delYes), 1); st.confirm = null; }
+  else if (t('[data-add]')) st.add = true;
+  else if ((el = t('[data-addrole]'))) st.addRole = el.dataset.addrole;
+  else if (t('[data-close]') || (e.target.matches('[data-bg]'))) { st.add = false; st.detail = null; }
+  else if ((el = t('[data-open]')) && !t('.drawer')) st.detail = el.dataset.open;
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

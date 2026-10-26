@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="../assets/venue-form.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/admin-dashboard/venues/[id].tsx */
+  .h-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 10px; }
+  .t-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .t-row h2 { font-family: var(--serif); font-weight: 700; font-size: 26px; color: var(--text); }
+  .t-row .status-pill { font-size: 11px; }
+  .t-sub { font-size: 13.5px; color: var(--text-soft); margin-top: 6px; text-transform: capitalize; }
+  .acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .b-approve { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 11px 18px; font-weight: 700; font-size: 13px; }
+  .b-unverify { border: 1.5px solid var(--border); border-radius: var(--radius-pill); padding: 10px 17px; font-weight: 600; font-size: 13px; color: var(--text); }
+  .b-reject { background: var(--danger); color: #fff; border-radius: var(--radius-pill); padding: 11px 18px; font-weight: 700; font-size: 13px; }
+  .b-delete { border: 1.5px solid var(--danger); border-radius: var(--radius-pill); padding: 10px 17px; font-weight: 600; font-size: 13px; color: var(--danger); }
+  .b-cancel { font-weight: 500; font-size: 13px; color: var(--text-soft); }
+  .reason-banner { background: rgba(196,69,63,0.08); border: 1px solid rgba(196,69,63,0.25); border-radius: var(--radius-md); padding: 16px; margin-top: 16px; }
+  .rb-l { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--danger); margin-bottom: 4px; }
+  .rb-t { font-size: 13.5px; color: var(--text); }
+  .reject-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; margin-top: 16px; }
+  .reject-l { font-weight: 600; font-size: 11.5px; color: var(--text-soft); margin-bottom: 8px; }
+  .reject-ta { width: 100%; border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius-md); padding: 12px; font-size: 13.5px; color: var(--text); min-height: 80px; resize: vertical; outline: none; }
+  .reject-acts { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+  .pa-banner { margin-top: 16px; background: rgba(212,160,60,0.12); border: 1px solid rgba(212,160,60,0.35); border-radius: var(--radius-md); padding: 14px; font-weight: 600; font-size: 13px; color: var(--text); }
+  .ph-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+  .save-ph { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 9px 16px; font-weight: 700; font-size: 12.5px; }
+  .sec { font-family: var(--serif); font-weight: 500; font-size: 17px; color: var(--text); margin: 28px 0 14px; }
+  .ld { display: flex; flex-wrap: wrap; gap: 18px; }
+  .ld-card { flex: 1 0 180px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .ld-l { font-weight: 600; font-size: 12px; color: var(--text-soft); }
+  .ld-v { font-family: var(--serif); font-weight: 500; font-size: 15px; color: var(--text); text-transform: capitalize; }
+  .two { display: flex; flex-wrap: wrap; gap: 32px; }
+  .two > div { flex: 1 1 260px; }
+  .am-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .am-chip { background: var(--surface-2); border-radius: var(--radius-pill); padding: 6px 12px; font-weight: 500; font-size: 12.5px; color: var(--text); }
+  .contact { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; }
+  .o-name { font-weight: 600; font-size: 14px; color: var(--text); margin-bottom: 4px; }
+  .o-contact { font-size: 13px; color: var(--text-soft); }
+  .rev-head { display: flex; align-items: center; justify-content: space-between; margin: 28px 0 14px; }
+  .rev-head .sec { margin: 0; }
+  .rev-sum { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-soft); }
+  .r-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  .flag-badge { font-weight: 700; font-size: 10px; color: var(--danger); background: rgba(196,69,63,0.12); border-radius: var(--radius-pill); padding: 2px 8px; text-transform: uppercase; letter-spacing: .4px; }
+  .flag-reason { font-size: 12px; font-style: italic; color: var(--danger); margin-bottom: 6px; }
+  .r-acts { display: flex; align-items: center; gap: 14px; }
+  .dismiss { font-weight: 600; font-size: 12px; color: var(--text-soft); }
+  .remove { font-weight: 600; font-size: 12px; color: var(--danger); }
+</style>
+</head>
+<!-- app/admin-dashboard/venues/[id].tsx — open with ?id=<venue id> (try v-bamburi pending, v-kizingo suspended) -->
+<body data-section="admin" data-nav="venues" data-title="Venue">
+<main class="p-content"><div id="page"></div></main>
+<script>
+const STATUS = { pending: 'Pending review', verified: 'Verified', suspended: 'Suspended' };
+const v = { ...(K.venue(K.param('id')) || K.venue('v-bamburi')) };
+const owner = K.user(v.owner_id);
+const reviews = K.venueReviews(v.id).list.map((r) => ({ ...r }));
+const st = { rejecting: false, confirmDelete: false, photos: [...v.photos] };
+const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+function render() {
+  const avg = reviews.length ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10) / 10 : 0;
+  let acts = '';
+  if (st.confirmDelete) acts = `<div class="acts"><span style="font-size:13px">Delete this venue? This can't be undone.</span><button class="b-reject">Confirm delete</button><button class="b-cancel" data-nodelete>Cancel</button></div>`;
+  else if (!st.rejecting) acts = `<div class="acts">
+    ${v.status !== 'verified' ? '<button class="b-approve" data-status="verified">Approve &amp; verify</button>' : ''}
+    ${v.status !== 'pending' ? '<button class="b-unverify" data-status="pending">Unverify</button>' : ''}
+    ${v.status !== 'suspended' ? `<button class="b-reject" data-reject>${v.status === 'pending' ? 'Reject' : 'Suspend'}</button>` : ''}
+    <button class="b-delete" data-delete>Delete</button></div>`;
+  K.put('page', `
+    <div class="h-row"><div style="flex:1">
+      <div class="t-row"><h2>${K.esc(v.name)}</h2><span class="status-pill ${v.status}">${STATUS[v.status]}</span></div>
+      <p class="t-sub">${v.sport} · ${K.esc(v.location)} · Submitted by ${K.esc(owner?.name ?? 'Unknown owner')}</p>
+    </div>${acts}</div>
+    ${v.status === 'suspended' && v.rejection_reason ? `<div class="reason-banner"><p class="rb-l">Suspension reason</p><p class="rb-t">${K.esc(v.rejection_reason)}</p></div>` : ''}
+    ${st.rejecting ? `<div class="reject-box"><p class="reject-l">${v.status === 'pending' ? 'Reason for rejection' : 'Reason for suspension'}</p>
+      <textarea class="reject-ta" data-reason placeholder="e.g. Photos don't match the listed address, missing safety details…"></textarea>
+      <div class="reject-acts"><button class="b-reject" data-confirm-reject>${v.status === 'pending' ? 'Confirm rejection' : 'Confirm suspension'}</button><button class="b-cancel" data-noreject>Cancel</button></div></div>` : ''}
+    ${v.photo_assist_requested_at ? `<div class="pa-banner">📷 Owner paid KES 500 for admin to add photos, on ${K.shortDate(K.date(v.photo_assist_requested_at))}.</div>` : ''}
+    <div class="ph-head"><p class="sec" style="margin:0">Photos</p>${JSON.stringify(st.photos) !== JSON.stringify(v.photos) ? '<button class="save-ph" data-savephotos>Save photos</button>' : ''}</div>
+    <div style="margin:14px 0 8px;max-width:440px"><div class="vf-gallery">${[0, 1, 2, 3, 4].map((i) => st.photos[i]
+      ? `<div class="vf-tile${i === 0 ? ' cover' : ''}" style="background-image:url('${K.esc(st.photos[i])}')">${i === 0 ? '<span class="vf-cover">Cover</span>' : ''}<button class="vf-x" data-rm="${i}">✕</button></div>`
+      : `<div class="vf-tile${i === 0 ? ' cover' : ''}" data-add><span class="vf-add">${i === 0 ? '📷 Add cover photo' : '+'}</span></div>`).join('')}</div>
+      <p class="vf-hint">${st.photos.length}/5 photos · the first is your cover photo.</p></div>
+    <p class="sec">Listing details</p>
+    <div class="ld">
+      <div class="ld-card"><span class="ld-l">Sport</span>${K.sportIcon(v.sport, 18)}<span class="ld-v">${v.sport}</span></div>
+      <div class="ld-card"><span class="ld-l">Peak / off-peak</span><span class="ld-v">KES ${K.num(v.price_peak)} / ${K.num(v.price_off_peak)}</span></div>
+      <div class="ld-card"><span class="ld-l">Hours</span><span class="ld-v">${fmtTime(v.opening_time)} – ${fmtTime(v.closing_time)}</span></div>
+      <div class="ld-card"><span class="ld-l">Submitted</span><span class="ld-v">${K.shortDate(K.date(v.created_at))}</span></div>
+    </div>
+    <div class="two">
+      <div><p class="sec">Amenities</p>${v.amenities.length ? `<div class="am-list">${v.amenities.map((a) => `<span class="am-chip">${K.esc(a)}</span>`).join('')}</div>` : '<p class="empty">No amenities listed.</p>'}</div>
+      <div><p class="sec">Owner</p><div class="contact"><p class="o-name">${K.esc(owner?.name ?? 'Unknown owner')}</p><p class="o-contact">${K.esc(owner?.email ?? '')}${owner?.phone ? ` · ${K.esc(owner.phone)}` : ''}</p></div></div>
+    </div>
+    <div class="rev-head"><p class="sec">Reviews</p>${reviews.length ? `<div class="rev-sum">${K.stars(avg, 14)}<span>${avg} (${reviews.length} review${reviews.length === 1 ? '' : 's'})</span></div>` : ''}</div>
+    ${reviews.length ? `<div class="review-list">${reviews.map((r) => `
+      <div class="review"><div class="r-head"><div style="flex:1"><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span class="review-name" style="margin:0">${K.esc(K.user(r.player_id)?.name ?? 'A player')}</span>${r.flagged_at ? '<span class="flag-badge">Flagged</span>' : ''}</div><div class="stars">${K.stars(r.rating)}</div></div>
+        <div class="r-acts">${r.flagged_at ? `<button class="dismiss" data-dismiss="${r.id}">Dismiss flag</button>` : ''}<button class="remove" data-rmreview="${r.id}">Remove</button></div></div>
+        ${r.comment ? `<p class="review-comment">${K.esc(r.comment)}</p>` : ''}
+        ${r.flagged_at && r.flag_reason ? `<p class="flag-reason">Flag reason: ${K.esc(r.flag_reason)}</p>` : ''}
+        <p class="review-date">${K.shortDate(K.date(r.created_at))}</p></div>`).join('')}</div>` : '<p class="empty">No reviews yet.</p>'}`);
+}
+document.addEventListener('click', (e) => {
+  const t = (q) => e.target.closest(q);
+  let el;
+  if ((el = t('[data-status]'))) { v.status = el.dataset.status; if (v.status !== 'suspended') v.rejection_reason = null; }
+  else if (t('[data-reject]')) st.rejecting = true;
+  else if (t('[data-noreject]')) st.rejecting = false;
+  else if (t('[data-confirm-reject]')) { const r = document.querySelector('[data-reason]').value.trim(); if (!r) return; v.status = 'suspended'; v.rejection_reason = r; st.rejecting = false; }
+  else if (t('[data-delete]')) st.confirmDelete = true;
+  else if (t('[data-nodelete]')) st.confirmDelete = false;
+  else if ((el = t('[data-rm]'))) st.photos.splice(Number(el.dataset.rm), 1);
+  else if (t('[data-add]')) { if (st.photos.length < 5) st.photos.push(`https://picsum.photos/seed/kicko-admin${st.photos.length + 1}/800/500`); }
+  else if (t('[data-savephotos]')) v.photos = [...st.photos];
+  else if ((el = t('[data-dismiss]'))) { const r = reviews.find((x) => x.id === el.dataset.dismiss); r.flagged_at = null; }
+  else if ((el = t('[data-rmreview]'))) reviews.splice(reviews.findIndex((x) => x.id === el.dataset.rmreview), 1);
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

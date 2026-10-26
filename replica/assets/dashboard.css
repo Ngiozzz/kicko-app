@@ -168,3 +168,19 @@
 .tc-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .tc-row span:last-child { font-weight: 600; font-size: 13px; color: var(--text); }
 @media (max-width: 767px) { .tbl { display: none; } .tbl-cards { display: flex; } }
+
+/* side drawer — src/components/owner/Drawer.tsx (owner managers, admin users) */
+.drawer-bg { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: flex-end; background: rgba(20,18,14,0.5); }
+.drawer { width: 460px; max-width: 92%; height: 100%; background: var(--surface); overflow: auto; padding: 28px; }
+.drawer-h { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.drawer-t { flex: 1; font-family: var(--serif); font-weight: 500; font-size: 18px; color: var(--text); }
+.drawer-x { font-size: 20px; color: var(--text-soft); }
+.drawer-intro { font-size: 13.5px; line-height: 20px; color: var(--text-soft); margin-bottom: 20px; }
+.drawer-hint { font-size: 12px; line-height: 17px; color: var(--text-soft); margin: -8px 0 16px; }
+
+/* "Go to" navigation cards (owner venue, admin payments/finance/settings) */
+.go-t { font-family: var(--serif); font-weight: 500; font-size: 18px; color: var(--text); margin: 36px 0 16px; }
+.nav-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px 22px; margin-bottom: 14px; }
+.nav-card-t { font-family: var(--serif); font-weight: 500; font-size: 15px; color: var(--text); margin-bottom: 4px; }
+.nav-card-d { font-size: 12.5px; line-height: 18px; color: var(--text-soft); }
+.nav-card-a { color: var(--accent); font-size: 20px; flex-shrink: 0; }

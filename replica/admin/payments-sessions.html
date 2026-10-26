@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/admin-dashboard/payments/sessions.tsx */
+  .more { font-weight: 600; font-size: 12.5px; color: var(--accent); }
+  .tbl-head span:last-child, .tbl-row > *:last-child { flex: .6; text-align: right; }
+  .d-fields { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+  .d-field { flex: 1 0 45%; min-width: 0; }
+  .d-fl { font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-soft); margin-bottom: 4px; }
+  .d-fv { font-weight: 500; font-size: 13.5px; color: var(--text); overflow-wrap: anywhere; }
+  .d-sec { font-family: var(--serif); font-weight: 500; font-size: 14.5px; color: var(--text); margin: 8px 0 12px; }
+  .reason { font-size: 13.5px; line-height: 20px; color: var(--text-soft); }
+</style>
+</head>
+<!-- app/admin-dashboard/payments/sessions.tsx -->
+<body data-section="admin" data-nav="payments" data-title="Match sessions">
+<main class="p-content">
+  <a class="back" href="payments.html">← Payments</a>
+  <p class="muted" style="font-size:13.5px">Bookings turned into shared sessions — invited players, split cost.</p>
+  <div class="stats" id="stats"></div>
+  <div id="list"></div>
+  <div id="drawer"></div>
+</main>
+<script>
+const PHASE = { joining: 'Joining', paying: 'Paying', awaiting_decision: 'Awaiting decision', funded: 'Funded', cancelled: 'Cancelled' };
+const capacity = K.DB.settings.session_max_per_side * 2;
+const sessions = [...K.DB.sessions].sort((a, b) => b.start_at.localeCompare(a.start_at)).map((s) => ({ ...s, filled: K.sessionAccepted(s.id).length }));
+const funded = sessions.filter((s) => s.phase === 'funded').length;
+const cancelled = sessions.filter((s) => s.phase === 'cancelled').length;
+const resolved = funded + cancelled;
+let selected = null;
+K.put('stats', `
+  <div class="stat"><p class="stat-l">Total sessions</p><p class="stat-v">${sessions.length}</p></div>
+  <div class="stat"><p class="stat-l">Success rate</p><p class="stat-v">${resolved ? `${Math.round((funded / resolved) * 100)}%` : '—'}</p><p class="stat-sub">Funded ÷ (funded + cancelled)</p></div>
+  <div class="stat"><p class="stat-l">Funded</p><p class="stat-v">${funded}</p></div>
+  <div class="stat"><p class="stat-l">Cancelled</p><p class="stat-v">${cancelled}</p></div>`);
+K.put('list', `<div class="tbl" style="margin-top:0"><div class="tbl-head"><span>Venue</span><span>Date</span><span>Host</span><span>Filled</span><span>Status</span><span></span></div>
+  ${sessions.map((s) => `<div class="tbl-row"><span>${K.esc(K.venue(s.venue_id).name)}</span><span>${K.date(s.start_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })}</span><span>${K.esc(K.user(s.organizer_id).name)}</span><span>${s.filled}/${capacity}</span>
+    <span class="${s.phase === 'funded' ? 'good' : s.phase === 'cancelled' ? 'bad' : ''}">${PHASE[s.phase]}</span><span><button class="more" data-more="${s.id}">More →</button></span></div>`).join('')}</div>`);
+function drawer() {
+  const s = sessions.find((x) => x.id === selected);
+  K.put('drawer', s ? `<div class="drawer-bg" data-bg><div class="drawer">
+    <div class="drawer-h"><p class="drawer-t">${K.esc(K.venue(s.venue_id).name)}</p><button class="drawer-x" data-close>✕</button></div>
+    <div class="d-fields">
+      ${[['Date', K.dayTime(K.date(s.start_at))], ['Host', K.user(s.organizer_id).name], ['Filled', `${s.filled}/${capacity}`], ['Status', PHASE[s.phase]], ['Created', K.date(s.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })], ['Session ID', s.id]].map(([l, v]) => `<div class="d-field"><p class="d-fl">${l}</p><p class="d-fv">${K.esc(v)}</p></div>`).join('')}
+    </div>
+    <p class="d-sec">Cancellation reason</p><p class="reason">${K.esc(s.cancellation_reason ?? 'Not cancelled, or no reason recorded.')}</p>
+  </div></div>` : '');
+}
+document.addEventListener('click', (e) => {
+  const m = e.target.closest('[data-more]');
+  if (m) { selected = m.dataset.more; drawer(); }
+  else if (e.target.closest('[data-close]') || e.target.matches('[data-bg]')) { selected = null; drawer(); }
+});
+</script>
+</body>
+</html>

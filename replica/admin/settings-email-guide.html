@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/admin-dashboard/settings/emails/guide.tsx */
+  .lede { font-size: 14px; line-height: 21px; color: var(--text-soft); max-width: 720px; margin-bottom: 32px; }
+  .sec { margin-bottom: 36px; max-width: 900px; }
+  .h2 { font-family: var(--serif); font-weight: 500; font-size: 19px; color: var(--text); }
+  .sub { font-size: 13px; color: var(--text-soft); margin: 4px 0 18px; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .fact { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; }
+  .fact-l { font-weight: 700; font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--accent); margin-bottom: 8px; }
+  .fact-b { font-size: 13px; line-height: 19px; color: var(--text); }
+  .paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .path { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .path.rec { border-color: var(--accent); }
+  .path-tag { display: inline-block; background: var(--surface-2); border-radius: var(--radius-pill); padding: 4px 10px; font-weight: 700; font-size: 10.5px; color: var(--text-soft); margin-bottom: 12px; }
+  .path.rec .path-tag { background: var(--accent-soft); color: var(--accent); }
+  .path-t { font-family: var(--serif); font-weight: 500; font-size: 16px; color: var(--text); margin-bottom: 6px; }
+  .path-d { font-size: 13px; line-height: 19px; color: var(--text-soft); margin-bottom: 14px; }
+  .step { display: flex; gap: 10px; padding: 6px 0; font-size: 13px; line-height: 19px; color: var(--text); }
+  .step b { width: 20px; height: 20px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 11px; flex-shrink: 0; }
+  .tips { display: flex; flex-direction: column; gap: 12px; }
+  .tip { display: flex; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 16px; }
+  .tip-n { font-family: var(--serif); font-weight: 700; font-size: 16px; color: var(--accent); flex-shrink: 0; }
+  .tip-t { font-size: 13px; line-height: 19px; color: var(--text); }
+  .prompt { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .prompt-h { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .prompt-l { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text-soft); }
+  .copy { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 7px 14px; font-weight: 700; font-size: 12px; }
+  .copy.done { background: rgba(60,122,92,0.14); color: var(--good); }
+  .prompt-b { padding: 16px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; line-height: 18px; color: var(--text); white-space: pre-wrap; }
+  .rules { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 6px 18px; }
+  .rule { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .rule:last-child { border-bottom: 0; }
+  .rule .dont { flex: 1; color: var(--danger); }
+  .rule .arrow { color: var(--text-soft); }
+  .rule .do { flex: 1; color: var(--good); font-weight: 600; }
+  .checks { display: flex; flex-direction: column; gap: 10px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 19px; color: var(--text); }
+  .check span { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--border); flex-shrink: 0; margin-top: 2px; }
+  .note { background: var(--accent-soft); border-radius: var(--radius-lg); padding: 16px 18px; font-size: 13px; line-height: 19px; color: var(--text); max-width: 900px; }
+</style>
+</head>
+<!-- app/admin-dashboard/settings/emails/guide.tsx -->
+<body data-section="admin" data-nav="settings" data-title="Designing Kicko's emails">
+<main class="p-content">
+  <a class="back" href="settings-emails.html">← Email templates</a>
+  <p class="lede">A working reference for turning a Canva design into something Kicko can actually send — plus a ready-to-use prompt that gets any AI to write clean, email-safe HTML for you. No HTML experience assumed.</p>
+
+  <section class="sec"><p class="h2">How the template system works</p><p class="sub">Three things worth knowing before you open Canva.</p>
+    <div class="facts">
+      <div class="fact"><p class="fact-l">Where you edit</p><p class="fact-b">Settings → Email templates. Eight templates, one per event (booking confirmed, payout sent, etc.), with a live preview beside the editor.</p></div>
+      <div class="fact"><p class="fact-l">What you fill in</p><p class="fact-b">Each template has its own placeholders, like {{venueName}} or {{amount}} — shown right in the editor. Real data drops in when the email actually sends.</p></div>
+      <div class="fact"><p class="fact-l">What's automatic</p><p class="fact-b">The logo banner, outer spacing, and "Kicko · Nairobi, Kenya" footer wrap around every email on their own. You only ever design what goes in between.</p></div>
+    </div></section>
+
+  <section class="sec"><p class="h2">Two ways to bring your design in</p><p class="sub">Pick based on how much of the email your Canva design covers.</p>
+    <div class="paths">
+      <div class="path rec"><span class="path-tag">Simplest · zero HTML risk</span><p class="path-t">Design it as one image</p><p class="path-d">Best when your design is a self-contained graphic — a promo banner, a seasonal header, a graphic with your own layout and fonts baked in.</p>
+        <div class="step"><b>1</b>Design at 1200×400px in Canva (2× a 600px display width, so it stays sharp)</div><div class="step"><b>2</b>Download → PNG</div><div class="step"><b>3</b>In the template editor, click Add image — it uploads and drops the tag in for you</div></div>
+      <div class="path"><span class="path-tag">More flexible</span><p class="path-t">Rebuild it as real HTML</p><p class="path-d">Best when you need live text — placeholders, prices, dates — mixed into the layout, not just a static picture.</p>
+        <div class="step"><b>1</b>Design and finish your layout in Canva as normal</div><div class="step"><b>2</b>Don't export Canva's own HTML — see below for why</div><div class="step"><b>3</b>Feed the design + the prompt below to an AI, paste its output into the HTML box</div></div>
+    </div></section>
+
+  <section class="sec"><p class="h2">Designing in Canva</p><p class="sub">Email inboxes are a much narrower canvas than a web page — a few habits keep the design from breaking once it's out of Canva.</p>
+    <div class="tips">
+      <div class="tip"><span class="tip-n">01</span><p class="tip-t">Design at 1200px wide, single column. Every template renders at 480px — Canva work at 2× that scales down crisply. Side-by-side columns just stack awkwardly on phones, which is most of Kicko's traffic.</p></div>
+      <div class="tip"><span class="tip-n">02</span><p class="tip-t">Keep text at 14px+ (28px+ at 2×). Fine print gets illegible fast once Gmail or Outlook compresses it into a phone-width preview.</p></div>
+      <div class="tip"><span class="tip-n">03</span><p class="tip-t">Stick to system fonts if any text stays "live." A fancy Canva font only survives as a flattened image — fine for a banner, useless for a placeholder like {{venueName}} that has to stay real, editable text.</p></div>
+      <div class="tip"><span class="tip-n">04</span><p class="tip-t">Export PNG for graphics/logos, JPG for photos. PNG keeps transparency and sharp edges; JPG is a fraction of the file size for a photo, which matters — inboxes cap how large an email can be.</p></div>
+      <div class="tip"><span class="tip-n">05</span><p class="tip-t">Preview it small. Zoom Canva's preview to roughly phone width before exporting — anything you can't read there won't read in an inbox either.</p></div>
+    </div></section>
+
+  <section class="sec"><p class="h2">The AI prompt</p><p class="sub">Paste this into Claude, ChatGPT, or anything similar, fill the three bracketed lines at the bottom, and attach a screenshot or export of your Canva design if you have one.</p>
+    <div class="prompt"><div class="prompt-h"><span class="prompt-l">email-html-prompt.txt</span><button class="copy" data-copy>Copy prompt</button></div>
+      <p class="prompt-b" id="prompt">You are an expert in HTML email development. I'm going to describe (or show you a screenshot of) a design I made in Canva, and I need you to convert it into clean, email-client-safe HTML I can paste straight into a template editor.
+
+Rules you must follow:
+1. Output ONLY the inner body markup — no &lt;html&gt;, &lt;head&gt;, &lt;body&gt;, or &lt;!DOCTYPE&gt; tags. My system wraps this in its own logo banner and footer automatically.
+2. Inline CSS only (style="..." on every element). No &lt;style&gt; blocks, no CSS classes, no external stylesheets.
+3. Use plain block elements — &lt;h2&gt;, &lt;h3&gt;, &lt;p&gt;, &lt;strong&gt;, &lt;a&gt;, &lt;img&gt;. If you genuinely need a multi-column layout, use an HTML &lt;table role="presentation"&gt; — never CSS flexbox or grid, which most inboxes (especially Outlook) silently ignore.
+4. Keep the whole thing at or under 480px wide.
+5. Web-safe fonts only, e.g. font-family:Georgia,'Times New Roman',serif or font-family:-apple-system,'Segoe UI',Roboto,sans-serif. No @font-face, no Google Fonts — they don't load in most inboxes.
+6. Every &lt;img&gt; needs a real width/height or style="max-width:100%;display:block;", plus descriptive alt text.
+7. Keep these placeholder tokens in your output exactly as written, wherever that content belongs: [ list your {{placeholders}} here, e.g. {{venueName}}, {{when}}, {{amount}} ]
+8. Palette: accent gold #C08A3E (or #e8a33d for a brighter highlight), body text #1a1a1a, muted text #888888, background white.
+9. If I've given you an image URL below, use it directly in an &lt;img src="..."&gt; — don't invent a placeholder image.
+
+Here's the design: [ describe your Canva layout, or attach the export/screenshot ]
+Image URL to use, if any: [ paste the URL from Kicko's "Add image" upload ]
+Placeholders this email needs: [ list them, from the editor's "Placeholders available" box ]</p></div></section>
+
+  <section class="sec"><p class="h2">Why not just export Canva's HTML?</p><p class="sub">Canva's own “Download → HTML” is built for web pages, not inboxes — the two use almost entirely different rules.</p>
+    <div class="rules">
+      <div class="rule"><span class="dont">✕ CSS Grid / Flexbox</span><span class="arrow">→</span><span class="do">✓ HTML tables</span></div>
+      <div class="rule"><span class="dont">✕ &lt;style&gt; blocks, classes</span><span class="arrow">→</span><span class="do">✓ Inline style="..." on every tag</span></div>
+      <div class="rule"><span class="dont">✕ Custom / Google fonts</span><span class="arrow">→</span><span class="do">✓ Georgia, Arial-style stacks</span></div>
+      <div class="rule"><span class="dont">✕ Background images via CSS</span><span class="arrow">→</span><span class="do">✓ Real &lt;img&gt; tags</span></div>
+      <div class="rule"><span class="dont">✕ JavaScript, animation</span><span class="arrow">→</span><span class="do">✓ Static markup only</span></div>
+    </div></section>
+
+  <section class="sec"><p class="h2">Before you paste it in</p>
+    <div class="checks" style="margin-top:18px">
+      <div class="check"><span></span>No &lt;html&gt;, &lt;head&gt;, or &lt;body&gt; tags in what you're pasting — just the inner content</div>
+      <div class="check"><span></span>Every placeholder the "Placeholders available" box lists is used somewhere</div>
+      <div class="check"><span></span>No placeholder was renamed or misspelled — they must match exactly</div>
+      <div class="check"><span></span>Any image URL is the real one from Kicko's upload, not a placeholder</div>
+      <div class="check"><span></span>You've hit "Send me a test" and checked it lands looking right</div>
+    </div></section>
+
+  <div class="note">The logo banner at the top of every email is set centrally, once, for the whole platform — not per template. It's already live. If you want to replace it with a new version, that's a one-line code change, not something to redo per template. Images you add via each template's own <strong>Add image</strong> button are separate — those are for one specific email, like a one-off promo graphic.</div>
+</main>
+<script>
+document.querySelector('[data-copy]').addEventListener('click', async (e) => {
+  try { await navigator.clipboard.writeText(document.getElementById('prompt').textContent); e.target.textContent = 'Copied!'; e.target.classList.add('done'); } catch {}
+});
+</script>
+</body>
+</html>

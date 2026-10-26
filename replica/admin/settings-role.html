@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+</head>
+<!-- app/admin-dashboard/settings/role.tsx -->
+<body data-section="admin" data-nav="settings" data-title="Profile">
+<main class="p-content">
+  <a class="back" href="settings.html">← Settings</a>
+  <p class="muted" style="font-size:13.5px;margin-bottom:26px">Your admin profile and appearance preferences.</p>
+  <div id="page"></div>
+</main>
+<script>
+const me = K.me('admin');
+const st = { saved: false, pwSaved: false, pwError: '' };
+function render() {
+  K.put('page', `
+    <section class="set-card"><p class="set-card-t">Profile</p>
+      <div class="field"><label class="field-label">Full name</label><input class="input" value="${K.esc(me.name)}"></div>
+      <div class="field"><label class="field-label">Email</label><input class="input" value="${K.esc(me.email)}" readonly></div>
+      <div class="field"><label class="field-label">Phone</label><input class="input" value="${K.esc(me.phone || '')}" placeholder="+254 700 000 000"></div>
+      ${st.saved ? '<p class="saved">Saved.</p>' : ''}<button class="btn-block" data-save>Save changes</button>
+    </section>
+    <section class="set-card"><p class="set-card-t">Password</p>
+      <div class="field"><label class="field-label">New password</label><input class="input" type="password" data-pw placeholder="At least 8 characters"></div>
+      <div class="field"><label class="field-label">Confirm new password</label><input class="input" type="password" data-pw2 placeholder="Re-enter it"></div>
+      ${st.pwError ? `<p class="form-error">${st.pwError}</p>` : ''}${st.pwSaved ? '<p class="saved">Password changed.</p>' : ''}
+      <button class="btn-block" data-pwsave>Change password</button>
+    </section>
+    <section class="set-card"><p class="set-card-t">Appearance</p>
+      <div class="toggle-row"><div><p class="toggle-t">Dark mode</p><p class="toggle-s">Switch between light and dark themes</p></div><button class="outline-sm" data-dark>Toggle</button></div>
+    </section>`);
+}
+document.addEventListener('click', (e) => {
+  const t = (q) => e.target.closest(q);
+  if (t('[data-save]')) st.saved = true;
+  else if (t('[data-pwsave]')) {
+    const a = document.querySelector('[data-pw]').value, b = document.querySelector('[data-pw2]').value;
+    st.pwSaved = false;
+    st.pwError = a.length < 8 ? 'New password must be at least 8 characters.' : a !== b ? "Passwords don't match." : '';
+    if (!st.pwError) st.pwSaved = true;
+  } else if (t('[data-dark]')) { kickoSetDark(!document.documentElement.classList.contains('dark')); return; }
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

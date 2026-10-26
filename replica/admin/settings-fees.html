@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="../assets/settings-panel.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+</head>
+<!-- app/admin-dashboard/settings/fees.tsx -->
+<body data-section="admin" data-nav="settings" data-title="Service fees">
+<main class="p-content">
+  <a class="back" href="settings.html">← Settings</a>
+  <p class="muted" style="font-size:13.5px;margin-bottom:26px">Flat fee added on top of the subtotal, by price bracket.</p>
+  <div class="panel-card"><div class="panel-h"><p class="panel-t">Service fee tiers</p><p class="panel-s">Leave the last tier's “up to” blank for no cap. Changes apply platform-wide, immediately.</p></div>
+    <div id="body"></div></div>
+</main>
+<script>
+const tiers = K.DB.settings.service_fee_tiers.map((t) => ({ ...t }));
+let saved = false;
+const fee = (s) => (tiers.find((t) => t.max === null || s <= t.max) || { fee: 0 }).fee;
+function preview() { return [100, 500, 1500].map((s) => `<span>KES ${s} <span class="arrow">→</span> <strong>+${fee(s)}</strong></span>`).join(''); }
+function render() {
+  K.put('body', `
+    <div class="tile-grid">${tiers.map((t, i) => `<div class="tile"><button class="chip-x" data-rm="${i}">×</button><p class="tile-t">Tier ${i + 1}</p>
+      <p class="tile-sub">up to</p><div class="tile-v"><input data-i="${i}" data-k="max" value="${t.max ?? ''}" placeholder="no cap" inputmode="decimal"><span class="tile-u">KES</span></div>
+      <p class="tile-sub spaced">fee</p><div class="tile-v"><input data-i="${i}" data-k="fee" value="${t.fee}" inputmode="decimal"><span class="tile-u">KES</span></div></div>`).join('')}
+      <button class="add-tile" data-add>+ Add tier</button></div>
+    <div class="preview-box"><p class="preview-l">Preview</p><div class="preview-row" id="pv">${preview()}</div></div>
+    ${saved ? '<p class="saved">Saved.</p>' : ''}<button class="btn-block" data-save>Save service fees</button>`);
+}
+document.addEventListener('input', (e) => {
+  const el = e.target.closest('[data-i]');
+  if (!el) return;
+  const t = tiers[el.dataset.i];
+  t[el.dataset.k] = el.dataset.k === 'max' && el.value.trim() === '' ? null : Number(el.value);
+  document.getElementById('pv').innerHTML = preview();
+});
+document.addEventListener('click', (e) => {
+  const t = (q) => e.target.closest(q);
+  if (t('[data-rm]')) tiers.splice(Number(t('[data-rm]').dataset.rm), 1);
+  else if (t('[data-add]')) tiers.push({ max: null, fee: 0 });
+  else if (t('[data-save]')) saved = true;
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

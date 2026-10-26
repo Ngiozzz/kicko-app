@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/admin-dashboard/settings/logs.tsx */
+  .refresh { background: var(--accent); color: var(--accent-text); border-radius: var(--radius-pill); padding: 10px 18px; font-weight: 700; font-size: 13px; }
+  .tabs { margin-bottom: 18px; }
+  .log-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .log { display: block; width: 100%; text-align: left; border-left: 3px solid; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .log:last-child { border-bottom: 0; }
+  .log-top { display: flex; align-items: center; gap: 10px; }
+  .lvl { border-radius: var(--radius-pill); padding: 3px 10px; font-weight: 700; font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; flex-shrink: 0; }
+  .msg { flex: 1; min-width: 0; font-size: 12.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log.open .msg { white-space: normal; }
+  .dur { font-size: 11.5px; color: var(--text-soft); flex-shrink: 0; }
+  .time { font-size: 11.5px; color: var(--text-soft); flex-shrink: 0; min-width: 120px; text-align: right; }
+  .hint { font-weight: 500; font-size: 11px; color: var(--accent); margin: 6px 0 0 24px; }
+  .detail { background: var(--bg); border-radius: var(--radius-md); padding: 12px; margin-top: 8px; font-size: 11.5px; line-height: 17px; color: var(--text); }
+  .foot { font-size: 11.5px; line-height: 16px; color: var(--text-soft); margin-top: 16px; max-width: 640px; }
+</style>
+</head>
+<!-- app/admin-dashboard/settings/logs.tsx -->
+<body data-section="admin" data-nav="settings" data-title="Server logs">
+<main class="p-content">
+  <a class="back" href="settings.html">← Settings</a>
+  <div class="head-row" style="margin-bottom:20px">
+    <p class="muted" style="max-width:560px;line-height:19px">The most recent requests handled by the backend, newest first. Errors and warnings are flagged so they're easy to spot — this refreshes automatically every 20s.</p>
+    <button class="refresh">Refresh</button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+  <p class="foot">Logs live in the backend process's memory and reset on every restart or redeploy — this is a quick-triage view, not a durable log store. For longer retention on Render, add a Log Stream to forward logs to an external service.</p>
+</main>
+<script>
+const LEVEL = { error: ['rgba(196,69,63,0.12)', 'var(--danger)', 'Error'], warn: ['var(--accent-soft)', 'var(--accent)', 'Warning'], info: ['rgba(90,95,102,0.14)', 'var(--text-soft)', 'Info'] };
+const TABS = [['all', 'All'], ['error', 'Errors'], ['warn', 'Warnings'], ['info', 'Info']];
+const logs = [...K.DB.logs].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+let filter = 'all', open = null;
+const fmt = (iso) => K.deadline(iso).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+function render() {
+  const count = (k) => (k === 'all' ? logs.length : logs.filter((l) => l.level === k).length);
+  K.put('tabs', TABS.map(([k, l]) => `<button class="tab${filter === k ? ' active' : ''}" data-f="${k}">${l} (${count(k)})</button>`).join(''));
+  const list = logs.filter((l) => filter === 'all' || l.level === filter);
+  K.put('list', list.length ? `<div class="log-panel">${list.map((l) => {
+    const [bg, c, label] = LEVEL[l.level];
+    return `<button class="log${open === l.id ? ' open' : ''}" style="border-left-color:${c}" ${l.detail ? `data-open="${l.id}"` : ''}>
+      <div class="log-top"><span class="lvl" style="background:${bg};color:${c}">${label}</span><span class="msg">${K.esc(l.message)}</span>${l.durationMs != null ? `<span class="dur">${l.durationMs}ms</span>` : ''}<span class="time">${fmt(l.timestamp)}</span></div>
+      ${l.detail ? `<p class="hint">${open === l.id ? '▲ Hide stack trace' : '▼ Show stack trace'}</p>` : ''}
+      ${open === l.id ? `<div class="detail">${K.esc(l.detail)}</div>` : ''}
+    </button>`;
+  }).join('')}</div>` : '<p class="muted" style="text-align:center;padding:24px 0">No log entries yet — activity will appear here as requests come in.</p>');
+}
+document.addEventListener('click', (e) => {
+  const f = e.target.closest('[data-f]'), o = e.target.closest('[data-open]');
+  if (f) filter = f.dataset.f;
+  else if (o) open = open === o.dataset.open ? null : o.dataset.open;
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

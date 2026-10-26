@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/email-labels.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/admin-dashboard/settings/emails/[key].tsx */
+  .cols { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .ed { flex: 1 1 460px; max-width: 560px; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: var(--radius-lg); padding: 24px; }
+  .html-in { width: 100%; min-height: 260px; border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius-md); padding: 13px 16px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: var(--text); outline: none; resize: vertical; }
+  .wrap-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; cursor: pointer; text-align: left; width: 100%; }
+  .sw-l { font-weight: 600; font-size: 13px; color: var(--text); margin-bottom: 2px; }
+  .sw-h { font-size: 12px; line-height: 16px; color: var(--text-soft); }
+  .vars { background: var(--accent-soft); border-radius: var(--radius-md); padding: 12px; margin-bottom: 18px; }
+  .vars-l { font-weight: 600; font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+  .vars-v { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text); white-space: pre-wrap; }
+  .test-in { width: 100%; border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius-pill); padding: 9px 16px; font-size: 12.5px; color: var(--text); outline: none; margin-bottom: 12px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ab { display: flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; }
+  .ab.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .ab.ghost { background: transparent; color: var(--text-soft); }
+  .pv { flex: 1 1 420px; max-width: 520px; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .pv-from { font-size: 11.5px; color: var(--text-soft); margin-bottom: 4px; }
+  .pv-subj { font-family: var(--serif); font-weight: 500; font-size: 15px; color: var(--text); }
+  .pv-body { height: 460px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border); background: #fff; }
+  .pv-body iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+</style>
+</head>
+<!-- app/admin-dashboard/settings/emails/[key].tsx — open with ?key=<template key> -->
+<body data-section="admin" data-nav="settings" data-title="Email template">
+<main class="p-content"><a class="back" href="settings-emails.html">← Email templates</a><div id="page"></div></main>
+<script>
+const BANNER = 'https://angyrszlptntfkqmcwwn.supabase.co/storage/v1/object/public/email-assets/banner/kicko-logo-banner.png';
+const t = { ...(K.DB.email_templates.find((x) => x.key === K.param('key')) || K.DB.email_templates[0]) };
+const SAMPLE = { player_name: 'Glenn', owner_name: 'Glenn', organizer_name: 'Kevin', captain_name: 'Kevin', venue_name: 'Test Turf', start_time: 'Sat 26 Oct, 7:00 PM', total_amount: '2,100', refund_amount: '2,100', amount: '2,000', share_amount: '470', team_name: 'Kilimani Ballers', rating: '5', comment: 'Great pitch!', reason: 'Photos did not match the venue.' };
+const st = { saved: false, test: '', msg: '' };
+const wrap = (b) => `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1a1a1a;"><img src="${BANNER}" alt="Kicko" style="height:36px;display:block;margin-bottom:20px;" />${b}<p style="margin-top:32px;font-size:12px;color:#888;">Kicko · Nairobi, Kenya</p></div>`;
+const fill = (s) => s.replace(/\{\{(\w+)\}\}/g, (_, k) => SAMPLE[k] ?? '');
+const previewDoc = () => { const body = fill(t.html); return t.useWrapper ? wrap(body) : body; };
+document.body.dataset.title = EMAIL_LABELS[t.key] || 'Email template';
+function updatePreview() {
+  document.getElementById('pv-subj').textContent = fill(t.subject);
+  document.getElementById('pv-frame').srcdoc = previewDoc();
+}
+function render() {
+  K.put('page', `
+    <p class="muted" style="font-size:13.5px;max-width:900px;line-height:19px;margin-bottom:26px">${t.isDefault ? 'Using the built-in default — edit and save to customize it.' : 'Customized.'} Sent to whoever triggers this event; no login required to receive it.</p>
+    <div class="cols">
+      <div class="ed">
+        <div class="field"><label class="field-label">Subject</label><input class="input" data-subj value="${K.esc(t.subject)}" placeholder="Email subject line"></div>
+        <div class="field"><label class="field-label">Body (HTML)</label><textarea class="html-in" data-html placeholder="<h2>...</h2><p>...</p>">${K.esc(t.html)}</textarea></div>
+        <button class="wrap-row" data-wrap><span class="switch${t.useWrapper ? ' on' : ''}"></span><span style="flex:1"><span class="sw-l" style="display:block">Use Kicko's banner &amp; footer</span><span class="sw-h">${t.useWrapper ? 'On — your HTML sits inside the standard Kicko frame (logo banner above, address line below).' : 'Off — sent exactly as your HTML, no banner or footer added. Use this for a fully custom uploaded design.'}</span></span></button>
+        <div class="vars"><p class="vars-l">Placeholders available in this email</p><p class="vars-v">${t.vars.map((v) => `{{${v}}}`).join('   ')}</p></div>
+        ${st.saved ? '<p class="saved">Saved.</p>' : ''}${st.msg ? `<p class="saved">${st.msg}</p>` : ''}
+        <input class="test-in" data-test placeholder="Send test to… (defaults to your own account)" value="${K.esc(st.test)}">
+        <div class="acts">
+          <button class="ab primary" data-save>Save changes</button>
+          <button class="ab" data-msg="Upload a .html file plus its images to replace the body.">Upload template</button>
+          <button class="ab" data-msg="Pick an image to add it to the end of the body.">Add image</button>
+          <button class="ab" data-sendtest>Send me a test</button>
+          ${t.isDefault ? '' : '<button class="ab ghost" data-reset>Reset to default</button>'}
+        </div>
+      </div>
+      <div class="pv">
+        <div><p class="pv-from">Kicko &lt;no-reply@kicko-app.co.ke&gt;</p><p class="pv-subj" id="pv-subj"></p></div>
+        <div class="pv-body"><iframe id="pv-frame" sandbox="" title="Email preview"></iframe></div>
+        <button class="ab" style="align-self:flex-start" data-open>Open in new tab</button>
+      </div>
+    </div>`);
+  updatePreview();
+}
+document.addEventListener('input', (e) => {
+  if (e.target.matches('[data-subj]')) t.subject = e.target.value;
+  else if (e.target.matches('[data-html]')) t.html = e.target.value;
+  else if (e.target.matches('[data-test]')) { st.test = e.target.value; return; }
+  else return;
+  updatePreview();
+});
+document.addEventListener('click', (e) => {
+  const q = (s) => e.target.closest(s);
+  if (q('[data-wrap]')) t.useWrapper = !t.useWrapper;
+  else if (q('[data-save]')) { st.saved = true; t.isDefault = false; }
+  else if (q('[data-sendtest]')) st.msg = `Test sent to ${st.test.trim() || K.me('admin').email}.`;
+  else if (q('[data-msg]')) st.msg = q('[data-msg]').dataset.msg;
+  else if (q('[data-reset]')) { t.isDefault = true; st.saved = false; }
+  else if (q('[data-open]')) { const u = URL.createObjectURL(new Blob([previewDoc()], { type: 'text/html' })); window.open(u, '_blank'); return; }
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

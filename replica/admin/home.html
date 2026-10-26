@@ -6,21 +6,57 @@
 <title>Kicko</title>
 <link rel="stylesheet" href="../assets/kicko.css">
 <link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="../assets/dash-home.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
 <script src="../assets/kicko.js"></script>
 <script src="../assets/dashboard.js"></script>
 <style>
-  .placeholder-card { background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: 28px; max-width: 560px; }
-  .placeholder-card h2 { font-family: var(--serif); font-weight: 500; font-size: 19px; color: var(--text); margin-bottom: 8px; }
-  .placeholder-card p { font-size: 14px; line-height: 21px; color: var(--text-soft); }
+  /* app/admin-dashboard/index.tsx */
+  .stat-card.danger { border-color: var(--danger); }
+  .stat-card.danger .stat-label, .stat-card.danger .stat-value { color: var(--danger); }
+  .role-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .role-row:last-child { border-bottom: 0; }
+  .role-row span:first-child { color: var(--text-soft); }
+  .role-row span:last-child { font-weight: 600; color: var(--text); }
 </style>
 </head>
-<!-- Admin section shell — page content is copied when we do the admin section (app/admin-dashboard/index.tsx) -->
-<body data-section="admin" data-nav="home" data-greeting>
-<main class="p-content">
-  <div class="placeholder-card">
-    <h2>Admin home — coming in the admin section</h2>
-    <p>This page shows the new header and floating bottom nav for admin accounts. The page content will be copied from the current app (app/admin-dashboard/index.tsx) when we work through this section.</p>
+<!-- app/admin-dashboard/index.tsx -->
+<body data-section="admin" data-nav="home" data-greeting="Platform-wide overview across every venue and account.">
+<main class="p-content"><div id="page"></div></main>
+<script>
+const STATUS = { pending: 'Pending review', verified: 'Verified', suspended: 'Suspended' };
+const users = K.DB.users;
+const byRole = (r) => users.filter((u) => u.role === r).length;
+const venues = [...K.DB.venues].sort((a, b) => b.created_at.localeCompare(a.created_at));
+const byStatus = (s) => venues.filter((v) => v.status === s).length;
+const errs = K.DB.logs.filter((l) => l.level === 'error' && Date.now() - K.deadline(l.timestamp).getTime() <= 3600000).length;
+const dev = K.DB.devices;
+const side = (title, rows) => `<div class="side-card"><p class="side-title">${title}</p>${rows.map(([l, v]) => `<div class="role-row"><span>${l}</span><span>${v}</span></div>`).join('')}</div>`;
+K.put('page', `
+  <div class="stats-row">
+    <div class="stat-card"><p class="stat-label">Total venues</p><p class="stat-value">${venues.length}</p></div>
+    <div class="stat-card"><p class="stat-label">Total users</p><p class="stat-value">${users.length}</p><p class="stat-sub">${byRole('player')} players · ${byRole('owner')} owners</p></div>
+    <a class="stat-card priority" href="venues.html?status=pending"><p class="stat-label">Pending review</p><p class="stat-value">${byStatus('pending')}</p><p class="stat-sub">Venue listings awaiting a decision →</p></a>
+    <div class="stat-card"><p class="stat-label">Verified venues</p><p class="stat-value">${byStatus('verified')}</p></div>
+    <a class="stat-card${errs ? ' danger' : ''}" href="settings-logs.html"><p class="stat-label">Errors (last hour)</p><p class="stat-value">${errs}</p><p class="stat-sub">Backend 5xx responses →</p></a>
   </div>
-</main>
+  <div class="dash-grid">
+    <div class="main-col">
+      <div class="sec-head"><h3 class="sec-title">Recent venues</h3><a class="see-all" href="venues.html">See all ›</a></div>
+      ${venues.slice(0, 5).map((v) => `
+        <a class="d-row" href="venue.html?id=${v.id}">
+          <div class="d-row-info"><div class="thumb-sm">${K.thumb(v)}</div>
+            <div><p class="d-title">${K.esc(v.name)}</p><div class="d-meta">${K.sportIcon(v.sport, 12)}${v.sport} · ${K.esc(K.user(v.owner_id)?.name ?? 'Unknown owner')}</div></div></div>
+          <span class="status-pill ${v.status}">${STATUS[v.status]}</span>
+        </a>`).join('')}
+    </div>
+    <div class="side-col">
+      ${side('Users by role', [['Players', byRole('player')], ['Owners', byRole('owner')], ['Managers', byRole('manager')], ['Admins', byRole('admin')], ['CEOs', byRole('ceo')]])}
+      ${side('Venues by status', [['Pending review', byStatus('pending')], ['Verified', byStatus('verified')], ['Suspended', byStatus('suspended')]])}
+      ${side('Sign-ins by device', [['Mobile', dev.mobile], ['Tablet', dev.tablet], ['Desktop', dev.desktop], ['Other', dev.other]])}
+    </div>
+  </div>`);
+</script>
 </body>
 </html>

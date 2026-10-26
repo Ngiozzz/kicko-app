@@ -1,0 +1,21 @@
+// src/lib/emailTemplatesApi.ts — EMAIL_TEMPLATE_LABELS
+window.EMAIL_LABELS = {
+  booking_confirmed: 'Booking confirmed',
+  booking_cancelled: 'Booking cancelled',
+  new_booking: 'New booking (owner/manager)',
+  payout_paid: 'Payout sent',
+  payout_failed: 'Payout failed',
+  venue_verified: 'Venue verified',
+  venue_suspended: 'Venue suspended',
+  new_review: 'New review',
+  game_reminder: 'Game reminder (1hr before)',
+  review_request: 'Review request (after the game)',
+  split_booking_invite: 'Split booking invite',
+  team_invite: 'Team invite',
+  fixture_scheduled: 'Fixture scheduled (tournament)',
+  session_cancelled: 'Session cancelled (open sessions)',
+  payout_details_missing: 'Payout on hold — no payout details',
+  tournament_withdrawal: 'Team withdrew (organizer)',
+  venue_submitted: 'New venue awaiting review (admin)',
+  resplit_topup_owed: 'Share changed — top-up owed (resplit)',
+};

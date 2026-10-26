@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kicko</title>
+<link rel="stylesheet" href="assets/kicko.css">
+<script src="data/db.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/kicko.js"></script>
+<style>
+  /* app/join-session.tsx — the page an invite link (Copy link on a match session) opens */
+  .center { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+  .card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; }
+  .j-title { font-family: var(--serif); font-weight: 700; font-size: 22px; color: var(--text); margin: 14px 0 10px; }
+  .j-body { font-size: 14px; line-height: 20px; color: var(--text-soft); margin-bottom: 10px; }
+  .j-body strong { color: var(--text); text-transform: capitalize; }
+  .j-note { font-size: 12px; line-height: 17px; color: var(--text-soft); margin-top: 12px; }
+  .auth-toggle { display: flex; gap: 16px; margin: 4px 0 16px; }
+  .auth-toggle button { font-weight: 600; font-size: 13px; color: var(--text-soft); padding-bottom: 4px; border-bottom: 2px solid transparent; }
+  .auth-toggle button.active { color: var(--accent); border-bottom-color: var(--accent); }
+</style>
+</head>
+<!-- open with ?token=s-202-away-7f3a9c (or any <session id>-<home|away>-… token); &captain=1 shows the "you'll be captain" sign-in version -->
+<body>
+<main class="center"><div class="card" id="card"></div></main>
+<script>
+const LOGO = '<svg width="28" height="28" viewBox="175 150 260 260" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linejoin="round" aria-hidden="true"><circle cx="305" cy="280" r="120"/><polygon points="305,168 397,224 397,336 305,392 213,336 213,224"/><circle cx="305" cy="280" r="42"/></svg>';
+const tok = K.param('token') || 's-202-away-7f3a9c';
+const m = tok.match(/^(.+)-(home|away)-/);
+const s = m && K.session(m[1]);
+const st = { stage: s ? 'ready' : 'not_found', mode: 'signin', name: '' };
+function authForm(btn) {
+  return `<div class="auth-toggle"><button class="${st.mode === 'signin' ? 'active' : ''}" data-mode="signin">Log in</button><button class="${st.mode === 'signup' ? 'active' : ''}" data-mode="signup">Sign up</button></div>
+    ${st.mode === 'signup' ? '<div class="field"><label class="field-label">Name</label><input class="input"></div>' : ''}
+    <div class="field"><label class="field-label">Email</label><input class="input" type="email"></div>
+    <div class="field"><label class="field-label">Password</label><input class="input" type="password"></div>
+    <button class="btn-block" data-join>${btn}</button>`;
+}
+function render() {
+  if (st.stage === 'not_found') return K.put('card', '<p class="j-title" style="margin-top:0">Link not valid</p><p class="j-body">This invite link has expired or was typed wrong.</p>');
+  const v = K.venue(s.venue_id), side = m[2], sc = K.sportContent(v.sport);
+  const captain = K.param('captain') === '1';
+  if (st.stage === 'joined') return K.put('card', `${LOGO}<p class="j-title">You're in!</p><p class="j-body">You joined the ${sc.sideNames[side]} side of the session at ${K.esc(v.name)}.</p>
+    <p class="j-note">Log in or sign up now to manage your spot and pay your share — otherwise your captain will need to keep you posted.</p>${authForm(st.mode === 'signin' ? 'Log in' : 'Sign up')}`);
+  const headcount = K.sessionAccepted(s.id).filter((p) => p.side === side).length;
+  K.put('card', `${LOGO}<p class="j-title">You've been invited to play</p>
+    <p class="j-body"><strong>${K.esc(K.user(s.organizer_id).name)}</strong> invited you to ${K.esc(v.name)} — ${K.dayTime(K.date(s.start_at))}</p>
+    <p class="j-body">You'll be joining the <strong>${sc.sideNames[side]}</strong> side${captain ? ', as its captain' : ''}. ${headcount} already accepted.</p>
+    ${captain ? `<p class="j-note">Becoming a captain needs a real Kicko account — log in or sign up to claim the spot.</p>${authForm(st.mode === 'signin' ? 'Log in &amp; join' : 'Sign up &amp; join')}`
+      : `<div class="field"><label class="field-label">Your name</label><input class="input" placeholder="So your captain knows who you are"></div>
+        <button class="btn-block" data-join>Join without an account</button>
+        <p class="j-note">Have a Kicko account? Log in first to manage your spot and pay your share.</p>`}`);
+}
+document.addEventListener('click', (e) => {
+  const md = e.target.closest('[data-mode]');
+  if (md) st.mode = md.dataset.mode;
+  else if (e.target.closest('[data-join]')) st.stage = 'joined';
+  else return;
+  render();
+});
+render();
+</script>
+</body>
+</html>

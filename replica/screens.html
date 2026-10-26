@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kicko replica · All screens</title>
+<link rel="stylesheet" href="assets/kicko.css">
+<script src="assets/kicko.js"></script>
+<style>
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 40px 24px 80px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+  h1 { font-family: var(--serif); font-weight: 700; font-size: 30px; color: var(--text); }
+  .lede { font-size: 14px; line-height: 21px; color: var(--text-soft); max-width: 720px; margin-bottom: 30px; }
+  .lede code { font-size: 12.5px; background: var(--surface); padding: 1px 6px; border-radius: 6px; }
+  .dark-btn { border: 1.5px solid var(--border); border-radius: var(--radius-pill); padding: 8px 16px; font-weight: 600; font-size: 12.5px; color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .sec { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .sec h2 { font-family: var(--serif); font-weight: 500; font-size: 18px; color: var(--text); margin-bottom: 4px; }
+  .sec .who { font-size: 12px; color: var(--text-soft); margin-bottom: 12px; }
+  .sec a { display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px; color: var(--text); }
+  .sec a:hover { color: var(--accent); }
+  .sec a span { font-size: 12px; color: var(--text-soft); text-align: right; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><h1>Kicko replica — all screens</h1><button class="dark-btn" onclick="kickoSetDark(!document.documentElement.classList.contains('dark'))">Toggle dark mode</button></div>
+  <p class="lede">An HTML copy of every screen in the web app, with the new floating bottom nav. Everything reads from <code>data/db.js</code> (sample data, plus the five real Kicko venues), so edit that file to change what the screens show. Each section is "signed in" as the account set in <code>session</code> at the top of that file.</p>
+  <div class="grid">
+    <section class="sec"><h2>Public</h2><p class="who">Signed out</p>
+      <a href="index.html">Landing <span>role tabs, FAQ</span></a>
+      <a href="venues.html">Browse venues</a>
+      <a href="venue.html?id=51616d44-7123-410f-8765-c4a439b7e018">Venue page <span>Test Turf</span></a>
+      <a href="sign-in.html?role=player">Sign in <span>player / owner / manager</span></a>
+      <a href="sign-up.html?role=player">Sign up</a>
+      <a href="forgot-password.html">Forgot password</a>
+      <a href="reset-password.html">Reset password</a>
+      <a href="join-session.html?token=s-202-away-7f3a9c">Join a match (invite link)</a>
+      <a href="join-session.html?token=s-204-away-7f3a9c&captain=1">Join as captain <span>needs sign-in</span></a>
+      <a href="terms.html">Terms</a><a href="privacy.html">Privacy</a>
+    </section>
+    <section class="sec"><h2>Player</h2><p class="who">Glenn Ngio</p>
+      <a href="player/home.html">Home</a>
+      <a href="player/explore.html">Explore</a>
+      <a href="player/venue.html?id=81e215b8-2673-459e-8d48-88f3fec71ff8">Book a venue <span>rugby — game types</span></a>
+      <a href="player/venue.html?id=87389ee0-e242-4096-96f8-25cf79b706c7">Book a venue <span>padel — split</span></a>
+      <a href="player/venue.html?id=e0809dec-ba37-4b6c-8791-bee83d23132d">Book a venue <span>leave a review</span></a>
+      <a href="player/bookings.html">Bookings</a>
+      <a href="player/booking.html?id=b-1002">Booking <span>split, pay your share</span></a>
+      <a href="player/booking.html?id=b-1004">Booking <span>cancelled + refund</span></a>
+      <a href="player/sessions.html">Open Sessions</a>
+      <a href="player/session-new.html">Start an open session</a>
+      <a href="player/session.html?id=s-201">Match <span>joining, on Home</span></a>
+      <a href="player/session.html?id=s-202">Match <span>paying, you organize</span></a>
+      <a href="player/session.html?id=s-203">Match <span>open — join a side</span></a>
+      <a href="player/session.html?id=s-207">Match <span>needs your decision</span></a>
+      <a href="player/session.html?id=s-206">Match <span>confirmed — “Game on.”</span></a>
+      <a href="player/session.html?id=s-205">Match <span>cancelled</span></a>
+      <a href="player/teams.html">Teams</a>
+      <a href="player/team.html?id=t-301">Team <span>you're captain</span></a>
+      <a href="player/team.html?id=t-302">Team <span>you're invited</span></a>
+      <a href="player/settings.html">Settings</a>
+    </section>
+    <section class="sec"><h2>Owner</h2><p class="who">Glenn Ngio (owner account)</p>
+      <a href="owner/home.html">Home</a>
+      <a href="owner/venues.html">My Venues</a>
+      <a href="owner/venue.html?id=51616d44-7123-410f-8765-c4a439b7e018">Venue overview</a>
+      <a href="owner/venue-new.html">Add a venue</a>
+      <a href="owner/venue-edit.html?id=e0809dec-ba37-4b6c-8791-bee83d23132d">Edit venue <span>photo help requested</span></a>
+      <a href="owner/venue-edit.html?id=28b7126a-115e-4b69-8c94-67d41171e8c2">Edit venue <span>no payout set</span></a>
+      <a href="owner/venue-reviews.html?id=51616d44-7123-410f-8765-c4a439b7e018">Reviews <span>flag a review</span></a>
+      <a href="owner/bookings.html">Bookings</a>
+      <a href="owner/payments.html">Payments</a>
+      <a href="owner/managers.html">Managers <span>invite drawer</span></a>
+      <a href="owner/settings.html">Settings</a>
+    </section>
+    <section class="sec"><h2>Manager</h2><p class="who">Moses Kibet — runs Test Turf</p>
+      <a href="manager/home.html">Home</a>
+      <a href="manager/bookings.html">Bookings</a>
+      <a href="manager/settings.html">Settings</a>
+    </section>
+    <section class="sec"><h2>Admin</h2><p class="who">Glenn Ngio (CEO)</p>
+      <a href="admin/home.html">Dashboard</a>
+      <a href="admin/users.html">Users <span>grid / table, detail drawer</span></a>
+      <a href="admin/venues.html">Venues</a>
+      <a href="admin/venue.html?id=v-bamburi">Venue <span>pending — approve / reject</span></a>
+      <a href="admin/venue.html?id=v-kizingo">Venue <span>suspended</span></a>
+      <a href="admin/venue.html?id=51616d44-7123-410f-8765-c4a439b7e018">Venue <span>flagged review</span></a>
+      <a href="admin/payments.html">Payments</a>
+      <a href="admin/payments-transactions.html">Transactions</a>
+      <a href="admin/payments-reliability.html">STK push reliability</a>
+      <a href="admin/payments-sessions.html">Match sessions</a>
+      <a href="admin/finance.html">Finance</a>
+      <a href="admin/finance-venues.html">Revenue by venue</a>
+      <a href="admin/settings.html">Settings</a>
+      <a href="admin/settings-role.html">Profile</a>
+      <a href="admin/settings-fees.html">Service fees</a>
+      <a href="admin/settings-refunds.html">Cancellation refunds</a>
+      <a href="admin/settings-windows.html">Match windows</a>
+      <a href="admin/settings-emails.html">Email templates</a>
+      <a href="admin/settings-email.html?key=booking_confirmed">Email editor <span>live preview</span></a>
+      <a href="admin/settings-email-guide.html">Email design guide</a>
+      <a href="admin/settings-logs.html">Server logs</a>
+    </section>
+  </div>
+</main>
+</body>
+</html>

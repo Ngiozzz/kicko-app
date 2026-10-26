@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="../assets/settings-panel.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+</head>
+<!-- app/admin-dashboard/settings/windows.tsx -->
+<body data-section="admin" data-nav="settings" data-title="Match windows">
+<main class="p-content">
+  <a class="back" href="settings.html">← Settings</a>
+  <p class="muted" style="font-size:13.5px;margin-bottom:26px">How long each phase of a shared match session stays open before it advances.</p>
+  <div class="panel-card"><div class="panel-h"><p class="panel-t">Match session windows</p><p class="panel-s">Changes apply platform-wide, immediately.</p></div>
+    <div id="body"></div></div>
+</main>
+<script>
+const S = K.DB.settings;
+let saved = false;
+const tiles = [
+  ['Join window', S.session_join_window_minutes, 'min', 'How long invited players have to accept before the roster locks.'],
+  ['Pay window', S.session_pay_window_minutes, 'min', 'How long everyone has to pay their share once the roster is set.'],
+  ['Decision grace', S.session_decision_grace_minutes, 'min', 'How long the organizer has to resplit, top up, or cancel a stalled session.'],
+  ['Max per side', S.session_max_per_side, 'players', 'The most players either side of a match session can hold.'],
+];
+function render() {
+  K.put('body', `<div class="tile-grid">${tiles.map(([t, v, u, h]) => `<div class="tile"><p class="tile-t">${t}</p><div class="tile-v"><input value="${v}" inputmode="decimal"><span class="tile-u">${u}</span></div><p class="tile-hint">${h}</p></div>`).join('')}</div>
+    ${saved ? '<p class="saved">Saved.</p>' : ''}<button class="btn-block" data-save>Save match windows</button>`);
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-save]')) { saved = true; render(); } });
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/admin-dashboard/payments/reliability.tsx — placeholder screen in the live app too (no data yet) */
+  .sec { font-family: var(--serif); font-weight: 500; font-size: 18px; color: var(--text); margin-top: 30px; }
+  .sec-sub { font-size: 13px; color: var(--text-soft); margin: 4px 0 14px; }
+  .stats { margin: 0; }
+</style>
+</head>
+<body data-section="admin" data-nav="payments" data-title="M-Pesa STK push reliability">
+<main class="p-content">
+  <a class="back" href="payments.html">← Payments</a>
+  <p class="muted" style="font-size:13.5px">How reliably players are able to pay via STK push. Trailing 7 days.</p>
+  <p class="sec">Push outcomes</p><p class="sec-sub">Of all STK pushes sent to players' phones</p>
+  <div class="stats">
+    <div class="stat"><p class="stat-l">Success rate</p><p class="stat-v">—</p></div>
+    <div class="stat"><p class="stat-l">Timeout rate</p><p class="stat-v">—</p></div>
+    <div class="stat"><p class="stat-l">Cancelled rate</p><p class="stat-v">—</p></div>
+    <div class="stat"><p class="stat-l">No callback</p><p class="stat-v">—</p></div>
+  </div>
+  <p class="sec">Callback lag</p><p class="sec-sub">Time between push accepted and Safaricom's callback landing</p>
+  <div class="stats">
+    <div class="stat"><p class="stat-l">Average</p><p class="stat-v">—</p></div>
+    <div class="stat"><p class="stat-l">Median</p><p class="stat-v">—</p></div>
+    <div class="stat"><p class="stat-l">P95</p><p class="stat-v">—</p></div>
+  </div>
+  <p class="sec">By venue</p><p class="sec-sub">Push outcomes broken down per venue, trailing 7 days</p>
+  <div class="tbl" style="margin-top:0"><div class="tbl-head"><span>Venue</span><span>Pushes sent</span><span>Success rate</span><span>Timeout rate</span><span>Avg callback lag</span></div>
+    <p class="muted" style="text-align:center;padding:30px 0">No STK push data yet.</p></div>
+</main>
+</body>
+</html>

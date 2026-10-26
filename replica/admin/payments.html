@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko</title>
+<link rel="stylesheet" href="../assets/kicko.css">
+<link rel="stylesheet" href="../assets/dashboard.css">
+<link rel="stylesheet" href="../assets/dash-home.css">
+<script src="../data/db.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/kicko.js"></script>
+<script src="../assets/dashboard.js"></script>
+<style>
+  /* app/admin-dashboard/payments/index.tsx */
+  .stats-row { margin: 0 0 8px; }
+  .go-t { font-family: var(--serif); font-weight: 500; font-size: 18px; color: var(--text); margin: 36px 0 16px; }
+  .nav-card { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px 22px; margin-bottom: 14px; }
+  .nav-card-t { font-family: var(--serif); font-weight: 500; font-size: 15px; color: var(--text); margin-bottom: 4px; }
+  .nav-card-d { font-size: 12.5px; line-height: 18px; color: var(--text-soft); }
+  .nav-card-a { color: var(--accent); font-size: 20px; flex-shrink: 0; }
+</style>
+</head>
+<!-- app/admin-dashboard/payments/index.tsx -->
+<body data-section="admin" data-nav="payments" data-title="Payments">
+<main class="p-content">
+  <p class="muted" style="font-size:13.5px;max-width:640px;margin:-18px 0 22px">Real money collected, real payouts and refunds — platform-wide.</p>
+  <div class="stats-row" id="stats"></div>
+  <p class="go-t">Go to</p>
+  <a class="nav-card" href="payments-transactions.html"><div style="flex:1"><p class="nav-card-t">Transactions</p><p class="nav-card-d">Every booking payment, payout, and refund — with failed payouts and disputed refunds flagged for review.</p></div><span class="nav-card-a">→</span></a>
+  <a class="nav-card" href="payments-reliability.html"><div style="flex:1"><p class="nav-card-t">M-Pesa STK push reliability</p><p class="nav-card-d">Success, timeout, and cancellation rates for STK push collections, plus callback lag.</p></div><span class="nav-card-a">→</span></a>
+  <a class="nav-card" href="payments-sessions.html"><div style="flex:1"><p class="nav-card-t">Match sessions</p><p class="nav-card-d">Bookings turned into shared, split-cost sessions — fill rate, success rate, and why the failed ones failed.</p></div><span class="nav-card-a">→</span></a>
+</main>
+<script>
+const B = K.DB.bookings;
+const collected = B.filter((b) => b.payment_status !== 'unpaid').reduce((s, b) => s + b.total_amount, 0);
+const paidOut = B.flatMap((b) => b.payouts || []).filter((p) => p.status === 'paid').reduce((s, p) => s + p.amount, 0);
+const refunded = B.flatMap((b) => b.refunds || []).filter((r) => r.status === 'completed').reduce((s, r) => s + r.amount, 0);
+const attention = B.filter((b) => b.payouts?.[0]?.status === 'failed' || b.refunds?.[0]?.status === 'pending').length;
+K.put('stats', `
+  <div class="stat-card"><p class="stat-label">Total collected</p><p class="stat-value">${K.kes(collected)}</p><p class="stat-sub">From players, all-time</p></div>
+  <div class="stat-card"><p class="stat-label">Paid out to owners</p><p class="stat-value">${K.kes(paidOut)}</p></div>
+  <div class="stat-card"><p class="stat-label">Refunded to players</p><p class="stat-value">${K.kes(refunded)}</p></div>
+  <a class="stat-card priority" href="payments-transactions.html?filter=attention"><p class="stat-label">Needs attention</p><p class="stat-value">${attention}</p><p class="stat-sub">Failed payouts + refunds awaiting follow-up →</p></a>`);
+</script>
+</body>
+</html>
