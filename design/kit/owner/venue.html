@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Venue · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .head .pitch { height: 220px; border-radius: 20px; }
+  .head .on-pitch b { display: block; font: 600 44px/1 var(--cond); }
+  .photos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .photos .ph { aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--turf); }
+  .photos .ph svg { width: 100%; height: 100%; display: block; }
+  .photos .add { display: grid; place-items: center; background: transparent; border: 1.5px dashed var(--line-strong); color: var(--muted); }
+  .occ { display: grid; grid-template-columns: 40px repeat(7, minmax(0, 1fr)); gap: 3px; font: 500 12px/1 var(--cond); color: var(--muted); }
+  .occ i { height: 14px; border-radius: 3px; background: var(--sunk); }
+  .occ i.l1 { background: rgba(214, 45, 32, 0.25); } .occ i.l2 { background: rgba(214, 45, 32, 0.55); } .occ i.l3 { background: var(--accent); }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const v = K.venue(K.qs('v') || 'twin-turf');
+  const hrs = ['06', '08', '10', '12', '14', '16', '18', '20', '22'];
+  const lvl = (h, d) => { const n = +h; const we = [0, 6].includes(K.date(d).getDay()); return n >= 18 ? 3 : n >= 16 ? (we ? 3 : 2) : n <= 7 ? 1 : we ? 2 : (n % 4 === 0 ? 1 : 0); };
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="venues.html">${K.icon('chevL', 'sm')}Venues</a>
+  <section class="head mt24"><div class="pitch">${K.pitch({ size: v.pitches[0].size })}<span class="badge">${K.icon('check', 'sm')}Verified · live</span><span class="badge r">${K.icon('star', 'sm')}${v.rating.toFixed(1)} · ${v.reviews}</span>
+    <div class="on-pitch"><b>${v.name}</b><span>${v.address}</span></div></div></section>
+  <div class="row-flex mt16 wrap-flex"><a class="btn btn-dark btn-sm" href="venue-edit.html?v=${v.id}">${K.icon('edit', 'sm')}Edit venue</a><a class="btn btn-ghost btn-sm" href="../player/venue.html?v=${v.id}">${K.icon('eye', 'sm')}See it as a player</a><a class="btn btn-ghost btn-sm" href="reviews.html?v=${v.id}">${K.icon('star', 'sm')}Reviews</a><button class="btn btn-ghost btn-sm" data-toast="Link copied">${K.icon('share', 'sm')}Share booking link</button></div>
+  <div class="stats mt24">
+    <div class="stat"><p class="k">Bookings, last 30 days</p><p class="v">46</p><p class="c">+9 vs the 30 before</p></div>
+    <div class="stat"><p class="k">Peak hours filled</p><p class="v">71%</p><p class="c">weekdays 17:00–23:00</p></div>
+    <div class="stat"><p class="k">Paid to you, 30 days</p><p class="v">${K.n(112600)}</p><p class="c">KES</p></div>
+    <div class="stat"><p class="k">Rating</p><p class="v">${v.rating.toFixed(1)}</p><p class="c">${v.reviews} reviews</p></div>
+  </div>
+  <div class="grid-2 mt24">
+    <section>
+      <div class="card card-p"><div class="row-flex between"><h2>When people book</h2><span class="small soft">Last 4 weeks</span></div>
+        <div class="occ mt16"><span></span>${[-6, -5, -4, -3, -2, -1, 0].map((d) => `<span style="text-align:center">${K.dname(d)}</span>`).join('')}
+          ${hrs.map((h) => `<span>${h}:00</span>${[-6, -5, -4, -3, -2, -1, 0].map((d) => `<i class="l${lvl(h, d)}"></i>`).join('')}`).join('')}</div>
+        <p class="small soft mt12">Mornings before 08:00 are quiet. An early-bird price could fill them</p></div>
+      <section class="sec"><div class="sec-head"><h2>Photos</h2><span class="small soft">Players see these first</span></div>
+        <div class="photos">${[0, 1, 2].map((i) => `<div class="ph">${K.pitch({ size: v.pitches[0].size })}</div>`).join('')}<button class="ph add" data-toast="Choose photos">${K.icon('upload')}</button></div>
+        <p class="small soft mt8">Photos above are drawings standing in for real ones. Want us to take them? <a class="link" href="#" data-toast="Request sent. We'll call to book a time">Ask for a photo visit</a></p></section>
+    </section>
+    <aside class="stack">
+      <div class="card card-p"><h2>Prices</h2><div class="mt8"><div class="kv"><span class="k">Peak, weekdays from 17:00 and weekends</span><span class="v">${K.kes(v.peak)}/hr</span></div><div class="kv"><span class="k">Off-peak</span><span class="v">${K.kes(v.offPeak)}/hr</span></div><div class="kv"><span class="k">Open</span><span class="v">${v.open}–${v.close} daily</span></div></div></div>
+      <div class="card card-p"><h2>Pitches</h2><div class="mt8">${v.pitches.map((p) => `<div class="kv"><span class="k">${p.name}</span><span class="v">${p.size}</span></div>`).join('')}</div></div>
+      <div class="card card-p"><h2>Staff</h2><div class="mt8">${v.managers.map((m) => `<div class="kv"><span class="k">${K.name(m)}</span><span class="v">Manager</span></div>`).join('')}<div class="kv"><span class="k">${K.name(v.owner)}</span><span class="v">Owner</span></div></div><a class="link mt8" style="display:inline-block" href="managers.html">Manage staff</a></div>
+    </aside>
+  </div>`;
+  K.dock('owner', 'venues');
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>You're invited · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .inv { max-width: 480px; margin: 0 auto; padding-bottom: 64px; }
+  .inv .pitch { height: 200px; border-radius: 20px 20px 0 0; }
+  .inv .on-pitch b { display: block; font: 600 40px/1 var(--cond); }
+</style>
+</head>
+<body>
+<div class="wrap"><nav class="pub-nav" id="nav"></nav></div>
+<main class="wrap"><div class="inv" id="app"></div></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  document.getElementById('nav').innerHTML = `${K.logo('index.html')}<div class="links"><a class="l" href="sign-in.html">Sign in</a></div>`;
+  const b = K.booking('KB-3141'), v = K.venue(b.venue), p = K.pitchOf(v, b.pitch), share = K.splitShare(b), fee = K.fee(share);
+  document.getElementById('app').innerHTML = `
+    <p class="over">Squad link · kicko-app.co.ke/j/TT-4829</p>
+    <h1 class="mt4">${K.first(b.by)} wants you in</h1>
+    <article class="card mt24 float" style="overflow:hidden"><div class="pitch">${K.pitch({ size: p.size, mark: [200, 110] })}<span class="badge">${p.name} · ${p.size}</span>
+      <div class="on-pitch"><b>${v.name}</b><span>${K.dlabel(b.day)} · ${b.at}–${K.endAt(b.at, b.hours)} · ${v.area}</span></div></div>
+      <div class="card-p"><div class="row-flex"><div class="faces">${b.paid.slice(0, 6).map((u) => K.av(u)).join('')}</div><span class="small soft">${b.paid.length} of ${b.squad.length} have paid</span></div>
+        <div class="mt16"><div class="kv"><span class="k">Your share</span><span class="v">${K.kes(share)}</span></div><div class="kv"><span class="k">Service fee</span><span class="v">${K.kes(fee)}</span></div><div class="kv total"><span class="k">You pay</span><span class="v">${K.kes(share + fee)}</span></div></div>
+        <label class="field mt16"><span class="label">Your M-Pesa number</span><span class="input-pre"><span>+254</span><input class="input num" placeholder="7XX XXX XXX" inputmode="tel"></span></label>
+        <label class="field"><span class="label">Your name</span><input class="input" placeholder="So ${K.first(b.by)} knows who paid"></label>
+        <a class="btn btn-primary btn-block mt16" href="../player/pay.html?b=${b.id}&step=2">Pay ${K.kes(share + fee)}</a>
+        <p class="tiny muted mt12" style="text-align:center">No account needed. Sign up later to see your match code and booking</p></div></article>
+    <p class="small soft mt16" style="text-align:center">Can't make it? <a class="link" href="#" data-toast="${K.first(b.by)} has been told">Tell ${K.first(b.by)}</a></p>`;
+</script>
+</body>
+</html>

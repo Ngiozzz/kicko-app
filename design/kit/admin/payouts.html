@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payouts · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .decide { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; }
+  .side-by { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  .say { padding: 12px 14px; border-radius: 10px; background: var(--raised); font-size: 14px; }
+  .say .who { font-size: 12px; color: var(--muted); }
+  @media (max-width: 1100px) { .decide, .side-by { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const F = K.D.finance;
+  const held = K.D.bookings.filter((b) => b.status === 'held');
+  const flow = K.D.bookings.filter((b) => !b.walkIn && b.status !== 'cancelled' && b.status !== 'held' && b.status !== 'pending_payment');
+  const st = (b) => b.codeState === 'entered' ? ['Paid', 's-good'] : b.codeState === 'hold' ? ['In 30-min hold', 's-warn'] : b.codeState === 'shown' ? ['Waiting for code', 's-red'] : ['After the game', 's-muted'];
+  document.getElementById('page').innerHTML = `
+  <div class="stats">
+    <div class="stat"><p class="k">Held for your decision</p><p class="v" style="color:var(--bad)">${held.length}</p><p class="c">${K.kes(held.reduce((a, b) => a + K.sub(b), 0))}</p></div>
+    <div class="stat"><p class="k">In the 30-min hold</p><p class="v">1</p><p class="c">KES 3,000 · sends 17:33</p></div>
+    <div class="stat"><p class="k">Sent today</p><p class="v">${K.n(14200)}</p><p class="c">KES · 6 payouts · 0 failed</p></div>
+    <div class="stat"><p class="k">Float left</p><p class="v">${K.n(F.float - F.owedOwners)}</p><p class="c">KES after today's payouts</p></div>
+  </div>
+  <section class="sec"><div class="sec-head"><h2>Held for your decision</h2><span class="small soft">Owners are told within 24 hours</span></div>
+    <div class="stack">${held.map((b) => { const v = K.venue(b.venue), rep = b.holdReason === 'reported'; return `<div class="card card-p decide">
+      <div><div class="row-flex"><span class="status s-bad">${rep ? 'Reported by ' + K.name(b.by) : 'No match code entered'}</span><span class="tiny muted">${b.id}</span></div>
+        <p class="mt8" style="font:600 26px/1 var(--cond)">${v.name} · ${K.pitchOf(v, b.pitch).name} · ${K.dlabel(b.day)} ${b.at}</p>
+        <p class="small soft mt4">Booked by ${K.name(b.by)} (${K.user(b.by).phone}) · ${b.type === 'split' ? 'squad of 10, all paid' : 'one payer'}</p>
+        <div class="side-by">${rep ? `<div class="say"><p class="who">Player · ${K.dlabel(b.day)} 20:41</p><p class="mt4">${b.report}</p></div><div class="say"><p class="who">Owner · ${K.dlabel(b.day)} 21:10</p><p class="mt4">Power cut on the line. Lights back at 20:25, we gave 25 extra minutes at the end.</p></div>`
+          : `<div class="say"><p class="who">What we know</p><p class="mt4">Code shown to the player at 18:45. Nobody entered it by 19:30. No problem reported.</p></div><div class="say"><p class="who">Owner</p><p class="mt4 muted">Asked ${K.dlabel(b.day).toLowerCase()} at 21:31. No answer yet</p></div>`}</div></div>
+      <div><p class="over">Pitch money</p><p class="fig fig-m mt4">${K.kes(K.sub(b))}</p>
+        <div class="stack mt16"><button class="btn btn-dark btn-block" data-toast="Paid to ${K.name(v.owner)}">Pay the owner</button>
+          <button class="btn btn-ghost btn-block" onclick="part('${b.id}')">Pay part, refund part</button>
+          <button class="btn btn-danger btn-block" data-toast="Players refunded">Refund the players</button>
+          <a class="btn btn-quiet btn-block btn-sm" href="tel:${K.user(b.by).phone}">${K.icon('phone', 'sm')}Call the player</a></div></div></div>`; }).join('')}</div></section>
+  <section class="sec"><div class="sec-head"><h2>All payouts</h2><div class="chips"><button class="chip on">All</button><button class="chip">Waiting for code</button><button class="chip">In hold</button><button class="chip">Paid</button><button class="chip">Failed</button></div></div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Booking</th><th>Venue</th><th>Kick-off</th><th>Pays to</th><th>Status</th><th class="n">Amount</th></tr></thead>
+    <tbody>${flow.sort((a, b) => b.day - a.day).map((b) => { const v = K.venue(b.venue), [l, c] = st(b); return `<tr><td class="muted">${b.id}</td><td>${v.name} · ${K.pitchOf(v, b.pitch).name}</td><td>${K.dlabel(b.day)} ${b.at}</td><td>${v.payout.type} ${v.payout.number}</td><td><span class="status ${c}">${l}</span></td><td class="n">${K.n(K.sub(b))}</td></tr>`; }).join('')}</tbody></table></div></section>
+  <section class="sec"><h2>Float</h2><div class="grid-2 mt12">
+    <div class="card card-p"><p class="small soft">Owners are paid from the Paystack balance right after the hold. Player money only lands 2 days later, so the float covers the gap</p>
+      <div class="mt12"><div class="kv"><span class="k">Paystack balance</span><span class="v">${K.kes(F.balance)}</span></div><div class="kv"><span class="k">Your float</span><span class="v">${K.kes(F.float)}</span></div><div class="kv"><span class="k">Player money settling</span><span class="v">${K.kes(F.settling)}</span></div><div class="kv"><span class="k">Average payouts a day, last 14 days</span><span class="v">${K.kes(28400)}</span></div></div></div>
+    <div class="card card-p"><h2>Low float alert</h2><label class="field mt12"><span class="label">Warn me below</span><span class="input-pre"><span>KES</span><input class="input num" value="40,000"></span></label>
+      <div class="field"><span class="label">If the float runs out</span><div class="seg block"><button class="on">Queue payouts</button><button>Pay what fits</button></div><span class="hint">Queued payouts go out as soon as you top up or player money settles</span></div>
+      <button class="btn btn-ghost btn-sm mt16" data-toast="Paystack top-up details copied">How to top up</button></div></div></section>`;
+  window.part = (id) => { const b = K.booking(id); K.modal(`<h2>Pay part, refund part</h2><p class="small soft mt4">${K.venue(b.venue).name} · ${K.kes(K.sub(b))}</p>
+    <label class="field mt16"><span class="label">To the owner</span><span class="input-pre"><span>KES</span><input class="input num" value="${K.n(K.sub(b) * 0.6)}"></span></label>
+    <label class="field"><span class="label">Back to players, split evenly</span><span class="input-pre"><span>KES</span><input class="input num" value="${K.n(K.sub(b) * 0.4)}"></span></label>
+    <label class="field"><span class="label">Note to both</span><textarea class="textarea">Lights were off for 25 of 60 minutes</textarea></label>
+    <div class="row-flex mt16"><button class="btn btn-dark grow" data-close data-toast="Done. Both sides told">Confirm</button><button class="btn btn-ghost" data-close>Cancel</button></div>`); };
+  K.admin('payouts', { title: 'Payouts' });
+</script>
+</body>
+</html>

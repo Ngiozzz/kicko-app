@@ -22,6 +22,12 @@ export type PlatformFormState = {
   setGraceMin: (v: string) => void;
   maxPerSide: string;
   setMaxPerSide: (v: string) => void;
+  codeShowMin: string;
+  setCodeShowMin: (v: string) => void;
+  codeEntryMin: string;
+  setCodeEntryMin: (v: string) => void;
+  holdMin: string;
+  setHoldMin: (v: string) => void;
   saving: boolean;
   saved: boolean;
   error: string | null;
@@ -37,6 +43,9 @@ export function usePlatformSettings(): PlatformFormState {
   const [payMin, setPayMin] = useState('');
   const [graceMin, setGraceMin] = useState('');
   const [maxPerSide, setMaxPerSide] = useState('');
+  const [codeShowMin, setCodeShowMin] = useState('');
+  const [codeEntryMin, setCodeEntryMin] = useState('');
+  const [holdMin, setHoldMin] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,6 +62,9 @@ export function usePlatformSettings(): PlatformFormState {
         setPayMin(String(settings.session_pay_window_minutes));
         setGraceMin(String(settings.session_decision_grace_minutes));
         setMaxPerSide(String(settings.session_max_per_side));
+        setCodeShowMin(String(settings.match_code_show_before_minutes));
+        setCodeEntryMin(String(settings.match_code_entry_after_minutes));
+        setHoldMin(String(settings.payout_hold_minutes));
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Could not load platform settings.'));
   }, []);
@@ -70,6 +82,9 @@ export function usePlatformSettings(): PlatformFormState {
         session_pay_window_minutes: Number(payMin),
         session_decision_grace_minutes: Number(graceMin),
         session_max_per_side: Number(maxPerSide),
+        match_code_show_before_minutes: Number(codeShowMin),
+        match_code_entry_after_minutes: Number(codeEntryMin),
+        payout_hold_minutes: Number(holdMin),
       });
       setSettings(updated);
       setSaved(true);
@@ -96,6 +111,12 @@ export function usePlatformSettings(): PlatformFormState {
     setGraceMin,
     maxPerSide,
     setMaxPerSide,
+    codeShowMin,
+    setCodeShowMin,
+    codeEntryMin,
+    setCodeEntryMin,
+    holdMin,
+    setHoldMin,
     saving,
     saved,
     error,

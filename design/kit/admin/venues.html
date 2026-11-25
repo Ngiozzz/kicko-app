@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venues · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const fv = K.D.finance.byVenue;
+  document.getElementById('page').innerHTML = `
+  <div class="row-flex between wrap-flex" style="gap:12px"><div class="chips"><button class="chip on">All · 3</button><button class="chip">Live · 3</button><button class="chip">Waiting for checks · 0</button><button class="chip">Suspended · 0</button></div>
+    <label class="input-pre search"><span>${K.icon('search', 'sm')}</span><input class="input" placeholder="Search venues"></label></div>
+  <div class="table-wrap mt16"><table class="t"><thead><tr><th>Venue</th><th>Owner</th><th>Pitches</th><th class="n">Peak / off-peak</th><th class="n">Bookings, 30 days</th><th class="n">Rating</th><th>Payouts to</th><th>Status</th></tr></thead>
+    <tbody>${K.D.venues.map((v) => { const f = fv.find((x) => x.venue === v.id); return `<tr style="cursor:pointer" onclick="location.href='venue.html?v=${v.id}'"><td><b style="font-weight:500">${v.name}</b><br><span class="tiny muted">${v.address}</span></td><td>${K.name(v.owner)}<br><span class="tiny muted">${K.user(v.owner).phone}</span></td><td>${v.pitches.length} × ${v.pitches[0].size}</td><td class="n">${K.n(v.peak)} / ${K.n(v.offPeak)}</td><td class="n">${f.bookings}</td><td class="n">${v.rating.toFixed(1)}</td><td>${v.payout.type}<br><span class="tiny muted">${v.payout.number}</span></td><td><span class="status s-good">Live</span><br><span class="tiny muted">since ${K.dmon(v.joined)}</span></td></tr>`; }).join('')}</tbody></table></div>
+  <p class="small soft mt16">Pilot: the three Syokimau venues. New venues appear here as “Waiting for checks” after the owner sends them</p>`;
+  K.admin('venues', { title: 'Venues' });
+</script>
+</body>
+</html>

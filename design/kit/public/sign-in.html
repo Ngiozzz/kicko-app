@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<div class="auth" id="app"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script src="../js/auth.js"></script>
+<script>
+  let role = K.qs('role') || 'player';
+  function form() {
+    if (role === 'manager') return `<label class="field"><span class="label">Phone number</span><span class="input-pre"><span>+254</span><input class="input num" placeholder="7XX XXX XXX" inputmode="tel"></span></label>
+      <label class="field"><span class="label">PIN</span><input class="input num" type="password" inputmode="numeric" maxlength="4" placeholder="4 digits"><span class="hint">The venue owner set this up for you. Forgot it? Ask them to reset it</span></label>
+      <a class="btn btn-dark btn-block mt24" href="../manager/home.html">Sign in</a>`;
+    return `<a class="btn btn-ghost btn-block" href="../${role}/home.html">${K.google}Continue with Google</a><div class="or">or with email</div>
+      <label class="field"><span class="label">Email</span><input class="input" type="email" placeholder="you@example.com"></label>
+      <label class="field"><span class="label">Password</span><input class="input" type="password"></label>
+      <div class="row-flex between mt12"><label class="check"><input type="checkbox" checked>Keep me signed in</label><a class="link" href="forgot-password.html">Forgot password</a></div>
+      <a class="btn btn-dark btn-block mt24" href="../${role}/home.html">Sign in</a>
+      <p class="small soft mt16" style="text-align:center">New to Kicko? <a class="link" href="sign-up.html?role=${role === 'owner' ? 'owner' : 'player'}">Sign up</a></p>`;
+  }
+  function draw() {
+    document.getElementById('box').innerHTML = `<h1>Sign in</h1>
+      <div class="seg block mt24" id="roles">${[['player', 'Player'], ['owner', 'Venue owner'], ['manager', 'Manager']].map(([k, l]) => `<button class="${k === role ? 'on' : ''}" data-r="${k}">${l}</button>`).join('')}</div>
+      <div class="mt24">${form()}</div>`;
+  }
+  KA.shell('Back at the pitch', 'Your bookings, squads and match codes are where you left them');
+  draw();
+  document.getElementById('box').addEventListener('click', (e) => { const b = e.target.closest('#roles button'); if (b) { role = b.dataset.r; draw(); } });
+</script>
+</body>
+</html>

@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko · Book a pitch in Mombasa</title>
+<meta name="description" content="Book a pitch or court in Mombasa by the hour and split it over M-Pesa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!--
+  Kicko landing — unslop redesign prototype.
+  Direction: warm, direct, matchday. World: a floodlit five-a-side pitch on
+  the coast, the slot board at the gate, an M-Pesa prompt. One moment: the
+  slot board with the turf. Signature: kick-off times set like a fixture board.
+  Redesign method: unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
+-->
+<style>
+  :root {
+    --bg: #f7f4ee;
+    --card: #fdfbf7;
+    --raised: #efe9df;
+    --text: #1f1b16;
+    --text-2: #5e554a;
+    --muted: #7b7266;
+    --line: rgba(31, 27, 22, 0.08);
+    --line-strong: rgba(31, 27, 22, 0.14);
+    --accent: #c08a3e;          /* Kicko brass, fills and marks */
+    --accent-ink: #8a5a14;      /* brass as text on paper, 4.9:1 */
+    --accent-soft: rgba(192, 138, 62, 0.14);
+    --good: #2f7d55;
+    --good-soft: rgba(47, 125, 85, 0.12);
+    --btn: #1f1b16;
+    --on-btn: #f7f4ee;
+    --float: 0 8px 24px rgba(31, 27, 22, 0.08), 0 1px 2px rgba(31, 27, 22, 0.06);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --serif: 'Fraunces', Georgia, serif;
+    --sans: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161513; --card: #1c1a18; --raised: #262421;
+      --text: #efe9de; --text-2: #aaa398; --muted: #8a847a;
+      --line: rgba(239, 233, 222, 0.08); --line-strong: rgba(239, 233, 222, 0.14);
+      --accent: #d3a05a; --accent-ink: #d9ac6b; --accent-soft: rgba(211, 160, 90, 0.16);
+      --good: #5fb98a; --good-soft: rgba(95, 185, 138, 0.14);
+      --btn: #efe9de; --on-btn: #161513;
+      --float: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161513; --card: #1c1a18; --raised: #262421;
+    --text: #efe9de; --text-2: #aaa398; --muted: #8a847a;
+    --line: rgba(239, 233, 222, 0.08); --line-strong: rgba(239, 233, 222, 0.14);
+    --accent: #d3a05a; --accent-ink: #d9ac6b; --accent-soft: rgba(211, 160, 90, 0.16);
+    --good: #5fb98a; --good-soft: rgba(95, 185, 138, 0.14);
+    --btn: #efe9de; --on-btn: #161513;
+    --float: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 400 15px/22px var(--sans);
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: 128px;      /* room for the floating bar */
+  }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .nw { white-space: nowrap; }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* ── Top bar: logo and city only. Navigation lives in the floating bar. ── */
+  .top { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .logo { display: flex; align-items: center; gap: 8px; font: 600 20px/1 var(--serif); letter-spacing: -0.01em; }
+  .logo .o { color: var(--accent); }
+  .city { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--raised); color: var(--text-2); font-size: 13px; }
+  .city svg { color: var(--muted); }
+
+  /* ── Role switch: a segmented control, like the top of an app screen ── */
+  .roles { display: inline-flex; padding: 4px; gap: 4px; margin-top: 16px; border-radius: 12px; background: var(--raised); }
+  .roles button { height: 36px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--text-2); transition: background-color 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease); }
+  .roles button:hover { color: var(--text); }
+  .roles button[aria-selected="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(31, 27, 22, 0.08); }
+
+  /* ── Hero ── */
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 64px; align-items: center; padding: 48px 0 80px; }
+  .hero h1 { font: 500 60px/1.04 var(--serif); letter-spacing: -0.03em; font-variation-settings: "opsz" 144; max-width: 12ch; }
+  .hero h1 em { font-style: normal; color: var(--accent-ink); }
+  .hero .sub { margin-top: 20px; font-size: 18px; line-height: 28px; color: var(--text-2); max-width: 34rem; }
+  .actions { display: flex; gap: 12px; margin-top: 32px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; border-radius: 10px; font-size: 15px; font-weight: 500; transition: background-color 160ms var(--ease), transform 120ms var(--ease), opacity 160ms var(--ease); }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--btn); color: var(--on-btn); }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-ghost { background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .btn-ghost:hover { background: var(--raised); }
+  .later { align-self: center; font-size: 14px; color: var(--muted); }
+  [hidden] { display: none !important; }
+
+  .swap { transition: opacity 180ms var(--ease), transform 180ms var(--ease); }
+  .swap.out { opacity: 0; transform: translateY(4px); }
+
+  /* ── The moment: venue slot board ── */
+  .board { background: var(--card); border-radius: 20px; box-shadow: var(--float), inset 0 0 0 1px var(--line); padding: 8px; }
+  .turf { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 5 / 2; background: #2f6b3f; }
+  .turf > svg { display: block; width: 100%; height: 100%; }
+  .turf .tag { position: absolute; left: 16px; bottom: 12px; color: #f4f1e8; font-size: 13px; line-height: 16px; }
+  .turf .tag b { display: block; font: 500 18px/24px var(--serif); letter-spacing: -0.01em; }
+  .turf .rating { position: absolute; right: 12px; top: 12px; height: 24px; padding: 0 8px; display: flex; align-items: center; gap: 4px; border-radius: 6px; background: rgba(15, 30, 20, 0.55); color: #f4f1e8; font-size: 12px; }
+
+  .board-body { padding: 16px 12px 8px; }
+  .row-between { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .label { font-size: 13px; color: var(--muted); }
+  .day { font-size: 14px; font-weight: 500; }
+
+  /* Signature: fixture-board kick-off times */
+  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+  .slot { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; background: var(--raised); text-align: left; }
+  .slot .t { font: 500 17px/20px var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+  .slot .s { font-size: 12px; line-height: 16px; color: var(--muted); }
+  .slot.booked .t { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+  .slot.open { background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .slot.open .s { color: var(--good); }
+  .slot.pick { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .slot.pick .s { color: var(--accent-ink); }
+
+  .split { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--raised); }
+  .split-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .split-head .what { font-weight: 500; }
+  .split-head .amt { white-space: nowrap; font-size: 22px; line-height: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .meter { height: 4px; border-radius: 4px; background: var(--line-strong); margin: 12px 0 4px; overflow: hidden; }
+  .meter span { display: block; height: 100%; width: 100%; background: var(--good); transform-origin: left; transform: scaleX(0.75); transition: transform 500ms var(--ease); }
+  .people { list-style: none; margin-top: 8px; }
+  .people li { display: flex; align-items: center; gap: 12px; height: 40px; }
+  .people li + li { border-top: 1px solid var(--line); }
+  .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 500; color: var(--text-2); background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); flex: none; }
+  .people .name { flex: 1; font-size: 14px; }
+  .people .share { font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; width: 72px; text-align: right; }
+  .state { width: 104px; display: flex; justify-content: flex-end; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; transition: background-color 300ms var(--ease), color 300ms var(--ease); }
+  .pill.paid { background: var(--good-soft); color: var(--good); }
+  .pill.wait { background: var(--card); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+  .owner-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .owner-sum div { padding: 12px 16px; border-radius: 12px; background: var(--raised); }
+  .owner-sum .v { display: block; margin-top: 4px; font-size: 22px; line-height: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .owner-sum .c { display: block; font-size: 12px; color: var(--muted); }
+
+  /* ── Sports strip ── */
+  .sports { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 20px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--text-2); font-size: 14px; }
+  .sports .label { margin-right: 8px; }
+  .sports span.sp { display: inline-flex; align-items: center; gap: 8px; }
+  .sports svg { color: var(--muted); }
+
+  /* ── How it works ── */
+  section.block { padding: 80px 0 0; }
+  .block h2 { font: 500 36px/1.12 var(--serif); letter-spacing: -0.02em; }
+  .block .intro { margin-top: 8px; color: var(--text-2); }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; list-style: none; counter-reset: step; }
+  .steps li { padding: 20px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .steps .n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--raised); color: var(--text-2); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .steps h3 { margin-top: 16px; font-size: 16px; line-height: 24px; font-weight: 500; }
+  .steps p { margin-top: 4px; color: var(--text-2); font-size: 14px; line-height: 21px; }
+
+  /* ── FAQ ── */
+  .faq { margin-top: 24px; max-width: 760px; }
+  .faq details { border-top: 1px solid var(--line); }
+  .faq details:last-child { border-bottom: 1px solid var(--line); }
+  .faq summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 16px 0; font-size: 16px; font-weight: 500; cursor: pointer; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary svg { color: var(--muted); flex: none; transition: transform 200ms var(--ease); }
+  .faq details[open] summary svg { transform: rotate(45deg); }
+  .faq p { padding: 0 40px 20px 0; color: var(--text-2); }
+
+  /* ── Footer ── */
+  footer { margin-top: 96px; padding: 32px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 24px 64px; justify-content: space-between; color: var(--text-2); font-size: 14px; }
+  footer .cols { display: flex; gap: 64px; }
+  footer h4 { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+  footer ul { list-style: none; display: grid; gap: 4px; }
+  footer a:hover { color: var(--text); }
+  footer .fine { width: 100%; font-size: 13px; color: var(--muted); }
+
+  /* ── Floating bottom bar ── */
+  .dock {
+    position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(560px, calc(100% - 32px));
+    display: flex; align-items: center; gap: 4px;
+    padding: 8px; border-radius: 20px;
+    background: var(--card); box-shadow: var(--float), inset 0 0 0 1px var(--line);
+    z-index: 20;
+  }
+  .dock a.item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 48px; border-radius: 12px; color: var(--muted); font-size: 12px; line-height: 16px; transition: background-color 160ms var(--ease), color 160ms var(--ease); }
+  .dock a.item:hover { color: var(--text); background: var(--raised); }
+  .dock a.item[aria-current="page"] { color: var(--text); }
+  .dock a.item[aria-current="page"] svg { color: var(--accent); }
+  .dock .cta { flex: none; height: 48px; padding: 0 20px; border-radius: 12px; }
+
+  /* ── Entrance, once ── */
+  @media (prefers-reduced-motion: no-preference) {
+    .rise { opacity: 0; transform: translateY(8px); animation: rise 420ms var(--ease) forwards; }
+    .rise.d1 { animation-delay: 60ms; } .rise.d2 { animation-delay: 120ms; }
+    @keyframes rise { to { opacity: 1; transform: none; } }
+  }
+
+  /* ── Small screens: the same app, closed back down ── */
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 32px 0 56px; }
+    .hero h1 { font-size: 40px; line-height: 1.06; letter-spacing: -0.02em; }
+    .hero .sub { font-size: 16px; line-height: 24px; }
+    .steps { grid-template-columns: 1fr; }
+    .block h2 { font-size: 28px; }
+    section.block { padding-top: 56px; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 0 16px; }
+    .roles { display: flex; }
+    .roles button { flex: 1; padding: 0 8px; font-size: 13px; }
+    .slots { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+    .slot { padding: 8px 6px; }
+    .slot .t { font-size: 15px; }
+    .slot .s { font-size: 11px; }
+    .people .share { display: none; }
+    .state { width: auto; }
+    .dock { gap: 0; padding: 6px; }
+    .dock a.item { font-size: 11px; }
+    .dock .cta { padding: 0 14px; font-size: 14px; }
+    .cta-long { display: none; }
+    footer .cols { gap: 40px; }
+  }
+  @media (min-width: 521px) { .cta-short { display: none; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="/" aria-label="Kicko home">
+      <svg width="24" height="24" viewBox="175 150 260 260" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linejoin="round" aria-hidden="true"><circle cx="305" cy="280" r="120"/><polygon points="305,168 397,224 397,336 305,392 213,336 213,224"/><circle cx="305" cy="280" r="42"/></svg>
+      <span>Kick<span class="o">o</span></span>
+    </a>
+    <span class="city"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pin"/></svg>Mombasa</span>
+  </header>
+
+  <div class="roles rise" role="tablist" aria-label="Who is Kicko for">
+    <button role="tab" aria-selected="true" data-role="player">Players</button>
+    <button role="tab" aria-selected="false" data-role="owner">Venue owners</button>
+    <button role="tab" aria-selected="false" data-role="manager">Managers</button>
+  </div>
+
+  <main>
+    <section class="hero">
+      <div class="swap rise d1" id="copy">
+        <h1 id="h1">Book a pitch, <em>split it</em> over M-Pesa</h1>
+        <p class="sub" id="sub">See open hours at venues across Mombasa, book in a minute, and send each player an M-Pesa prompt for their share.</p>
+        <div class="actions">
+          <a class="btn btn-primary" id="cta1" href="/venues">Find a pitch</a>
+          <a class="btn btn-ghost" id="cta2" href="/venues" hidden>Browse venues</a>
+          <span class="later" id="later">No account needed to look. You sign up when you book</span>
+        </div>
+      </div>
+
+      <!-- The moment: one venue's evening, from the gate -->
+      <div class="board rise d2" aria-label="Preview of a Kicko venue booking">
+        <div class="turf">
+          <svg viewBox="0 0 500 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="turfLight" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#3d7f4c"/>
+                <stop offset="1" stop-color="#2a5f38"/>
+              </linearGradient>
+              <pattern id="stripes" width="100" height="200" patternUnits="userSpaceOnUse">
+                <rect width="50" height="200" fill="#ffffff" opacity="0.05"/>
+              </pattern>
+              <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0.45" stop-color="#0f2416" stop-opacity="0"/>
+                <stop offset="1" stop-color="#0f2416" stop-opacity="0.6"/>
+              </linearGradient>
+            </defs>
+            <rect width="500" height="200" fill="url(#turfLight)"/>
+            <rect width="500" height="200" fill="url(#stripes)"/>
+            <g fill="none" stroke="#f4f1e8" stroke-opacity="0.75" stroke-width="2">
+              <rect x="24" y="20" width="452" height="160" rx="2"/>
+              <line x1="250" y1="20" x2="250" y2="180"/>
+              <circle cx="250" cy="100" r="30"/>
+              <path d="M24 64h40a36 36 0 0 1 0 72H24"/>
+              <path d="M476 64h-40a36 36 0 0 0 0 72h40"/>
+            </g>
+            <circle cx="250" cy="100" r="3" fill="#f4f1e8" fill-opacity="0.8"/>
+            <rect width="500" height="200" fill="url(#shade)"/>
+          </svg>
+          <span class="rating num"><svg width="12" height="12" fill="currentColor" stroke="none"><use href="#i-star"/></svg>4.7</span>
+          <span class="tag"><b>Nyali Turf Arena</b>Pitch 2 · Football 5-a-side · KES 4,000/hr</span>
+        </div>
+
+        <div class="board-body">
+          <div class="row-between">
+            <span class="day">Sat 21 Nov</span>
+            <span class="label num">2 of 5 evening slots open</span>
+          </div>
+          <div class="slots num" role="list">
+            <div class="slot booked" role="listitem"><span class="t">17:00</span><span class="s">Booked</span></div>
+            <div class="slot booked" role="listitem"><span class="t">18:00</span><span class="s">Booked</span></div>
+            <div class="slot pick" role="listitem"><span class="t">19:00</span><span class="s" id="pickState">Splitting</span></div>
+            <div class="slot open" role="listitem"><span class="t">20:00</span><span class="s">Open</span></div>
+            <div class="slot open" role="listitem"><span class="t">21:00</span><span class="s">Open</span></div>
+          </div>
+
+          <!-- Player and manager view: who has paid for 19:00 -->
+          <div class="split swap" id="panelSplit">
+            <div class="split-head">
+              <span class="what">Kick-off <span class="num">19:00</span> · split 4 ways</span>
+              <span class="amt num" id="paidAmt">KES 3,000</span>
+            </div>
+            <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+            <div class="row-between"><span class="label num" id="paidCount">3 of 4 shares paid</span><span class="label num">of KES 4,000</span></div>
+            <ul class="people">
+              <li><span class="av">BO</span><span class="name">Brian Otieno</span><span class="share">KES 1,000</span><span class="state"><span class="pill paid"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-check"/></svg>Paid</span></span></li>
+              <li><span class="av">AW</span><span class="name">Amina Wanjiru</span><span class="share">KES 1,000</span><span class="state"><span class="pill paid"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-check"/></svg>Paid</span></span></li>
+              <li><span class="av">KM</span><span class="name">Kevin Mwangi</span><span class="share">KES 1,000</span><span class="state"><span class="pill paid"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-check"/></svg>Paid</span></span></li>
+              <li><span class="av">SA</span><span class="name">Salim Abdalla</span><span class="share">KES 1,000</span><span class="state" id="lastState"><span class="pill wait"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><use href="#i-phone"/></svg>Prompt sent</span></span></li>
+            </ul>
+          </div>
+
+          <!-- Owner view: the same evening, as money -->
+          <div class="owner-sum swap" id="panelOwner" hidden>
+            <div><span class="label">Booked tonight</span><span class="v num">KES 12,000</span><span class="c num">3 slots · 17:00 to 20:00</span></div>
+            <div><span class="label">Pays out to</span><span class="v num">M-Pesa</span><span class="c num">07•• ••• 214</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="sports" aria-label="Sports on Kicko">
+      <span class="label">Venues for</span>
+      <span class="sp">Football</span><span class="sp">Basketball</span><span class="sp">Tennis</span><span class="sp">Padel</span><span class="sp">Volleyball</span><span class="sp">Rugby</span>
+    </div>
+
+    <section class="block swap" id="how">
+      <h2 id="howTitle">How booking works</h2>
+      <ol class="steps" id="steps"></ol>
+    </section>
+
+    <section class="block swap" id="faqBlock">
+      <h2>What people ask</h2>
+      <p class="intro" id="faqIntro"></p>
+      <div class="faq" id="faq"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Kicko · pitches and courts by the hour in Mombasa</span>
+    <div class="cols">
+      <div><h4>Kicko</h4><ul><li><a href="/venues">Venues</a></li><li><a href="/sign-up?role=owner">List a venue</a></li><li><a href="/sign-in">Sign in</a></li></ul></div>
+      <div><h4>Legal</h4><ul><li><a href="/terms">Terms</a></li><li><a href="/privacy">Privacy</a></li></ul></div>
+    </div>
+    <span class="fine num">© 2026 Kicko</span>
+  </footer>
+</div>
+
+<nav class="dock" aria-label="Main">
+  <a class="item" href="/" aria-current="page"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-home"/></svg>Home</a>
+  <a class="item" href="/venues"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-pin"/></svg>Venues</a>
+  <a class="item" href="/player/sessions"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-users"/></svg>Games</a>
+  <a class="item" href="/sign-in" id="dockSignIn"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-user"/></svg>Sign in</a>
+  <a class="btn btn-primary cta" id="dockCta" href="/venues"><span class="cta-long">Find a pitch</span><span class="cta-short">Find</span></a>
+</nav>
+
+<script>
+  const t = new URLSearchParams(location.search).get('theme');
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+
+  const ROLES = {
+    player: {
+      h1: 'Book a pitch, <em>split it</em> over M-Pesa',
+      sub: 'See open hours at venues across Mombasa, book in a minute, and send each player an M-Pesa prompt for their share.',
+      cta1: ['Find a pitch', '/venues'],
+      cta2: null,
+      dock: ['Find a pitch', 'Find', '/venues'],
+      panel: 'split',
+      howTitle: 'How booking works',
+      steps: [
+        ['Find an open hour', 'Filter by sport and area and see which slots are still open at each venue.'],
+        ['Pay or split', 'Pay the whole slot yourself, or add your players and each one gets an M-Pesa prompt for their share.'],
+        ['Turn up and play', 'The slot is yours once every share is paid. A reminder email lands about an hour before kick-off.'],
+      ],
+      faqIntro: 'Booking, splitting and open games',
+      faq: [
+        ['Can I book on Kicko today?', 'Yes. Sign up, pick a venue and a slot, and pay with M-Pesa. Your booking shows up under Bookings straight away.'],
+        ['How does splitting the cost work?', 'Choose split when you book and add your players. Each one gets an M-Pesa prompt for their share. If not every share is paid by the deadline, the booking is cancelled and everyone who paid is refunded.'],
+        ['What is an open game?', 'A session someone has booked with spots still free. Join it, pay your share and you are on the roster.'],
+        ['Which sports can I book?', 'Football, basketball, tennis, padel, volleyball and rugby.'],
+      ],
+    },
+    owner: {
+      h1: 'Fill your evening slots and get paid <em>to M-Pesa</em>',
+      sub: 'List your venue, set prices by the hour and see every booking and payout in one place.',
+      cta1: ['List your venue', '/sign-up?role=owner'],
+      cta2: ['Sign in', '/sign-in?role=owner'],
+      dock: ['List your venue', 'List', '/sign-up?role=owner'],
+      panel: 'owner',
+      howTitle: 'How listing works',
+      steps: [
+        ['Add your venue', 'Photos, sports, opening hours and a price per hour for each pitch or court.'],
+        ['Take bookings', 'Players book open slots from their phones and pay by M-Pesa, alone or split.'],
+        ['Get paid', 'Payouts go to the M-Pesa number in your payout details. Add managers to run the day for you.'],
+      ],
+      faqIntro: 'Listing, payouts and staff',
+      faq: [
+        ['Does it cost anything to list my venue?', 'Listing is free. Players pay a small service fee on top of your hourly price.'],
+        ['How do I get paid?', 'Add your M-Pesa number in payout details. Booking money is paid out to that number once the game has been played.'],
+        ['Can staff help me run things?', 'Yes. Add managers by phone number. They sign in with their phone and handle bookings without owning the account.'],
+        ['Which sports can I list?', 'Football, basketball, tennis, padel, volleyball and rugby venues.'],
+      ],
+    },
+    manager: {
+      h1: 'Run the day at your venue <em>from your phone</em>',
+      sub: 'Your venue owner adds you by phone number. Sign in to see today’s bookings and who has paid.',
+      cta1: ['Manager sign in', '/sign-in?role=manager'],
+      cta2: ['Tell your owner about Kicko', '/sign-up?role=owner'],
+      dock: ['Sign in', 'Sign in', '/sign-in?role=manager'],
+      panel: 'split',
+      howTitle: 'How the manager role works',
+      steps: [
+        ['Your owner adds you', 'They enter your name and phone number in their Kicko dashboard.'],
+        ['Sign in with your phone', 'No email needed. Use the number your owner added.'],
+        ['Run the day', 'See each slot, who booked it and which shares are still unpaid.'],
+      ],
+      faqIntro: 'How managers get access',
+      faq: [
+        ['Can I sign up as a manager myself?', 'No. A manager account exists only once your venue owner creates it for you.'],
+        ['What can I do once I am added?', 'See and manage bookings for your owner’s venues.'],
+        ['Does the owner still see everything?', 'Yes. Owners keep full visibility of their venues after adding managers.'],
+        ['My venue is not on Kicko yet', 'Ask the owner to list it first. Once they add you, sign in here.'],
+      ],
+    },
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const plus = '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><use href="#i-plus"/></svg>';
+
+  function render(role, animate) {
+    const d = ROLES[role];
+    const parts = [$('copy'), $('how'), $('faqBlock'), $('panelSplit'), $('panelOwner')];
+    const apply = () => {
+      $('h1').innerHTML = d.h1;
+      $('sub').innerHTML = d.sub.replace(/M-Pesa/g, '<span class="nw">M-Pesa</span>');
+      $('cta1').textContent = d.cta1[0]; $('cta1').href = d.cta1[1];
+      $('cta2').hidden = !d.cta2;
+      if (d.cta2) { $('cta2').textContent = d.cta2[0]; $('cta2').href = d.cta2[1]; }
+      $('later').hidden = role !== 'player';
+      $('dockCta').querySelector('.cta-long').textContent = d.dock[0];
+      $('dockCta').querySelector('.cta-short').textContent = d.dock[1];
+      $('dockCta').href = d.dock[2];
+      $('dockSignIn').style.display = role === 'manager' ? 'none' : '';
+      $('panelSplit').hidden = d.panel !== 'split';
+      $('panelOwner').hidden = d.panel !== 'owner';
+      $('howTitle').textContent = d.howTitle;
+      $('steps').innerHTML = d.steps.map((s, i) => `<li><span class="n">${i + 1}</span><h3>${s[0]}</h3><p>${s[1]}</p></li>`).join('');
+      $('faqIntro').textContent = d.faqIntro;
+      $('faq').innerHTML = d.faq.map((f) => `<details><summary>${f[0]}${plus}</summary><p>${f[1]}</p></details>`).join('');
+      parts.forEach((p) => p.classList.remove('out'));
+    };
+    if (!animate) return apply();
+    parts.forEach((p) => p.classList.add('out'));
+    setTimeout(apply, 180);
+  }
+
+  document.querySelectorAll('.roles button').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.roles button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      render(b.dataset.role, true);
+    });
+  });
+
+  render('player', false);
+
+  // The one moment of motion that explains the product: the last share lands.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => {
+    $('lastState').innerHTML = '<span class="pill paid"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-check"/></svg>Paid</span>';
+    $('meter').style.transform = 'scaleX(1)';
+    $('paidAmt').textContent = 'KES 4,000';
+    $('paidCount').textContent = '4 of 4 shares paid';
+    $('pickState').textContent = 'Yours';
+  }, reduce ? 0 : 1800);
+</script>
+</body>
+</html>

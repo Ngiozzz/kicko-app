@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko · Book a pitch in Syokimau</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  body { background: #fff; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; align-items: center; min-height: calc(100vh - 72px); padding: 32px 0 64px; }
+  .hero h1 { font: 600 80px/0.95 var(--cond); letter-spacing: -0.01em; }
+  .hero h1 em { font-style: normal; color: var(--accent); }
+  .stage { position: relative; }
+  .stage .pitch { height: 460px; border-radius: 24px; }
+  .slip { position: absolute; left: -32px; bottom: -32px; width: 300px; padding: 16px; border-radius: 16px; background: #fff; box-shadow: 0 16px 40px rgba(0,0,0,0.14), inset 0 0 0 1px var(--line); }
+  .slip .row { display: flex; align-items: center; gap: 10px; height: 40px; font-size: 14px; }
+  .slip .row + .row { border-top: 1px solid var(--line); }
+  .board-pub { position: absolute; right: 20px; top: 20px; width: 240px; padding: 12px 14px; border-radius: 14px; background: var(--ink); color: #fff; }
+  .board-pub .r { display: flex; justify-content: space-between; align-items: center; height: 32px; font-size: 13px; }
+  .board-pub .r + .r { border-top: 1px solid rgba(255,255,255,0.12); }
+  .board-pub .ko { font-size: 20px; color: #fff; }
+  .band { padding: 96px 0; } .band.grey { background: var(--bg); }
+  .band h2.big { font: 600 48px/1 var(--cond); max-width: 18ch; }
+  .steps3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 40px; }
+  .steps3 .n { font: 600 64px/1 var(--cond); color: var(--accent); }
+  .steps3 h3 { font-size: 18px; margin-top: 12px; }
+  .owners { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+  .faqgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } @media (max-width: 860px) { .faqgrid { grid-template-columns: minmax(0, 1fr); } }
+  .faq details { border-top: 1px solid var(--line); padding: 16px 0; }
+  .faq details:last-child { border-bottom: 1px solid var(--line); }
+  .faq summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq details[open] summary .i { transform: rotate(180deg); }
+  .faq p { margin-top: 8px; color: var(--text-2); max-width: 60ch; }
+  @media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); min-height: 0; padding-top: 24px; } .hero h1 { font-size: 52px; } .stage .pitch { height: 300px; } .slip { left: 12px; bottom: -24px; width: 260px; } .board-pub { display: none; } .steps3, .owners { grid-template-columns: minmax(0, 1fr); } .band { padding: 64px 0; } .band h2.big { font-size: 36px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="pub-nav"><span id="logo"></span><div class="links"><a class="l hide-m" href="venues.html">Pitches</a><a class="l hide-m" href="#owners">For venues</a><a class="l" href="sign-in.html">Sign in</a><a class="btn btn-dark btn-sm" href="venues.html">Find a pitch</a></div></nav>
+  <section class="hero" id="hero"></section>
+</div>
+<section class="band grey"><div class="wrap" id="how"></div></section>
+<section class="band"><div class="wrap" id="pitches"></div></section>
+<section class="band grey" id="owners"><div class="wrap" id="own"></div></section>
+<section class="band"><div class="wrap" id="faq"></div></section>
+<footer class="wrap foot" id="foot"></footer>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  document.getElementById('logo').innerHTML = K.logo('index.html');
+  const vs = K.D.venues;
+  document.getElementById('hero').innerHTML = `
+    <div><p class="over">Twin Turf · Destiny 11-aside · Triple 7</p>
+      <h1 class="mt12">Book a pitch in Syokimau. <em>Split it</em> on M-Pesa.</h1>
+      <p class="lead mt24">Pick a slot, send the squad a link and everyone pays their own share. No chasing money in the WhatsApp group.</p>
+      <div class="row-flex mt32"><a class="btn btn-primary" style="height:52px;padding:0 24px;font-size:16px" href="venues.html">Find a pitch</a><a class="btn btn-ghost" style="height:52px" href="../player/games.html">Join a game</a></div></div>
+    <div class="stage"><div class="pitch">${K.pitch({ size: '7-a-side', dots: K.lineup(7, 5, 7) })}</div>
+      <div class="board-pub"><p class="tiny" style="opacity:.7;margin-bottom:4px">Free tonight</p>${[['Twin Turf', 'Pitch B', '20:00'], ['Triple 7', 'Pitch 2', '20:00'], ['Destiny', 'Full pitch', '20:00'], ['Twin Turf', 'Pitch A', '21:00']].map(([n, p, t]) => `<div class="r"><span>${n} <span style="opacity:.6">· ${p}</span></span><span class="ko">${t}</span></div>`).join('')}</div>
+      <div class="slip"><div class="row-flex between"><b style="font:600 20px/1 var(--cond)">Twin Turf · 19:00</b><span class="tiny muted">10 of 12 paid</span></div>
+        ${[['Kevin O.', 1], ['Brian O.', 1], ['Ian K.', 0]].map(([n, p], i) => `<div class="row"><span class="shirt ${p ? 'home' : ''}" style="width:26px;height:26px;font-size:15px">${i + 1}</span><span class="grow">${n}</span>${p ? '<span class="status s-good">Paid KES 270</span>' : '<span class="status s-warn">Reminded</span>'}</div>`).join('')}</div>
+    </div>`;
+  document.getElementById('how').innerHTML = `<p class="over">How it works</p><h2 class="big mt8">From the group chat to kick-off in three steps</h2>
+    <div class="steps3">
+      <div><span class="n">01</span><h3>Pick a pitch and a time</h3><p class="soft mt8">See what's free tonight at Twin Turf, Destiny and Triple 7, with the real price per hour.</p></div>
+      <div><span class="n">02</span><h3>Everyone pays their share</h3><p class="soft mt8">Pay alone, or send the squad a link. Each player gets an M-Pesa prompt for their part.</p></div>
+      <div><span class="n">03</span><h3>Show your match code</h3><p class="soft mt8">A 6-digit code appears 15 minutes before kick-off. The venue types it in and you play.</p></div>
+    </div>`;
+  document.getElementById('pitches').innerHTML = `<div class="sec-head"><h2 class="big" style="font:600 48px/1 var(--cond)">The pitches</h2><a href="venues.html">See all</a></div>
+    <div class="grid-3 mt24">${vs.map((v) => K.vcard(v, 'venue.html?v=' + v.id, ['20:00', '21:00'])).join('')}</div>`;
+  document.getElementById('own').innerHTML = `<div class="owners"><div><p class="over">For venue owners</p><h2 class="big mt8">Fill your evenings. Get paid 30 minutes after the final whistle</h2>
+      <p class="lead mt16">Players book and pay online. Your gate staff type in each squad's match code, and the money goes to your M-Pesa once the game is confirmed. No cash to count.</p>
+      <div class="row-flex mt32"><a class="btn btn-dark" href="sign-up.html?role=owner">List your pitch</a><a class="btn btn-ghost" href="tel:0700000000">Talk to us</a></div></div>
+    <div class="card card-p float"><p class="over">Twin Turf · today</p>
+      ${[['17:00', 'Pitch B', 'In 30-min hold', 's-warn', '3,000'], ['19:00', 'Pitch A', 'Code ready', 's-red', '3,000'], ['19:00', 'Pitch B', 'Code ready', 's-red', '3,000'], ['20:00', 'Pitch A', 'Upcoming', 's-muted', '6,000'], ['06:30', 'Pitch B', 'Paid to you', 's-good', '2,200']].map(([t, p, s, c, a]) => `<div class="kv" style="align-items:center"><span class="row-flex"><span class="ko" style="font-size:20px;width:56px">${t}</span><span class="small soft">${p}</span></span><span class="row-flex" style="gap:16px"><span class="status ${c}">${s}</span><span class="fig fig-xs" style="width:56px;text-align:right">${a}</span></span></div>`).join('')}</div></div>`;
+  const faqs = [['Do I need an account to look at pitches?', 'No. You can see every pitch, price and free slot. We ask you to sign up when you book, so we know where to send your match code.'],
+    ['What if someone in the squad doesn’t pay?', 'The slot is held while the squad pays. If some players still haven’t paid an hour before kick-off, their share is split across the players who did, as a small top-up.'],
+    ['Can I cancel?', 'Yes. Cancel 24 hours or more before kick-off and you get the full pitch price back. Closer to kick-off you get between 70% and 90% back. The service fee isn’t refunded.'],
+    ['What is the match code for?', 'It proves the game happened. The venue is paid only after they type in your code, and you have 30 minutes after that to report a problem like broken floodlights.'],
+    ['How much does Kicko cost?', 'Players pay a small service fee on each payment: KES 20 on shares under KES 1,000 and KES 100 on a whole pitch. Venues pay nothing.']];
+  document.getElementById('faq').innerHTML = `<div class="grid-2 faqgrid"><h2 class="big" style="font:600 48px/1 var(--cond)">Questions</h2><div class="faq">${faqs.map(([q, a]) => `<details><summary>${q}${K.icon('chevD')}</summary><p>${a}</p></details>`).join('')}</div></div>`;
+  document.getElementById('foot').innerHTML = `<div class="cols"><div>${K.logo('index.html')}<p class="mt8">Pitch booking in Syokimau, Nairobi</p></div>
+    <div class="row-flex" style="gap:24px;align-items:flex-start"><div><p style="color:var(--text);font-weight:500">Players</p><p class="mt8"><a href="venues.html">Find a pitch</a></p><p><a href="../player/games.html">Open games</a></p></div>
+    <div><p style="color:var(--text);font-weight:500">Venues</p><p class="mt8"><a href="sign-up.html?role=owner">List your pitch</a></p><p><a href="sign-in.html">Venue sign in</a></p></div>
+    <div><p style="color:var(--text);font-weight:500">Kicko</p><p class="mt8"><a href="terms.html">Terms</a></p><p><a href="privacy.html">Privacy</a></p><p>info@kicko-app.co.ke</p></div></div></div>`;
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tournament · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .head .pitch { height: 200px; border-radius: 20px; }
+  .head .on-pitch b { display: block; font: 600 44px/1 var(--cond); }
+  table.t td.pos { width: 32px; font: 600 18px/1 var(--cond); color: var(--muted); }
+  table.t tr.me td { background: var(--accent-soft); }
+  .bracket { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: center; }
+  .match { border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--card); font-size: 13px; }
+  .match div { display: flex; justify-content: space-between; padding: 8px 10px; } .match div + div { border-top: 1px solid var(--line); }
+  .match .tbd { color: var(--muted); }
+  .col { display: grid; gap: 12px; }
+  @media (max-width: 860px) { .grid-2 > aside { order: -1; } }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const t = K.tour(K.qs('id') || 'TR-3'), v = K.venue(t.venue), open = t.status === 'open';
+  const league = () => `<section class="sec"><h2>Table</h2><div class="table-wrap mt12"><table class="t"><thead><tr><th></th><th>Team</th><th class="n">P</th><th class="n">W</th><th class="n">D</th><th class="n">L</th><th class="n">Pts</th></tr></thead>
+    <tbody>${t.table.map((r, i) => `<tr class="${r[0] === 'Syokimau Rangers' ? 'me' : ''}"><td class="pos">${i + 1}</td><td style="font-weight:500">${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td class="n">${r[4]}</td><td class="n" style="font-weight:600">${r[5]}</td></tr>`).join('')}</tbody></table></div></section>
+    <section class="sec"><h2>Next fixture</h2><div class="card card-p mt12 row-flex between"><div><p class="over">${K.dmon(4)} · ${v.name}</p><p class="mt4" style="font:600 24px/1 var(--cond)">Syokimau Rangers v Airport View</p></div><span class="ko">16:00</span></div></section>`;
+  const cup = () => `<section class="sec"><h2>How the day runs</h2><div class="bracket mt12">
+    <div class="col">${['Group A', 'Group B'].map((g, i) => `<div class="match"><div><b style="font-weight:500">${g}</b><span class="muted">4 teams</span></div><div class="tbd">Day 1 · 09:00–15:00</div></div>`).join('')}</div>
+    <div class="col">${['Semi-final 1', 'Semi-final 2'].map((s) => `<div class="match"><div class="tbd">Winner ${s.endsWith('1') ? 'A' : 'B'}</div><div class="tbd">Runner-up ${s.endsWith('1') ? 'B' : 'A'}</div></div>`).join('')}</div>
+    <div class="col"><div class="match"><div><b style="font-weight:500">Final</b><span class="muted">Day 2 · 16:00</span></div><div class="tbd">${t.prize}</div></div></div></div></section>
+    <section class="sec"><div class="sec-head"><h2>Teams in</h2><span class="small soft">${t.teams.length} of ${t.max}</span></div>
+      <div class="list">${t.teams.map((n, i) => `<div class="item" style="min-height:52px"><span class="shirt ${i % 2 ? 'away' : 'home'}">${n.split(' ').map((s) => s[0]).join('').slice(0, 2)}</span><span class="grow">${n}</span><span class="status s-good">Paid</span></div>`).join('')}
+      ${Array.from({ length: t.max - t.teams.length }, () => '<div class="item" style="min-height:52px"><span class="shirt open"></span><span class="grow muted">Open place</span></div>').join('')}</div></section>`;
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="tournaments.html">${K.icon('chevL', 'sm')}Tournaments</a>
+  <section class="head mt24"><div class="pitch">${K.pitch({ size: v.pitches[0].size })}<span class="badge">${open ? 'Entries close ' + K.dmon(t.closes) : 'In progress'}</span><div class="on-pitch"><b>${t.name}</b><span>${v.name} · ${open ? K.dmon(t.day) + ' and ' + K.dmon(t.day + 1) : 'Sundays'}</span></div></div></section>
+  <div class="grid-2 mt24"><div>${open ? cup() : league()}</div>
+    <aside class="stack">
+      <div class="card card-p float"><p class="over">Entry per team</p><p class="fig fig-l mt8">${K.kes(t.fee)}</p>
+        <div class="mt12"><div class="kv"><span class="k">Format</span><span class="v">${t.format.split(' · ')[0]}</span></div><div class="kv"><span class="k">Teams</span><span class="v">${t.teams.length} of ${t.max}</span></div><div class="kv"><span class="k">Prize</span><span class="v">${t.prize}</span></div></div>
+        ${open ? `<a class="btn btn-primary btn-block mt16" href="#" onclick="enter();return false">Enter a team</a><p class="tiny muted mt8">The captain pays, or splits it across the squad</p>` : '<p class="small soft mt12">Entries are closed</p>'}</div>
+      <div class="card card-p"><h2>Organised by ${K.name(v.owner)}</h2><p class="small soft mt4">${v.name} · ${v.address}</p></div>
+    </aside></div>`;
+  window.enter = () => K.modal(`<h2>Enter ${t.name}</h2><label class="field mt16"><span class="label">Team</span><select class="select">${K.D.teams.map((x) => `<option>${x.name} · ${x.members.length} players</option>`).join('')}</select></label>
+    <div class="field"><span class="label">Who pays</span><div class="seg block"><button class="on">I pay ${K.kes(t.fee)}</button><button>Split ${K.kes(Math.ceil(t.fee / 12))} each</button></div></div>
+    <a class="btn btn-primary btn-block mt16" href="pay.html?v=${v.id}">Continue to pay</a>`);
+  K.dock('player', 'games');
+</script>
+</body>
+</html>

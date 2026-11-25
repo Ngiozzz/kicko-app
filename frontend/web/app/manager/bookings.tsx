@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
+import { CheckInControl } from '../../src/components/owner/CheckInControl';
 
 // Mirrors owner/bookings.tsx — same bookingsApi.venue() call, which the
 // backend already scopes to just this manager's one assigned venue (see
@@ -103,6 +104,7 @@ export default function ManagerBookings() {
             <Text style={styles.rowAmount}>KES {b.subtotal.toLocaleString()}</Text>
             <Text style={styles.rowStatus}>{b.status.replace('_', ' ')}</Text>
           </View>
+          {b.checkin && b.status !== 'cancelled' && <CheckInControl bookingId={b.id} checkin={b.checkin} onCheckedIn={load} />}
         </View>
       ))}
     </View>
@@ -133,6 +135,7 @@ const styles = StyleSheet.create({
 
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 16,

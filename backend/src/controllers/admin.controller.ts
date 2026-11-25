@@ -515,7 +515,7 @@ export async function getPaymentsOverview(req: Request, res: Response) {
   const paidOut = (payouts ?? []).filter((p) => p.status === "paid").reduce((sum, p) => sum + Number(p.amount), 0);
   const refunded = (refunds ?? []).filter((r) => r.status === "completed").reduce((sum, r) => sum + Number(r.amount), 0);
   // Same "needs attention" definition as owner/payments.tsx's client-side filter.
-  const needsAttention = (payouts ?? []).filter((p) => p.status === "failed").length + (refunds ?? []).filter((r) => r.status === "pending").length;
+  const needsAttention = (payouts ?? []).filter((p) => p.status === "failed" || p.status === "held").length + (refunds ?? []).filter((r) => r.status === "pending").length;
 
   res.status(200).json({ totalCollected, paidOut, refunded, needsAttention });
 }

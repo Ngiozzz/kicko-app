@@ -6,6 +6,8 @@ import { initiateStkPush } from "../services/stk.service.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
+import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
+import { attachVenueCheckIns } from "./checkin.controller.js";
 
 const EXCLUSION_VIOLATION = "23P01";
 const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status";
@@ -473,6 +475,9 @@ export async function cancelMyBooking(req: Request, res: Response) {
   if (booking.status === "cancelled" || booking.status === "completed") {
     return res.status(400).json({ error: `Booking is already ${booking.status}.` });
   }
+  if (await isGameLocked(booking.session_id ? { sessionId: booking.session_id } : { bookingId: booking.id })) {
+    return res.status(400).json({ error: LOCKED_GAME_ERROR });
+  }
 
   // Split bookings don't have a single payer to refund — a fixed 2/4-person
   // group either all pays or the whole thing falls through, so cancelling
@@ -648,5 +653,5 @@ export async function listVenueBookings(req: Request, res: Response) {
     .order("start_at", { ascending: false });
 
   if (error) return res.status(500).json({ error: "Could not load bookings." });
-  res.status(200).json({ bookings: data });
+  res.status(200).json({ bookings: await attachVenueCheckIns(data ?? []) });
 }

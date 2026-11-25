@@ -27,12 +27,16 @@ import {
   previewDraftEmailTemplate,
   sendTestEmailTemplate,
 } from "../controllers/admin.controller.js";
+import { listHeldPayouts, refundHeldPayout, releaseHeldPayout } from "../controllers/checkin.controller.js";
 
 const router = Router();
 
 router.use(requireAuth);
 
 router.get("/stats", getStats);
+router.get("/payouts/held", listHeldPayouts);
+router.post("/payouts/:id/release", releaseHeldPayout);
+router.post("/payouts/:id/refund", refundHeldPayout);
 router.get("/logs", getServerLogs);
 router.get("/payments/overview", getPaymentsOverview);
 router.get("/finance", getFinanceOverview);

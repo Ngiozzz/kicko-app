@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bookings · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<main class="wrap page" id="app" style="max-width:760px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const me = K.me('player');
+  const mine = K.D.bookings.filter((b) => b.by === me);
+  const typeLabel = { solo: 'Just me', split: 'Split', game: 'Open game' };
+  const statusOf = (b) => b.status === 'confirmed' ? ['Confirmed', 's-good'] : b.status === 'pending_payment' ? ['Waiting for players to pay', 's-warn'] : b.status === 'completed' ? ['Played', 's-muted'] : ['Cancelled · ' + b.refundPct + '% refunded', 's-muted'];
+  const row = (b) => { const v = K.venue(b.venue), [s, c] = statusOf(b);
+    return `<a class="item" href="booking.html?id=${b.id}"><div class="when"><span class="d">${K.dlabel(b.day)}</span><span class="ko">${b.at}</span></div>
+      <div class="grow"><span class="t">${v.name} · ${K.pitchOf(v, b.pitch).name}</span><span class="m">${typeLabel[b.type]} · ${b.hours} hr${b.hours > 1 ? 's' : ''} · ${b.id}</span><span class="status ${c} mt4">${s}</span></div>
+      ${K.icon('chevR', 'chev')}</a>`; };
+  const tabs = { up: mine.filter((b) => b.day >= 0 && b.status !== 'cancelled'), past: mine.filter((b) => b.day < 0 && b.status !== 'cancelled'), cancelled: mine.filter((b) => b.status === 'cancelled') };
+  let on = 'up';
+  function draw() {
+    document.getElementById('list').innerHTML = tabs[on].length ? `<div class="list">${tabs[on].map(row).join('')}</div>` : '<div class="card empty"><b>Nothing here</b>Bookings you make show up here</div>';
+  }
+  document.getElementById('app').innerHTML = `
+    ${K.topbar('player', { over: 'Your pitches', title: 'Bookings', back: ['games.html', 'Games'] })}
+    <div class="tabs mt24" id="tabs"><button class="on" data-k="up">Upcoming · ${tabs.up.length}</button><button data-k="past">Played · ${tabs.past.length}</button><button data-k="cancelled">Cancelled · ${tabs.cancelled.length}</button></div>
+    <div class="mt16 enter" id="list"></div>
+    <a class="btn btn-primary mt24" href="explore.html?book=1">${K.icon('plus')}Book a pitch</a>`;
+  document.getElementById('tabs').addEventListener('click', (e) => { const t = e.target.closest('button'); if (t) { on = t.dataset.k; setTimeout(draw); } });
+  draw();
+  K.dock('player', 'games');
+</script>
+</body>
+</html>

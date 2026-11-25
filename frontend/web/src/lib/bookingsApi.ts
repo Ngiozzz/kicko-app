@@ -1,5 +1,6 @@
 import { apiFetch } from '@kicko/shared';
 import type { Venue } from './venuesApi';
+import type { VenueCheckIn } from './checkinApi';
 
 export type BookingStatus = 'pending_payment' | 'confirmed' | 'completed' | 'cancelled';
 export type PaymentStatus = 'unpaid' | 'paid' | 'refunded' | 'partially_refunded';
@@ -32,7 +33,9 @@ export type Booking = {
   venue: Pick<Venue, 'id' | 'name' | 'location' | 'sport' | 'photos' | 'price_peak' | 'price_off_peak' | 'owner_id' | 'status'>;
   player?: { id: string; name: string; email: string; phone: string | null };
   // Only populated on the owner/manager venue-scoped listing (bookingsApi.venue()).
-  payouts?: { status: 'pending' | 'paid' | 'failed'; amount: number }[];
+  payouts?: { status: 'pending' | 'held' | 'paid' | 'failed' | 'cancelled'; amount: number }[];
+  // Owner/manager listing only: match-code check-in for this game (never the code itself).
+  checkin?: VenueCheckIn | null;
   refunds?: { status: 'pending' | 'approved' | 'denied' | 'completed'; amount: number; pct: number }[];
 };
 

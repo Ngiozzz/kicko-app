@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Edit venue · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 24px; }
+  .toc { position: sticky; top: 16px; display: grid; gap: 2px; }
+  .toc a { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; font-size: 14px; color: var(--text-2); }
+  .toc a:hover { background: var(--raised); }
+  .toc a .n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 600 13px/1 var(--cond); background: var(--sunk); }
+  .toc a.done .n { background: var(--ink); color: #fff; }
+  .amen-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .amen-grid label { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 14px; cursor: pointer; }
+  .amen-grid label:has(input:checked) { box-shadow: inset 0 0 0 2px var(--ink); }
+  .amen-grid input { accent-color: var(--accent); }
+  .prow { display: grid; grid-template-columns: minmax(0, 1fr) 160px 40px; gap: 8px; align-items: center; }
+  .prow + .prow { margin-top: 8px; }
+  .savebar { position: sticky; bottom: 96px; margin-top: 24px; display: flex; gap: 8px; justify-content: flex-end; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.96); box-shadow: var(--float), inset 0 0 0 1px var(--line); }
+  @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .toc { display: none; } .amen-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const isNew = K.qs('new');
+  const v = isNew ? { name: '', address: '', pitches: [{ id: 'A', name: 'Pitch A', size: '7-a-side' }], peak: '', offPeak: '', open: '06:00', close: '22:00', amenities: [], payout: { type: 'M-Pesa number', number: '' }, blurb: '' } : K.venue(K.qs('v') || 'twin-turf');
+  const AM = ['Floodlights', 'Changing rooms', 'Showers', 'Parking', 'Drinking water', 'Café', 'Bibs and balls', 'Spectator stand', 'First aid'];
+  const sec = (id, n, t, body) => `<section class="card card-p" id="${id}" style="scroll-margin-top:16px"><p class="over">Step ${n}</p><h2 style="font-size:20px">${t}</h2><div class="mt16">${body}</div></section>`;
+  const pitchRow = (p) => `<div class="prow"><input class="input" value="${p.name}"><select class="select"><option${p.size === '5-a-side' ? ' selected' : ''}>5-a-side</option><option${p.size === '7-a-side' ? ' selected' : ''}>7-a-side</option><option${p.size === '9-a-side' ? ' selected' : ''}>9-a-side</option><option${p.size === '11-a-side' ? ' selected' : ''}>11-a-side</option></select><button class="icon-btn" type="button" aria-label="Remove" onclick="this.parentElement.remove()">${K.icon('trash', 'sm')}</button></div>`;
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="${isNew ? 'venues.html' : 'venue.html?v=' + v.id}">${K.icon('chevL', 'sm')}${isNew ? 'Venues' : v.name}</a>
+  <header class="top"><div><p class="over">${isNew ? 'Kicko checks every venue before it goes live, usually within a day' : 'Changes go live straight away'}</p><h1>${isNew ? 'Add a venue' : 'Edit ' + v.name}</h1></div></header>
+  <div class="layout">
+    <nav class="toc">${[['basics', 'The venue'], ['pitches', 'Pitches'], ['prices', 'Prices and hours'], ['amen', 'What’s there'], ['photos', 'Photos'], ['payout', 'Payouts']].map(([id, t], i) => `<a href="#${id}" class="${isNew && i > 0 ? '' : 'done'}"><span class="n">${i + 1}</span>${t}</a>`).join('')}</nav>
+    <form class="stack" onsubmit="return false">
+      ${sec('basics', 1, 'The venue', `<div class="form-grid"><label class="field span"><span class="label">Name</span><input class="input" value="${v.name}" placeholder="Twin Turf"></label>
+        <label class="field span"><span class="label">Address</span><input class="input" value="${v.address}" placeholder="Street, landmark, area"><span class="hint">Write it how you'd explain it on the phone. Drop a pin below for directions</span></label>
+        <label class="field span"><span class="label">About</span><textarea class="textarea" placeholder="What makes the pitch good">${v.blurb}</textarea></label></div>
+        <button type="button" class="btn btn-ghost btn-sm mt12" data-toast="Map opens to drop a pin">${K.icon('pin', 'sm')}Drop a pin on the map</button>`)}
+      ${sec('pitches', 2, 'Pitches', `<p class="small soft">Each pitch can be booked on its own. Players pick which one</p><div class="mt12" id="plist">${v.pitches.map(pitchRow).join('')}</div>
+        <button type="button" class="btn btn-ghost btn-sm mt12" onclick="document.getElementById('plist').insertAdjacentHTML('beforeend', pitchRow({ name: 'Pitch ' + (document.querySelectorAll('.prow').length + 1), size: '7-a-side' }))">${K.icon('plus', 'sm')}Add a pitch</button>
+        <p class="mock-new mt12">${K.icon('info', 'sm')}New: more than one pitch per venue isn’t in the app yet</p>`)}
+      ${sec('prices', 3, 'Prices and hours', `<div class="form-grid"><label class="field"><span class="label">Peak price per hour</span><span class="input-pre"><span>KES</span><input class="input num" value="${v.peak}"></span><span class="hint">Weekdays from 17:00, all day at weekends</span></label>
+        <label class="field"><span class="label">Off-peak price per hour</span><span class="input-pre"><span>KES</span><input class="input num" value="${v.offPeak}"></span></label>
+        <label class="field"><span class="label">Opens</span><input class="input num" value="${v.open}"></label><label class="field"><span class="label">Closes</span><input class="input num" value="${v.close}"></label></div>
+        <label class="check mt16"><input type="checkbox" checked><span>Same hours every day</span></label>
+        ${v.peak ? `<div class="note mt16">${K.icon('info')}<span>A squad of 12 pays ${K.kes(Math.ceil(v.peak / 12))} each for a peak hour. Players also pay Kicko's service fee; you get the full ${K.kes(v.peak)}</span></div>` : ''}`)}
+      ${sec('amen', 4, 'What’s there', `<div class="amen-grid">${AM.map((a) => `<label><input type="checkbox"${v.amenities.includes(a) ? ' checked' : ''}>${a}</label>`).join('')}</div>`)}
+      ${sec('photos', 5, 'Photos', `<div style="border:1.5px dashed var(--line-strong);border-radius:14px;padding:32px;text-align:center"><span class="icon-btn" style="margin:0 auto">${K.icon('upload')}</span><p class="mt12" style="font-weight:500">Add photos of the pitch</p><p class="small soft">Daylight, from the corner, with the goals in. Up to 8, 5 MB each</p><button type="button" class="btn btn-ghost btn-sm mt12" data-toast="Choose photos">Choose photos</button></div>
+        <label class="check mt12"><input type="checkbox"><span>I don't have good photos. Ask Kicko to send someone</span></label>`)}
+      ${sec('payout', 6, 'Payouts', `<div class="field"><span class="label">Pay me by</span><div class="seg block"><button type="button" class="${v.payout.type === 'M-Pesa number' ? 'on' : ''}">M-Pesa</button><button type="button" class="${v.payout.type === 'Paybill' ? 'on' : ''}">Paybill</button><button type="button" class="${v.payout.type === 'Till' ? 'on' : ''}">Till</button><button type="button">Bank</button></div></div>
+        <label class="field"><span class="label">Number</span><input class="input num" value="${v.payout.number}"></label>
+        <p class="small soft mt12">Every booking is paid here 30 minutes after its match code is entered</p>`)}
+      <div class="savebar">${isNew ? '<button class="btn btn-ghost" data-toast="Draft saved">Save draft</button><a class="btn btn-primary" href="venues.html" data-toast="Sent for checking">Send for checking</a>' : '<a class="btn btn-ghost" href="venue.html?v=' + v.id + '">Cancel</a><button class="btn btn-dark" data-toast="Saved">Save changes</button>'}</div>
+    </form>
+  </div>`;
+  K.dock('owner', 'venues');
+</script>
+</body>
+</html>

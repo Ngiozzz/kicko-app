@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Booking · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .head .pitch { height: 180px; border-radius: 20px; }
+  .head .on-pitch b { display: block; font: 600 40px/1 var(--cond); }
+  .stars { display: flex; gap: 6px; } .stars button { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--muted); }
+  .stars button.on { color: var(--accent); background: var(--accent-soft); box-shadow: none; } .stars button.on .i { fill: currentColor; }
+  .reasons { display: grid; gap: 8px; }
+  .reasons label { display: flex; gap: 10px; align-items: center; height: 48px; padding: 0 14px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 14px; cursor: pointer; }
+  .reasons label:has(input:checked) { box-shadow: inset 0 0 0 2px var(--ink); }
+  .reasons input { accent-color: var(--accent); }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const b = K.booking(K.qs('id') || 'KB-3141'), v = K.venue(b.venue), p = K.pitchOf(v, b.pitch);
+  const me = K.me('player'), sub = K.sub(b);
+  const isSplit = b.type === 'split' && b.squad;
+  const share = isSplit ? K.splitShare(b) : sub;
+  const codeOn = b.codeState === 'shown';
+  const digits = (b.code || '481 207').replace(' ', '').split('');
+
+  const ticket = () => {
+    if (b.status === 'cancelled') return `<div class="card card-p"><p class="over">Cancelled ${K.dlabel(b.day - 1)}</p><p class="fig fig-m mt8">${K.kes(Math.round(sub * b.refundPct / 100))} refunded</p><p class="small soft mt8">${b.refundPct}% of ${K.kes(sub)}, because you cancelled 18 hours before kick-off. Sent to ${K.user(me).phone}. The ${K.kes(K.fee(sub))} service fee isn't refunded</p></div>`;
+    if (b.codeState === 'entered') return `<div class="card card-p"><div class="row-flex between"><p class="over">Match code</p><span class="status s-good">Entered ${b.at === '20:00' ? '20:04' : b.at}</span></div>
+      <p class="mt8" style="font-weight:500">${K.first(v.managers[0] || v.owner)} at ${v.name} entered your code. Game confirmed</p>
+      <div class="track-list mt16"><div class="st done"><span class="b"></span><div><p class="tt">Code entered</p><p class="mm">${K.dlabel(b.day)} · 20:04</p></div></div><div class="st done"><span class="b"></span><div><p class="tt">30 minutes to report a problem</p><p class="mm">No problems reported</p></div></div><div class="st done"><span class="b"></span><div><p class="tt">Venue paid</p><p class="mm">${K.dlabel(b.day)} · 20:34</p></div></div></div></div>`;
+    if (codeOn) return `<div class="ticket"><div class="row-flex between"><p class="small" style="opacity:.8">Match code · show it at the gate</p><span class="small" style="opacity:.8">Until ${K.endAt(b.at, 0.5)}</span></div>
+      <div class="digits">${digits.map((d) => `<span>${d}</span>`).join('')}</div>
+      <p class="small mt12" style="opacity:.8">${K.first(v.managers[0] || v.owner)} types this in when your squad arrives. Don't share it before you're at ${v.name}</p></div>`;
+    return `<div class="card card-p"><div class="row-flex">${K.icon('key')}<p class="grow" style="font-weight:500">Match code</p><span class="status s-muted">Not yet</span></div>
+      <p class="small soft mt8">Your code appears here at ${K.endAt(b.at, -0.25)} on ${K.dlow(b.day)}, 15 minutes before kick-off. You'll get a notification</p></div>`;
+  };
+
+  const sheet = () => !isSplit ? '' : `<section class="sec"><div class="sec-head"><h2>Squad</h2><span class="small soft">${b.paid.length} of ${b.squad.length} paid</span></div>
+    <div class="sheet"><div class="sheet-head"><b>${v.name} · ${b.at}</b><span>${K.kes(share)} each</span></div>
+      ${b.squad.map((u, i) => { const paid = b.paid.includes(u); return `<div class="sheet-row"><span class="shirt ${paid ? 'home' : ''}">${i + 1}</span><span class="grow">${K.name(u)}${u === me ? ' <span class="muted">· you, organiser</span>' : ''}</span>${paid ? `<span class="status s-good paid">Paid</span>` : `<button class="btn btn-ghost btn-xs paid" data-toast="Reminder sent to ${K.first(u)}">Remind</button>`}</div>`; }).join('')}
+    </div>
+    <div class="row-flex mt12"><button class="btn btn-ghost btn-sm" data-toast="Link copied">${K.icon('copy', 'sm')}Copy squad link</button><button class="btn btn-ghost btn-sm" onclick="addPlayer()">${K.icon('plus', 'sm')}Add a player</button></div>
+    ${b.paid.length < b.squad.length && b.day >= 0 ? `<div class="note note-warn mt12">${K.icon('alert')}<span>If ${b.squad.length - b.paid.length} players haven't paid by ${K.endAt(b.at, -1)}, their share is split across the paid players and each pays a small top-up</span></div>` : ''}
+  </section>`;
+
+  const money = () => `<section class="sec"><h2>Payment</h2><div class="card card-p mt12">
+    <div class="kv"><span class="k">Pitch, ${b.hours} hr${b.hours > 1 ? 's' : ''}${K.isPeak(b.day, b.at) ? ' · peak' : ''}</span><span class="v">${K.kes(sub)}</span></div>
+    ${isSplit ? `<div class="kv"><span class="k">Your share</span><span class="v">${K.kes(share)}</span></div>` : ''}
+    <div class="kv"><span class="k">Service fee</span><span class="v">${K.kes(K.fee(share))}</span></div>
+    <div class="kv total"><span class="k">You paid</span><span class="v">${K.kes(share + K.fee(share))}</span></div>
+    ${b.receipt ? `<p class="tiny muted mt8">M-Pesa ${b.receipt} · booking ${b.id}</p>` : ''}</div></section>`;
+
+  const after = () => b.status === 'completed' ? `<section class="sec"><h2>How was ${v.name}?</h2><div class="card card-p mt12">
+      <div class="stars" id="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" aria-label="${n} stars">${K.icon('star')}</button>`).join('')}</div>
+      <textarea class="textarea mt12" placeholder="The pitch, the lights, the staff"></textarea>
+      <button class="btn btn-dark mt12" data-toast="Thanks, review posted">Post review</button></div></section>` : '';
+
+  const actions = () => b.day >= 0 && b.status !== 'cancelled' ? `<section class="sec"><div class="list">
+      <a class="item" href="#" onclick="report();return false">${K.icon('flag')}<span class="grow"><span class="t">Report a problem</span><span class="m">Lights, double-booking, the venue was closed</span></span>${K.icon('chevR', 'chev')}</a>
+      <a class="item" href="https://maps.google.com" target="_blank" rel="noopener">${K.icon('pin')}<span class="grow"><span class="t">Directions</span><span class="m">${v.address}</span></span>${K.icon('chevR', 'chev')}</a>
+      <a class="item" href="#" onclick="cancelIt();return false">${K.icon('x')}<span class="grow"><span class="t" style="color:var(--bad)">Cancel booking</span><span class="m">Free until 24 hours before, then a partial refund</span></span>${K.icon('chevR', 'chev')}</a>
+    </div></section>` : '';
+
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="bookings.html">${K.icon('chevL', 'sm')}Bookings</a>
+  <section class="head mt24"><div class="pitch">${K.pitch({ size: p.size, mark: [200, 110] })}<span class="badge">${p.name} · ${p.size}</span><span class="badge r">${b.id}</span>
+    <div class="on-pitch"><b>${v.name}</b><span>${K.dlabel(b.day)} · ${b.at}–${K.endAt(b.at, b.hours)} · ${v.area}</span></div></div></section>
+  <div class="grid-2 mt24"><div>${ticket()}${sheet()}${after()}</div><div>${money()}${actions()}</div></div>`;
+
+  window.addPlayer = () => K.modal(`<h2>Add a player</h2><p class="small soft mt4">They get an SMS with a link to pay their share</p>
+    <label class="field mt16"><span class="label">Phone number</span><span class="input-pre"><span>+254</span><input class="input" placeholder="7XX XXX XXX"></span></label>
+    <label class="field"><span class="label">Name</span><input class="input" placeholder="As the squad knows them"></label>
+    <p class="small soft mt12">Shares change to ${K.kes(Math.ceil(sub / (b.squad.length + 1)))} each. Players who already paid get the difference back</p>
+    <div class="row-flex mt16"><button class="btn btn-dark grow" data-close data-toast="Invite sent">Send invite</button><button class="btn btn-ghost" data-close>Cancel</button></div>`);
+  window.report = () => K.modal(`<h2>Report a problem</h2><p class="small soft mt4">We hold ${v.name}'s payment until an admin looks at it. You can report until ${K.endAt(b.at, b.hours + 0.5)}</p>
+    <div class="reasons mt16">${['Floodlights off or broken', 'Pitch was double-booked', 'Venue was closed', 'Pitch not as described', 'Something else'].map((r, i) => `<label><input type="radio" name="r" ${i === 0 ? 'checked' : ''}>${r}</label>`).join('')}</div>
+    <textarea class="textarea mt12" placeholder="What happened"></textarea>
+    <div class="row-flex mt16"><button class="btn btn-primary grow" data-close data-toast="Reported. An admin will call you">Send report</button><button class="btn btn-ghost" data-close>Cancel</button></div>`);
+  window.cancelIt = () => { const pct = K.refundPct(b.day * 24 + 2); K.modal(`<h2>Cancel this booking?</h2>
+    <div class="card card-p mt16" style="box-shadow:inset 0 0 0 1px var(--line-strong)"><div class="kv"><span class="k">Kick-off</span><span class="v">${K.dlabel(b.day)} ${b.at}</span></div><div class="kv"><span class="k">Refund</span><span class="v">${pct}% · ${K.kes(Math.round(share * pct / 100))}</span></div><div class="kv"><span class="k">Goes to</span><span class="v">${K.user(me).phone}</span></div></div>
+    <p class="small soft mt12">${isSplit ? 'Everyone in the squad who paid gets the same refund on their own M-Pesa. ' : ''}The service fee isn't refunded</p>
+    <div class="row-flex mt16"><button class="btn btn-danger grow" data-close data-toast="Booking cancelled">Cancel booking</button><button class="btn btn-ghost" data-close>Keep it</button></div>`); };
+  const st = document.getElementById('stars');
+  if (st) st.addEventListener('click', (e) => { const s = e.target.closest('button'); if (!s) return; [...st.children].forEach((x) => x.classList.toggle('on', +x.dataset.n <= +s.dataset.n)); });
+  K.dock('player', 'games');
+</script>
+</body>
+</html>

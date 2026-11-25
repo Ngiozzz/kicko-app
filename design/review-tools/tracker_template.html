@@ -1,0 +1,309 @@
+<title>Kicko pilot tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one working column. Summary first (overall bar, workstream tiles), then a filter bar and the items grouped by workstream. Kicko's own brand: paper, ink and brass. */
+:root {
+  --bg: #F7F4EF; --surface: #FDFBF7; --raised: #EFE9DF; --sunk: #E7E0D3;
+  --text: #1E2126; --soft: #5A5F66; --muted: #6E7279;
+  --line: rgba(30,33,38,.10); --line-strong: rgba(30,33,38,.18);
+  --brass: #C08A3E; --brass-ink: #8A5A14; --brass-soft: rgba(192,138,62,.16);
+  --good: #3C7A5C; --good-soft: rgba(60,122,92,.14);
+  --doing: #2F6690; --doing-soft: rgba(47,102,144,.13);
+  --skip: #7B7266;
+  --on-brass: #1E2126;
+  --serif: 'Fraunces', Georgia, serif; --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1E2126; --surface: #262A31; --raised: #2D323A; --sunk: #343A43;
+  --text: #EFE9DE; --soft: #B3AEA4; --muted: #9A968E;
+  --line: rgba(239,233,222,.10); --line-strong: rgba(239,233,222,.18);
+  --brass: #D9A857; --brass-ink: #E2B66B; --brass-soft: rgba(217,168,87,.16);
+  --good: #6FBE95; --good-soft: rgba(111,190,149,.14);
+  --doing: #7FB2DB; --doing-soft: rgba(127,178,219,.14); --skip: #9A968E; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1E2126; --surface: #262A31; --raised: #2D323A; --sunk: #343A43;
+  --text: #EFE9DE; --soft: #B3AEA4; --muted: #9A968E;
+  --line: rgba(239,233,222,.10); --line-strong: rgba(239,233,222,.18);
+  --brass: #D9A857; --brass-ink: #E2B66B; --brass-soft: rgba(217,168,87,.16);
+  --good: #6FBE95; --good-soft: rgba(111,190,149,.14);
+  --doing: #7FB2DB; --doing-soft: rgba(127,178,219,.14); --skip: #9A968E; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font: 400 14px/1.5 var(--sans); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 28px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; text-wrap: balance; }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; border-radius: 6px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Header */
+.head { display: grid; gap: 16px; }
+.eyebrow { font-size: 13px; color: var(--muted); }
+h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.05; }
+.overall { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; align-items: end; padding: 20px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.big { font: 600 44px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.big small { font: 400 15px var(--sans); color: var(--soft); margin-left: 6px; }
+.facts { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: var(--soft); text-align: right; justify-content: flex-end; }
+.facts b { display: block; font: 600 18px var(--sans); color: var(--text); font-variant-numeric: tabular-nums; }
+.bar { grid-column: 1 / -1; display: flex; height: 10px; border-radius: 5px; background: var(--sunk); overflow: hidden; }
+.bar i { display: block; height: 100%; transition: width 300ms ease; }
+.bar .d { background: var(--good); } .bar .g { background: var(--doing); } .bar .s { background: var(--skip); opacity: .5; }
+.legend { grid-column: 1 / -1; display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--soft); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; }
+.saving { font-size: 12px; color: var(--muted); min-height: 18px; }
+.saving.warn { color: var(--brass-ink); }
+
+/* Workstreams */
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.ws { text-align: left; border: 0; cursor: pointer; padding: 16px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); display: grid; gap: 8px; transition: box-shadow 160ms ease, background-color 160ms ease; }
+.ws:hover { background: var(--raised); }
+.ws.on { box-shadow: inset 0 0 0 2px var(--brass); }
+.ws-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ws h3 { font-size: 16px; }
+.pill { font: 500 11px var(--sans); padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: var(--raised); color: var(--soft); }
+.pill.yes { background: var(--brass-soft); color: var(--brass-ink); }
+.ws .what { font-size: 12.5px; color: var(--soft); line-height: 1.45; }
+.ws .mini { height: 6px; border-radius: 3px; background: var(--sunk); overflow: hidden; display: flex; }
+.ws .mini i { height: 100%; }
+.ws .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Filters */
+.filters { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.search { flex: 1 1 220px; min-width: 0; height: 38px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { height: 34px; padding: 0 12px; border-radius: 9px; border: 0; cursor: pointer; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--soft); font-size: 13px; font-weight: 500; }
+.chip.on { background: var(--text); color: var(--bg); box-shadow: none; }
+.sel { height: 34px; padding: 0 10px; border-radius: 9px; border: 0; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px; }
+.shown { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+/* Groups and items */
+.group { display: grid; gap: 10px; }
+.group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.group-head h2 { font-size: 22px; }
+.group-head span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.list { background: var(--surface); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
+.item { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 4px 14px; padding: 12px 14px; align-items: start; }
+.item + .item { border-top: 1px solid var(--line); }
+.code { font: 500 12px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--muted); padding-top: 2px; }
+.body { min-width: 0; display: grid; gap: 3px; }
+.screen { font-size: 12px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; }
+.tag.pilot { background: var(--brass-soft); color: var(--brass-ink); }
+.tag.agreed { background: var(--text); color: var(--bg); }
+.text { color: var(--text); }
+.item.done .text { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.item.skip .text { color: var(--muted); }
+.side { display: flex; gap: 6px; align-items: center; }
+.status { height: 32px; padding: 0 8px; border-radius: 8px; border: 0; font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--surface); }
+.status.todo { color: var(--soft); }
+.status.doing { background: var(--doing-soft); color: var(--doing); box-shadow: none; }
+.status.done { background: var(--good-soft); color: var(--good); box-shadow: none; }
+.status.skip { background: var(--raised); color: var(--skip); box-shadow: none; }
+.status:disabled { cursor: default; opacity: .9; }
+.note-btn { height: 32px; width: 32px; border-radius: 8px; border: 0; cursor: pointer; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.note-btn:hover { background: var(--raised); }
+.note-btn.has { color: var(--brass-ink); }
+.note-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.note { grid-column: 2 / -1; }
+.note textarea { width: 100%; min-height: 64px; padding: 8px 10px; border-radius: 8px; border: 0; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line-strong); resize: vertical; font-size: 13px; }
+.note p { margin: 2px 0 0; font-size: 13px; color: var(--soft); white-space: pre-wrap; }
+.empty { padding: 28px; text-align: center; color: var(--soft); }
+details.keeps { background: var(--surface); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); padding: 14px 16px; }
+details.keeps summary { cursor: pointer; font: 600 16px var(--serif); }
+details.keeps ul { margin: 10px 0 0; padding-left: 18px; color: var(--soft); display: grid; gap: 6px; }
+details.keeps li span { font: 500 12px ui-monospace, Menlo, monospace; color: var(--muted); margin-right: 6px; }
+.foot { font-size: 12.5px; color: var(--muted); }
+@media (max-width: 560px) {
+  .overall { grid-template-columns: minmax(0, 1fr); }
+  .facts { justify-content: flex-start; text-align: left; }
+  .item { grid-template-columns: minmax(0, 1fr) auto; }
+  .code { grid-column: 1 / -1; padding: 0; }
+  .note { grid-column: 1 / -1; }
+  .shown { margin-left: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <div><p class="eyebrow">From the review of kicko-app.co.ke on 25 November 2026 · target launch 9 December</p>
+      <h1>Kicko pilot tracker</h1></div>
+    <div class="overall" id="overall"></div>
+  </header>
+
+  <section><div class="ws-grid" id="wsgrid"></div></section>
+
+  <div class="filters" id="filters">
+    <input class="search" id="q" type="search" placeholder="Search items, screens or codes" aria-label="Search">
+    <div class="chips" id="stchips"></div>
+    <select class="sel" id="role" aria-label="Role"><option value="">All roles</option><option>Public</option><option>Player</option><option>Owner</option><option>Manager</option><option>Admin</option><option>You</option></select>
+    <button class="chip" id="pilotonly" type="button">Pilot only</button>
+    <span class="shown" id="shown"></span>
+  </div>
+
+  <main id="groups" style="display:grid;gap:28px"></main>
+
+  <details class="keeps" id="keeps"><summary>Working well, keep as it is</summary><ul id="keeplist"></ul></details>
+  <p class="foot">Statuses and notes are saved for everyone who opens this page. Claude reads the same list, so tell Claude to update an item and it changes here too. Item codes match the PDF report and design/review-notes.md.</p>
+</div>
+
+<script id="kdata" type="application/json">__DATA__</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('kdata').textContent);
+  const ITEMS = D.items, WS = D.ws;
+  const byCode = Object.fromEntries(ITEMS.map(i => [i.code, i]));
+  const state = {}; // code -> {status, note}
+  ITEMS.forEach(i => { state[i.code] = { status: 'todo', note: '' }; });
+  const LABEL = { todo: 'To do', doing: 'Doing', done: 'Done', skip: 'Skip' };
+  const f = { q: '', status: '', role: '', ws: '', pilot: false };
+  let db = null, canWrite = true, openNotes = new Set();
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const noteIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>';
+
+  function tally(list) {
+    const t = { todo: 0, doing: 0, done: 0, skip: 0 };
+    list.forEach(i => t[state[i.code].status]++);
+    return t;
+  }
+  function pct(n, d) { return d ? (n / d) * 100 : 0; }
+
+  function renderOverall() {
+    const t = tally(ITEMS), n = ITEMS.length;
+    const pilot = ITEMS.filter(i => i.pilot), tp = tally(pilot);
+    const left = n - t.done - t.skip;
+    $('overall').innerHTML = `
+      <div><div class="big num">${t.done}<small>of ${n} done</small></div></div>
+      <div class="facts"><div><b>${t.doing}</b>in progress</div><div><b>${left}</b>left</div><div><b>${tp.done}/${pilot.length}</b>pilot items done</div></div>
+      <div class="bar" role="img" aria-label="${t.done} done, ${t.doing} in progress, ${t.skip} skipped of ${n}"><i class="d" style="width:${pct(t.done, n)}%"></i><i class="g" style="width:${pct(t.doing, n)}%"></i><i class="s" style="width:${pct(t.skip, n)}%"></i></div>
+      <div class="legend"><span><i style="background:var(--good)"></i>Done</span><span><i style="background:var(--doing)"></i>Doing</span><span><i style="background:var(--skip);opacity:.5"></i>Skipped</span><span><i style="background:var(--sunk)"></i>To do</span><span class="saving" id="saving"></span></div>`;
+  }
+
+  function renderWS() {
+    $('wsgrid').innerHTML = WS.map(w => {
+      const list = ITEMS.filter(i => i.ws === w.id), t = tally(list), n = list.length;
+      return `<button class="ws${f.ws === w.id ? ' on' : ''}" data-ws="${w.id}" type="button" aria-pressed="${f.ws === w.id}">
+        <div class="ws-top"><h3>${esc(w.name)}</h3><span class="pill${w.pilot === 'Yes' ? ' yes' : ''}">${w.pilot === 'Yes' ? 'Pilot' : w.pilot === 'After' ? 'After pilot' : 'Pilot: ' + w.pilot.toLowerCase()}</span></div>
+        <div class="what">${esc(w.what)}</div>
+        <div class="mini"><i style="width:${pct(t.done, n)}%;background:var(--good)"></i><i style="width:${pct(t.doing, n)}%;background:var(--doing)"></i></div>
+        <div class="meta"><span>${t.done} of ${n} done${t.doing ? ' · ' + t.doing + ' doing' : ''}</span><span>${esc(w.size)}</span></div></button>`;
+    }).join('');
+  }
+
+  function renderChips() {
+    const opts = [['', 'All'], ['todo', 'To do'], ['doing', 'Doing'], ['done', 'Done'], ['skip', 'Skipped']];
+    $('stchips').innerHTML = opts.map(([v, l]) => `<button class="chip${f.status === v ? ' on' : ''}" data-st="${v}" type="button">${l}</button>`).join('');
+    $('pilotonly').classList.toggle('on', f.pilot);
+  }
+
+  function visible() {
+    const q = f.q.trim().toLowerCase();
+    return ITEMS.filter(i => (!f.status || state[i.code].status === f.status) && (!f.role || i.role === f.role) && (!f.ws || i.ws === f.ws) && (!f.pilot || i.pilot) &&
+      (!q || (i.code + ' ' + i.screen + ' ' + i.text + ' ' + state[i.code].note).toLowerCase().includes(q)));
+  }
+
+  function itemHTML(i) {
+    const s = state[i.code];
+    const ro = !canWrite || !db;
+    return `<div class="item ${s.status}" data-code="${esc(i.code)}">
+      <span class="code">${esc(i.code)}</span>
+      <div class="body"><span class="screen">${esc(i.screen)}${i.pilot ? '<span class="tag pilot">Pilot</span>' : ''}${i.agreed ? '<span class="tag agreed">Agreed</span>' : ''}</span>
+        <span class="text">${esc(i.text)}</span></div>
+      <div class="side"><select class="status ${s.status}" aria-label="Status of ${esc(i.code)}"${ro ? ' disabled' : ''}>${Object.entries(LABEL).map(([v, l]) => `<option value="${v}"${v === s.status ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <button class="note-btn${s.note ? ' has' : ''}" type="button" aria-label="Note for ${esc(i.code)}" aria-expanded="${openNotes.has(i.code)}">${noteIcon}</button></div>
+      ${openNotes.has(i.code) ? `<div class="note">${ro ? `<p>${esc(s.note || 'No note yet')}</p>` : `<textarea aria-label="Note for ${esc(i.code)}" placeholder="What was done, what's blocking, decisions">${esc(s.note)}</textarea>`}</div>` : (s.note ? `<div class="note"><p>${esc(s.note)}</p></div>` : '')}
+    </div>`;
+  }
+
+  function renderList() {
+    const vis = visible();
+    $('shown').textContent = `${vis.length} of ${ITEMS.length} items shown`;
+    if (!vis.length) { $('groups').innerHTML = '<div class="list empty">Nothing matches these filters.</div>'; return; }
+    $('groups').innerHTML = WS.filter(w => vis.some(i => i.ws === w.id)).map(w => {
+      const list = vis.filter(i => i.ws === w.id), all = ITEMS.filter(i => i.ws === w.id), t = tally(all);
+      return `<section class="group" id="g-${w.id}"><div class="group-head"><h2>${esc(w.name)}</h2><span>${t.done} of ${all.length} done · ${esc(w.size)}</span></div>
+        <div class="list">${list.map(itemHTML).join('')}</div></section>`;
+    }).join('');
+  }
+
+  function renderAll() { renderOverall(); renderWS(); renderChips(); renderList(); }
+
+  function updateItem(code) {
+    const row = document.querySelector(`.item[data-code="${CSS.escape(code)}"]`);
+    if (!row) return;
+    const ta = row.querySelector('textarea');
+    if (ta && document.activeElement === ta) { // keep typing undisturbed, update status only
+      const s = state[code]; row.className = 'item ' + s.status;
+      const sel = row.querySelector('select'); sel.value = s.status; sel.className = 'status ' + s.status;
+      return;
+    }
+    row.outerHTML = itemHTML(byCode[code]);
+  }
+
+  function setSaving(msg, warn) { const el = $('saving'); if (el) { el.textContent = msg; el.classList.toggle('warn', !!warn); } }
+
+  const chains = {};
+  function save(code) {
+    if (!db) return;
+    const s = state[code];
+    const body = { status: s.status, note: s.note, updatedAt: new Date().toISOString() };
+    setSaving('Saving…');
+    chains[code] = (chains[code] || Promise.resolve()).then(() => db.collection('items').doc(code).set(body))
+      .then(() => setSaving('Saved'))
+      .catch(e => {
+        if (e && e.code === 'invalid_argument') { canWrite = false; setSaving('You can view this tracker but not change it.', true); renderList(); }
+        else setSaving('Couldn’t save that change. Check your connection and try again.', true);
+      });
+  }
+
+  // events
+  document.addEventListener('change', e => {
+    const sel = e.target.closest('select.status');
+    if (sel) { const code = sel.closest('.item').dataset.code; state[code].status = sel.value; save(code); updateItem(code); renderOverall(); renderWS(); setSaving('Saving…'); }
+  });
+  let noteTimer = {};
+  document.addEventListener('input', e => {
+    if (e.target.id === 'q') { f.q = e.target.value; renderList(); return; }
+    const ta = e.target.closest('.note textarea');
+    if (ta) { const code = ta.closest('.item').dataset.code; state[code].note = ta.value; clearTimeout(noteTimer[code]); noteTimer[code] = setTimeout(() => save(code), 800); }
+  });
+  document.addEventListener('click', e => {
+    const w = e.target.closest('[data-ws]');
+    if (w) { f.ws = f.ws === w.dataset.ws ? '' : w.dataset.ws; renderWS(); renderList(); document.getElementById('filters').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const c = e.target.closest('[data-st]');
+    if (c) { f.status = c.dataset.st; renderChips(); renderList(); return; }
+    if (e.target.closest('#pilotonly')) { f.pilot = !f.pilot; renderChips(); renderList(); return; }
+    const nb = e.target.closest('.note-btn');
+    if (nb) { const code = nb.closest('.item').dataset.code; openNotes.has(code) ? openNotes.delete(code) : openNotes.add(code); updateItem(code);
+      const ta = document.querySelector(`.item[data-code="${CSS.escape(code)}"] textarea`); if (ta) ta.focus(); }
+  });
+  $('role').addEventListener('change', e => { f.role = e.target.value; renderList(); });
+
+  $('keeplist').innerHTML = D.keeps.map(k => `<li><span>${esc(k.code)}</span>${esc(k.screen)}: ${esc(k.text)}</li>`).join('');
+  renderAll();
+  setSaving('Connecting…');
+
+  // storage
+  (async () => {
+    const api = window.claude && window.claude.use ? await window.claude.use('db') : null;
+    if (!api) { setSaving('Statuses can’t be saved in this view, so everything shows as To do.', true); renderList(); return; }
+    db = api; renderList();
+    const timer = setTimeout(() => setSaving('Can’t reach saved statuses yet. What you see may be out of date.', true), 10000);
+    db.collection('items').onSnapshot(snap => {
+      if (!snap.metadata.fromCache) { clearTimeout(timer); if (!snap.metadata.hasPendingWrites) setSaving('Up to date'); }
+      snap.docChanges().forEach(ch => {
+        const code = ch.doc.id; if (!state[code]) return;
+        if (ch.type === 'removed') state[code] = { status: 'todo', note: '' };
+        else { const d = ch.doc.data() || {}; state[code] = { status: LABEL[d.status] ? d.status : 'todo', note: typeof d.note === 'string' ? d.note : '' }; }
+        updateItem(code);
+      });
+      renderOverall(); renderWS();
+    }, err => { clearTimeout(timer); setSaving('Saved statuses are unavailable right now.', true); });
+  })();
+})();
+</script>

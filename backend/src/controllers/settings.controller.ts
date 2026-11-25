@@ -1,9 +1,6 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
-import { getPlatformSettings, invalidateSettingsCache } from "../services/settings.service.js";
-
-const SETTINGS_COLUMNS =
-  "service_fee_tiers, refund_tiers, walk_in_refund_pct, session_join_window_minutes, session_pay_window_minutes, session_decision_grace_minutes, session_max_per_side, updated_at";
+import { getPlatformSettings, invalidateSettingsCache, SETTINGS_COLUMNS } from "../services/settings.service.js";
 
 /** Any authenticated user can read these — players need them for live fee/refund previews, not just admins. */
 export async function getSettings(req: Request, res: Response) {
@@ -42,6 +39,19 @@ export async function updateSettings(req: Request, res: Response) {
     if (typeof value !== "number" || value <= 0) return res.status(400).json({ error: `${key} must be a positive number.` });
   }
 
+  // Match-code windows are optional in the body so older admin screens that
+  // don't send them keep working; when sent, 0–240 minutes (DB checks too).
+  const matchCodeFields: Record<string, number> = {};
+  for (const key of ["match_code_show_before_minutes", "match_code_entry_after_minutes", "payout_hold_minutes"] as const) {
+    const value = req.body[key];
+    if (value === undefined) continue;
+    const min = key === "match_code_entry_after_minutes" ? 5 : 0;
+    if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > 240) {
+      return res.status(400).json({ error: `${key} must be a whole number of minutes between ${min} and 240.` });
+    }
+    matchCodeFields[key] = value;
+  }
+
   const { data, error } = await supabase
     .from("platform_settings")
     .update({
@@ -52,6 +62,7 @@ export async function updateSettings(req: Request, res: Response) {
       session_pay_window_minutes,
       session_decision_grace_minutes,
       session_max_per_side,
+      ...matchCodeFields,
       updated_by: req.user!.id,
     })
     .eq("id", true)

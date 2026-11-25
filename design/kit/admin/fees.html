@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service fees · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>.tier { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; } .tier + .tier { margin-top: 8px; }</style>
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const T = K.D.settings.feeTiers;
+  const label = (t, i) => i === 0 ? 'KES 1' : 'KES ' + K.n(T[i - 1].max + 0.01);
+  document.getElementById('page').innerHTML = `
+  <div class="grid-2">
+    <div class="card card-p"><h2>Fee per payment</h2><p class="small soft mt4">Players pay this on top of the pitch price, on every payment. On a split, each player pays the fee for their own share</p>
+      <div class="tier mt16 small muted"><span>Payment from</span><span>Fee</span><span></span></div>
+      ${T.map((t, i) => `<div class="tier"><div class="input-pre"><span>${label(t, i).split(' ')[0]}</span><input class="input num" value="${label(t, i).split(' ')[1]}${t.max ? ' – ' + K.n(t.max) : ' and up'}"></div><div class="input-pre"><span>KES</span><input class="input num" value="${t.fee}"></div><button class="icon-btn" aria-label="Remove">${K.icon('trash', 'sm')}</button></div>`).join('')}
+      <button class="btn btn-ghost btn-sm mt12">${K.icon('plus', 'sm')}Add a band</button>
+      <div class="row-flex mt24"><button class="btn btn-dark" data-toast="Saved. Applies to new bookings">Save</button><span class="small soft">Only new bookings use the new fees</span></div></div>
+    <div class="card card-p"><h2>What players see</h2><div class="mt12">
+      ${[['Squad share, Twin Turf peak', 250], ['Open-game place, Destiny', 455], ['Whole pitch, Triple 7 off-peak', 2000], ['Whole pitch, Destiny 2 hrs', 14000]].map(([t, a]) => `<div class="kv"><span class="k">${t}<br><span class="tiny muted">${K.kes(a)}</span></span><span class="v">+ ${K.kes(K.fee(a))}</span></div>`).join('')}</div></div>
+  </div>`;
+  K.admin('fees', { title: 'Service fees' });
+</script>
+</body>
+</html>

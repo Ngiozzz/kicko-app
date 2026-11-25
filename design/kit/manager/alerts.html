@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notifications · Kicko for venues · manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>.item .t { white-space: normal; } .unread .t::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 8px; vertical-align: middle; }</style>
+</head>
+<body data-role="manager">
+<main class="wrap page" id="app" style="max-width:720px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const ROLE = document.body.dataset.role || 'owner';
+  const items = [
+    [0, '17:33', 'send', 'KES 3,000 sent to 0722 418 903 for Pitch B, 17:00', 'payments.html', ROLE === 'owner'],
+    [0, '16:12', 'calendar', 'Collins Wekesa booked Pitch B tonight at 19:00', 'bookings.html', true],
+    [0, '11:40', 'calendar', 'Felix Odhiambo booked Pitch A tonight, 20:00 for 2 hours', 'bookings.html', true],
+    [-1, '21:31', 'alert', 'No code entered for Pitch A, 19:00. Did Paul Kimani’s game happen?', 'payments.html#held', ROLE === 'owner'],
+    [-1, '20:41', 'flag', 'Victor Mutiso reported a problem with Pitch B, 20:00', 'payments.html#held', ROLE === 'owner'],
+    [-3, '09:15', 'star', 'Brian Otieno left a 5-star review', 'reviews.html', ROLE === 'owner']
+  ].filter((x) => x[5]);
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="home.html">${K.icon('chevL', 'sm')}Home</a>
+  <header class="top"><div><p class="over">${items.filter((x) => x[0] === 0).length} today</p><h1>Notifications</h1></div><button class="btn btn-ghost btn-sm" data-toast="All marked as read">Mark all read</button></header>
+  <div class="list mt24">${items.map(([d, at, ic, t, h]) => `<a class="item${d === 0 ? ' unread' : ''}" href="${h}"><span class="av">${K.icon(ic, 'sm')}</span><span class="grow"><span class="t">${t}</span><span class="m">${K.dlabel(d)} · ${at}</span></span></a>`).join('')}</div>`;
+  K.dock(ROLE, '');
+</script>
+</body>
+</html>

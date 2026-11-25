@@ -3,6 +3,7 @@ import { Link, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, PaymentsOverview } from '../../../src/lib/adminApi';
+import { HeldPayouts } from '../../../src/components/admin/HeldPayouts';
 
 function StatCard({ label, value, sub, href, priority }: { label: string; value: string; sub?: string; href?: string; priority?: boolean }) {
   const content = (
@@ -73,12 +74,14 @@ export default function AdminPayments() {
           <StatCard
             label="Needs attention"
             value={String(overview.needsAttention)}
-            sub="Failed payouts + refunds awaiting follow-up →"
+            sub="Held or failed payouts + refunds awaiting follow-up →"
             href="/admin-dashboard/payments/transactions?filter=attention"
             priority
           />
         </View>
       )}
+
+      <HeldPayouts />
 
       <Text style={styles.secTitle}>Go to</Text>
 

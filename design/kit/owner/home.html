@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<link rel="stylesheet" href="../css/board.css">
+<style>
+  .nextup { display: grid; grid-template-columns: 200px minmax(0, 1fr); overflow: hidden; }
+  .nextup .pitch { border-radius: 0; height: 100%; min-height: 148px; }
+  @media (max-width: 640px) { .nextup { grid-template-columns: minmax(0, 1fr); } .nextup .pitch { height: 110px; min-height: 0; } }
+  @media (max-width: 860px) { .grid-2 > aside { order: -1; } }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script src="../js/board.js"></script>
+<script>
+  const me = K.me('owner'), v = K.D.venues.find((x) => x.owner === me);
+  const today = K.D.bookings.filter((b) => b.venue === v.id && b.day === 0);
+  const held = K.D.bookings.filter((b) => b.venue === v.id && b.status === 'held');
+  const next = K.booking('KB-3143'), nb = K.pitchOf(v, next.pitch);
+  const todayGross = today.reduce((a, b) => a + K.sub(b), 0);
+  document.getElementById('app').innerHTML = `
+  ${K.topbar('owner', { over: K.dmon(0) + ' · ' + v.area, title: v.name })}
+  <div class="stats mt24 enter">
+    <div class="stat"><p class="k">Today</p><p class="v">${today.length}</p><p class="c">bookings on ${v.pitches.length} pitches</p></div>
+    <div class="stat"><p class="k">Today's pitch money</p><p class="v">${K.n(todayGross)}</p><p class="c">KES, before payouts</p></div>
+    <div class="stat"><p class="k">Paid to you this week</p><p class="v">${K.n(38600)}</p><p class="c">+${K.n(6200)} vs last week</p></div>
+    <div class="stat"><p class="k">Held for review</p><p class="v" style="color:var(--bad)">${K.n(held.reduce((a, b) => a + K.sub(b), 0))}</p><p class="c">${held.length} bookings · <a class="link" href="payments.html">see why</a></p></div>
+  </div>
+  <div class="grid-2 mt24">
+    <section>
+      <div class="sec-head"><h2>Tonight on the pitches</h2><a href="bookings.html">Full day</a></div>
+      <div id="board"></div>
+    </section>
+    <aside class="stack">
+      <div class="card nextup float"><div class="pitch">${K.pitch({ size: nb.size, mark: [300, 110] })}<span class="badge">${nb.name}</span></div>
+        <div class="card-p"><p class="over">Next up · ${next.at}</p><p class="mt4" style="font:600 26px/1 var(--cond)">${K.name(next.by)}</p><p class="small soft mt4">${next.type === 'solo' ? 'Booked alone' : 'Squad booking'} · ${K.kes(K.sub(next))}</p>
+          <a class="btn btn-primary btn-sm mt12" href="code.html">${K.icon('key', 'sm')}Enter their match code</a></div></div>
+      ${held.map((b) => `<a class="card card-pad row-flex" style="align-items:flex-start;box-shadow:inset 0 0 0 1px var(--line),inset 4px 0 0 var(--bad)" href="payments.html#held">
+        <span class="grow"><span class="status s-bad">${b.holdReason === 'reported' ? 'Player reported a problem' : 'No match code entered'}</span>
+        <span style="display:block;font-weight:500" class="mt4">${K.pitchOf(v, b.pitch).name} · ${K.dlabel(b.day)} ${b.at} · ${K.kes(K.sub(b))}</span>
+        <span class="small soft" style="display:block">${b.holdReason === 'reported' ? '“' + b.report + '”' : 'The code wasn’t typed in within 30 minutes of kick-off. Kicko will check with you before paying'}</span></span>${K.icon('chevR', 'chev')}</a>`).join('')}
+      <div class="card card-p"><h2>Quick actions</h2><div class="grid-2e mt12">
+        <button class="btn btn-ghost btn-sm" onclick="walkIn()">${K.icon('plus', 'sm')}Walk-in</button><button class="btn btn-ghost btn-sm" onclick="block()">${K.icon('lock', 'sm')}Block time</button>
+        <a class="btn btn-ghost btn-sm" href="venue.html?v=${v.id}">${K.icon('pitch', 'sm')}Venue page</a><a class="btn btn-ghost btn-sm" href="managers.html">${K.icon('users', 'sm')}Managers</a></div></div>
+    </aside>
+  </div>`;
+  KB.board(document.getElementById('board'), v, 0, { from: 16 });
+  window.walkIn = KB.walkIn; window.block = KB.block;
+  K.dock('owner', 'home');
+</script>
+</body>
+</html>

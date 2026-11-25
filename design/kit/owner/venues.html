@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Venues · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const me = K.me('owner');
+  const mine = K.D.venues.filter((v) => v.owner === me);
+  document.getElementById('app').innerHTML = `
+  ${K.topbar('owner', { over: mine.length + ' venue', title: 'Venues' })}
+  <div class="grid-3 mt24 enter">
+    ${mine.map((v) => `<div>${K.vcard(v, 'venue.html?v=' + v.id)}<div class="row-flex mt8"><span class="status s-good">Live on Kicko</span><span class="grow"></span><a class="link" href="venue-edit.html?v=${v.id}">Edit</a></div></div>`).join('')}
+    <a href="venue-edit.html?new=1" class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:300px;box-shadow:inset 0 0 0 1.5px var(--line-strong);background:transparent;border-radius:16px">
+      <span class="icon-btn">${K.icon('plus')}</span><b style="font-weight:500">Add a venue</b><span class="small soft" style="max-width:220px;text-align:center">Another site, or a new pitch at a different address</span></a>
+  </div>
+  <section class="sec"><h2>Pitches at ${mine[0].name}</h2><p class="small soft mt4">To add a pitch at the same address, edit the venue</p>
+    <div class="list mt12">${mine[0].pitches.map((p) => `<div class="item">${K.icon('pitch')}<span class="grow"><span class="t">${p.name}</span><span class="m">${p.size} · ${mine[0].surface}</span></span><span class="status s-good">Bookable</span></div>`).join('')}</div></section>`;
+  K.dock('owner', 'venues');
+</script>
+</body>
+</html>

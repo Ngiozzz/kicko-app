@@ -20,7 +20,11 @@ export type NotificationType =
   | "venue_photo_assist_requested"
   | "venue_photos_updated"
   | "admin_approval_requested"
-  | "admin_approved";
+  | "admin_approved"
+  | "match_code_ready"
+  | "game_checked_in"
+  | "payout_held"
+  | "game_refunded";
 
 /**
  * Inserts one notification row. Called directly from whatever controller

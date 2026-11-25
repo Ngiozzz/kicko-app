@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Teams · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .crest { width: 56px; height: 64px; flex: none; display: grid; place-items: center; border-radius: 12px 12px 28px 28px; background: var(--accent); color: #fff; font: 600 24px/1 var(--cond); }
+  .crest.ink { background: var(--ink); }
+  .tcard { display: flex; gap: 16px; align-items: center; padding: 20px; }
+  .rec { display: flex; gap: 16px; margin-top: 8px; }
+  .rec div { text-align: center; } .rec .fig { font-size: 24px; display: block; } .rec span.k { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app" style="max-width:860px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const me = K.me('player');
+  const card = (t, i) => `<a class="card tcard" href="team.html?id=${t.id}"><span class="crest${i ? ' ink' : ''}">${t.short}</span>
+    <div class="grow"><p style="font:600 26px/1 var(--cond)">${t.name}</p><p class="small soft mt4">${t.members.length} players · plays at ${K.venue(t.home).name}${t.captain === me ? ' · you captain' : ''}</p></div>
+    <div class="rec">${[['P', t.record.p], ['W', t.record.w], ['D', t.record.d], ['L', t.record.l]].map(([k, n]) => `<div><span class="fig">${n}</span><span class="k">${k}</span></div>`).join('')}</div></a>`;
+  document.getElementById('app').innerHTML = `
+    ${K.topbar('player', { over: 'Squads you play with', title: 'Teams' })}
+    <div class="row-flex mt24"><button class="btn btn-primary" onclick="newTeam()">${K.icon('plus')}New team</button><button class="btn btn-ghost" onclick="joinTeam()">Join with a code</button></div>
+    <div class="stack mt24 enter">${K.D.teams.map(card).join('')}</div>
+    <section class="sec"><h2>Why a team</h2><p class="soft small mt8">Book with the whole squad in one tap, split the pitch automatically and enter tournaments under one name.</p></section>`;
+  window.newTeam = () => K.modal(`<h2>New team</h2><label class="field mt16"><span class="label">Team name</span><input class="input" placeholder="Syokimau Rangers"></label>
+    <label class="field"><span class="label">Short name</span><input class="input" maxlength="3" placeholder="SR"><span class="hint">2 or 3 letters for the crest</span></label>
+    <label class="field"><span class="label">Home pitch</span><select class="select">${K.D.venues.map((v) => `<option>${v.name}</option>`).join('')}</select></label>
+    <div class="row-flex mt16"><button class="btn btn-primary grow" data-close data-toast="Team created">Create team</button><button class="btn btn-ghost" data-close>Cancel</button></div>`);
+  window.joinTeam = () => K.modal(`<h2>Join a team</h2><p class="small soft mt4">Ask the captain for the 6-letter code</p><input class="input mt16 num" placeholder="RNG-4X2" style="font:600 24px/1 var(--cond);height:56px;text-align:center"><button class="btn btn-dark btn-block mt16" data-close data-toast="Request sent to the captain">Ask to join</button>`);
+  K.dock('player', 'teams');
+</script>
+</body>
+</html>

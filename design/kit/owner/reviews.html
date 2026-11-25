@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reviews · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .dist { display: grid; grid-template-columns: 16px minmax(0, 1fr) 24px; gap: 8px; align-items: center; font-size: 13px; }
+  .dist + .dist { margin-top: 6px; }
+  .rev { padding: 20px; } .rev + .rev { border-top: 1px solid var(--line); }
+  .rv { grid-template-columns: 300px minmax(0, 1fr); } @media (max-width: 860px) { .rv { grid-template-columns: minmax(0, 1fr); } }
+  .reply { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--raised); font-size: 14px; }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const v = K.venue(K.qs('v') || 'twin-turf');
+  const revs = K.D.reviews.filter((r) => r.venue === v.id);
+  const dist = [[5, 10], [4, 6], [3, 1], [2, 1], [1, 0]];
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="venue.html?v=${v.id}">${K.icon('chevL', 'sm')}${v.name}</a>
+  <header class="top"><div><p class="over">${v.name}</p><h1>Reviews</h1></div></header>
+  <div class="grid-2 mt24 rv">
+    <aside class="card card-p" style="align-self:start"><p class="fig fig-xl">${v.rating.toFixed(1)}</p><p class="small soft mt4">from ${v.reviews} players</p>
+      <div class="mt16">${dist.map(([s, n]) => `<div class="dist"><span class="num">${s}</span><div class="meter"><i style="width:${(n / v.reviews) * 100}%"></i></div><span class="num muted right">${n}</span></div>`).join('')}</div></aside>
+    <section class="card" style="padding:0">${revs.map((r, i) => `<div class="rev"><div class="row-flex">${K.av(r.by)}<span class="grow"><b style="font-weight:500">${K.short(r.by)}</b> <span class="tiny muted">· ${K.dlabel(r.day)}</span></span><span class="row-flex small" style="gap:2px">${K.icon('star', 'sm')}${r.stars}</span></div>
+      <p class="soft mt8">${r.text}</p>
+      ${i === 1 ? `<div class="reply"><p class="tiny muted">Your reply</p><p class="mt4">Thanks Amina. We've marked 10 more parking spots on the side road from this week.</p></div>` : `<button class="btn btn-ghost btn-xs mt12" onclick="reply('${K.first(r.by)}')">Reply</button>`}</div>`).join('')}</section>
+  </div>`;
+  window.reply = (n) => K.modal(`<h2>Reply to ${n}</h2><p class="small soft mt4">Everyone can see your reply on the venue page</p><textarea class="textarea mt16"></textarea><div class="row-flex mt16"><button class="btn btn-dark grow" data-close data-toast="Reply posted">Post reply</button><button class="btn btn-ghost" data-close>Cancel</button></div>`);
+  K.dock('owner', 'venues');
+</script>
+</body>
+</html>

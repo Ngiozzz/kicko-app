@@ -1,0 +1,320 @@
+<title>Kicko motion ideas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: a grid of demo cards, each a small stage showing one animation in Kicko's own look, with where it goes and a Replay button. */
+:root {
+  --bg: #F7F4EF; --surface: #FDFBF7; --stage: #EAE3D7; --raised: #E0D7C8;
+  --text: #1E2126; --soft: #5A5F66; --line: rgba(30,33,38,.12);
+  --brass: #C08A3E; --brass-ink: #8A5A14; --on-brass: #1E2126;
+  --good: #3C7A5C; --turf: #2F6B3F; --turf2: #2A613A;
+  --serif: 'Fraunces', Georgia, serif; --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ease: cubic-bezier(.22,1,.36,1);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1E2126; --surface: #262A31; --stage: #2D323A; --raised: #343A43;
+  --text: #EFE9DE; --soft: #B3AEA4; --line: rgba(239,233,222,.12);
+  --brass: #D9A857; --brass-ink: #E2B66B; --good: #6FBE95; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1E2126; --surface: #262A31; --stage: #2D323A; --raised: #343A43;
+  --text: #EFE9DE; --soft: #B3AEA4; --line: rgba(239,233,222,.12);
+  --brass: #D9A857; --brass-ink: #E2B66B; --good: #6FBE95; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font: 400 14px/1.5 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 24px; }
+h1, h2 { font-family: var(--serif); font-weight: 600; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(28px, 5vw, 40px); }
+.lead { color: var(--soft); max-width: 62ch; margin: 6px 0 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.card { background: var(--surface); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); display: grid; grid-template-rows: auto 1fr; overflow: hidden; }
+.stage { height: 230px; background: var(--stage); position: relative; display: grid; place-items: center; overflow: hidden; }
+.info { padding: 14px 16px 16px; display: grid; gap: 6px; align-content: start; }
+.info h2 { font-size: 17px; }
+.where { font-size: 12px; font-weight: 600; color: var(--brass-ink); }
+.info p { margin: 0; color: var(--soft); font-size: 13px; }
+.row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.replay { height: 32px; padding: 0 12px; border-radius: 8px; border: 0; cursor: pointer; background: var(--raised); color: var(--text); font: 500 13px var(--sans); }
+.replay:hover { background: var(--brass); color: var(--on-brass); }
+.why { font-size: 12px; color: var(--soft); }
+button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+/* 1 Match code */
+.code { display: flex; gap: 6px; }
+.code span { width: 38px; height: 50px; border-radius: 8px; background: var(--text); color: var(--bg); display: grid; place-items: center; font: 600 28px var(--serif); font-variant-numeric: tabular-nums; transform-origin: 50% 0; }
+.play .code span { animation: flip 520ms var(--ease) both; }
+.play .code span:nth-child(2) { animation-delay: 90ms } .play .code span:nth-child(3) { animation-delay: 180ms } .play .code span:nth-child(4) { animation-delay: 270ms } .play .code span:nth-child(5) { animation-delay: 360ms } .play .code span:nth-child(6) { animation-delay: 450ms }
+@keyframes flip { from { transform: rotateX(90deg); opacity: 0 } to { transform: none; opacity: 1 } }
+.code-cap { position: absolute; bottom: 22px; font-size: 12px; color: var(--soft); }
+
+/* 2 Squad paid */
+.squad { width: 260px; display: grid; gap: 12px; }
+.faces { display: flex; }
+.faces i { width: 30px; height: 30px; border-radius: 50%; margin-left: -6px; background: var(--raised); box-shadow: 0 0 0 2px var(--stage); display: grid; place-items: center; font: 600 11px var(--sans); font-style: normal; color: var(--soft); transition: background-color 300ms var(--ease), color 300ms var(--ease); }
+.faces i:first-child { margin-left: 0; }
+.faces i.paid { background: var(--brass); color: var(--on-brass); }
+.meter { height: 8px; border-radius: 4px; background: var(--raised); overflow: hidden; }
+.meter b { display: block; height: 100%; width: 0; background: var(--brass); transition: width 400ms var(--ease); }
+.squad-row { display: flex; justify-content: space-between; font-size: 13px; }
+.squad-row strong { font: 600 20px var(--serif); font-variant-numeric: tabular-nums; }
+
+/* 3 Pitch lines draw */
+.pitch { width: 92%; height: 82%; border-radius: 10px; background: repeating-linear-gradient(90deg, var(--turf) 0 28px, var(--turf2) 28px 56px); display: grid; place-items: center; }
+.pitch svg { width: 100%; height: 100%; }
+.pitch path, .pitch circle, .pitch rect { fill: none; stroke: rgba(255,255,255,.88); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.play .pitch path, .play .pitch circle, .play .pitch rect { animation: draw 1200ms var(--ease) both; }
+.play .pitch .l2 { animation-delay: 250ms } .play .pitch .l3 { animation-delay: 450ms }
+@keyframes draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+.ball { fill: #fff !important; stroke: none !important; }
+.play .ball { animation: roll 1600ms var(--ease) 700ms both; }
+@keyframes roll { from { transform: translateX(-150px); opacity: 0 } 20% { opacity: 1 } to { transform: none } }
+
+/* 4 Price count */
+.slots { display: grid; grid-template-columns: repeat(4, 52px); gap: 6px; }
+.slots span { height: 36px; border-radius: 8px; display: grid; place-items: center; font: 600 13px var(--sans); background: var(--raised); color: var(--soft); transition: background-color 200ms var(--ease), color 200ms var(--ease), transform 160ms var(--ease); }
+.slots span.on { background: var(--brass); color: var(--on-brass); transform: scale(1.04); }
+.price { margin-top: 16px; display: flex; justify-content: space-between; width: 226px; font-size: 13px; color: var(--soft); align-items: baseline; }
+.price strong { font: 600 24px var(--serif); color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* 5 M-Pesa paying */
+.phone { width: 120px; height: 190px; border-radius: 20px; background: var(--text); padding: 10px; }
+.screen { height: 100%; border-radius: 12px; background: var(--surface); display: grid; place-items: center; text-align: center; padding: 10px; position: relative; }
+.screen small { font-size: 10px; color: var(--soft); display: block; }
+.screen b { font: 600 15px var(--serif); display: block; margin-top: 2px; }
+.dots { display: flex; gap: 5px; justify-content: center; margin-top: 10px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--brass); opacity: .3; }
+.play .dots i { animation: wait 900ms ease-in-out 3 both; }
+.play .dots i:nth-child(2) { animation-delay: 150ms } .play .dots i:nth-child(3) { animation-delay: 300ms }
+@keyframes wait { 50% { opacity: 1; transform: translateY(-3px) } }
+.tick { position: absolute; inset: 0; display: grid; place-items: center; background: var(--surface); border-radius: 12px; opacity: 0; }
+.tick svg { width: 54px; height: 54px; }
+.tick circle { fill: var(--good); }
+.tick path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.play .tick { animation: show 240ms var(--ease) 2800ms both; }
+.play .tick path { animation: draw 420ms var(--ease) 3000ms both; }
+@keyframes show { to { opacity: 1 } }
+
+/* 6 Hold ring */
+.ring { position: relative; width: 140px; height: 140px; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring .bgc { fill: none; stroke: var(--raised); stroke-width: 8; }
+.ring .fg { fill: none; stroke: var(--brass); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.play .ring .fg { animation: drain 3200ms linear both; }
+@keyframes drain { to { stroke-dashoffset: 1 } }
+.ring .mid { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+.ring .mid strong { font: 600 26px var(--serif); font-variant-numeric: tabular-nums; display: block; }
+.ring .mid small { font-size: 11px; color: var(--soft); }
+
+/* 7 Icons draw */
+.icons { display: flex; gap: 14px; color: var(--brass); }
+.icons svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.icons svg * { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.play .icons svg * { animation: draw 900ms var(--ease) both; }
+.play .icons svg:nth-child(2) * { animation-delay: 120ms } .play .icons svg:nth-child(3) * { animation-delay: 240ms } .play .icons svg:nth-child(4) * { animation-delay: 360ms }
+
+/* 8 Cards rise */
+.cards { display: grid; gap: 8px; width: 250px; }
+.cards div { height: 44px; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 13px; }
+.cards div em { font-style: normal; margin-left: auto; color: var(--brass-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cards div i { width: 22px; height: 22px; border-radius: 6px; background: var(--raised); }
+.play .cards div { animation: rise 420ms var(--ease) both; }
+.play .cards div:nth-child(2) { animation-delay: 60ms } .play .cards div:nth-child(3) { animation-delay: 120ms } .play .cards div:nth-child(4) { animation-delay: 180ms }
+@keyframes rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+
+
+/* Loading screens */
+.loaders { display: grid; gap: 16px; }
+.loaders h2.sec { font-size: 24px; }
+.si { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.si .fill, .si .dot { fill: currentColor; stroke: none; }
+.ld { display: grid; justify-items: center; gap: 18px; text-align: center; }
+.ld .word { font: 600 22px var(--serif); } .ld .word span { color: var(--brass); }
+.ld .msg { font-size: 13px; color: var(--soft); min-height: 20px; }
+.lstage { height: 260px; }
+.wave { display: flex; gap: 14px; color: var(--soft); }
+.wave .si { width: 34px; height: 34px; animation: wave 1800ms var(--ease) infinite; }
+.wave .si:nth-child(2) { animation-delay: 120ms } .wave .si:nth-child(3) { animation-delay: 240ms } .wave .si:nth-child(4) { animation-delay: 360ms } .wave .si:nth-child(5) { animation-delay: 480ms } .wave .si:nth-child(6) { animation-delay: 600ms }
+@keyframes wave { 0%, 45%, 100% { transform: none; color: var(--soft) } 18% { transform: translateY(-14px) rotate(-8deg); color: var(--brass) } 30% { transform: translateY(0) } }
+.carwrap { position: relative; width: 72px; height: 72px; color: var(--brass); }
+.car { position: absolute; inset: 0; width: 72px; height: 72px; opacity: 0; stroke-width: 1.5; }
+.car.on { opacity: 1; }
+.car.on :not(.fill):not(.dot) { stroke-dasharray: 1; animation: draw 700ms var(--ease) both; }
+.car.on .fill, .car.on .dot { opacity: 0; animation: show 300ms var(--ease) 500ms both; }
+.car.out { opacity: 0; transition: opacity 250ms var(--ease); }
+.cardots { display: flex; gap: 6px; } .cardots i { width: 6px; height: 6px; border-radius: 50%; background: var(--raised); transition: background-color 200ms var(--ease); } .cardots i.on { background: var(--brass); }
+.roll { position: relative; width: 260px; height: 90px; }
+.roll .line { position: absolute; left: 0; right: 0; bottom: 18px; height: 2px; background: var(--raised); border-radius: 1px; }
+.roll .cc { position: absolute; left: 50%; bottom: 19px; width: 70px; height: 35px; margin-left: -35px; border: 2px solid var(--raised); border-bottom: 0; border-radius: 70px 70px 0 0; }
+.roll .ballw { position: absolute; left: 0; bottom: 20px; width: 44px; height: 44px; color: var(--brass); animation: travel 2600ms cubic-bezier(.45,0,.55,1) infinite alternate; }
+.roll .ballw .si { width: 44px; height: 44px; animation: spin 2600ms cubic-bezier(.45,0,.55,1) infinite alternate; }
+.roll .shadow { position: absolute; left: 6px; bottom: 14px; width: 32px; height: 6px; border-radius: 50%; background: rgba(0,0,0,.18); animation: travel 2600ms cubic-bezier(.45,0,.55,1) infinite alternate; }
+@keyframes travel { from { transform: translateX(0) } to { transform: translateX(216px) } }
+@keyframes spin { from { transform: rotate(0) } to { transform: rotate(540deg) } }
+.full { height: 32px; padding: 0 12px; border-radius: 8px; border: 0; cursor: pointer; background: var(--brass); color: var(--on-brass); font: 600 13px var(--sans); }
+.overlay { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: grid; place-items: center; transition: opacity 400ms var(--ease); }
+.overlay.gone { opacity: 0; pointer-events: none; }
+.overlay .ld { transform: scale(1.25); }
+.fakepage { position: fixed; inset: 0; z-index: 49; background: var(--bg); padding-block: 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; align-content: start; gap: 12px; justify-items: center; }
+.fakepage .cards { width: min(420px, 100%); }
+.fakepage h3 { font: 600 26px var(--serif); margin: 0 0 6px; }
+@media (prefers-reduced-motion: reduce) { .car[data-i="0"] { opacity: 1 } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Kicko motion ideas</h1>
+    <p class="lead">Eight small animations, each tied to a moment in Kicko where something happens: a code appears, a squad pays, money moves. Press Replay to watch again. Pick the ones you like and I'll add them to the app; anyone who turns motion off on their phone gets the still version.</p>
+  </header>
+
+  <div class="grid">
+    <article class="card" data-demo="code">
+      <div class="stage"><div class="code" aria-label="Match code 481 207"><span>4</span><span>8</span><span>1</span><span>2</span><span>0</span><span>7</span></div><div class="code-cap">Show this at the gate</div></div>
+      <div class="info"><span class="where">Booking page · 15 min before kick-off</span><h2>Match code flips in</h2><p>The six digits flip down one by one like a stadium scoreboard when the code becomes available.</p><div class="row"><span class="why">My top pick</span><button class="replay" type="button">Replay</button></div></div>
+    </article>
+
+    <article class="card" data-demo="squad">
+      <div class="stage"><div class="squad"><div class="squad-row"><span>Squad paid</span><strong id="paidn">0/12</strong></div><div class="faces" id="faces"></div><div class="meter"><b id="paidbar"></b></div><div class="squad-row" style="font-size:12px"><span>KES 270 each</span><span>Twin Turf · 19:00</span></div></div></div>
+      <div class="info"><span class="where">Split booking · as friends pay</span><h2>Squad fills up</h2><p>Each player's circle turns brass when their M-Pesa payment lands, and the count ticks up. The organiser sees who's left without asking.</p><div class="row"><span class="why">Shows progress</span><button class="replay" type="button">Replay</button></div></div>
+    </article>
+
+    <article class="card" data-demo="pitch">
+      <div class="stage"><div class="pitch"><svg viewBox="0 0 300 170" aria-hidden="true">
+        <rect class="l1" x="8" y="8" width="284" height="154" pathLength="1"/><path class="l2" d="M150 8V162" pathLength="1"/><circle class="l2" cx="150" cy="85" r="26" pathLength="1"/>
+        <rect class="l3" x="8" y="45" width="38" height="80" pathLength="1"/><rect class="l3" x="254" y="45" width="38" height="80" pathLength="1"/>
+        <circle class="ball" cx="150" cy="85" r="6"/></svg></div></div>
+      <div class="info"><span class="where">Landing page and venue page header</span><h2>Pitch lines draw in</h2><p>The pitch markings draw themselves, then a ball rolls to the centre spot. Once, on page load. Sets a football mood straight away.</p><div class="row"><span class="why">Most eye-catching</span><button class="replay" type="button">Replay</button></div></div>
+    </article>
+
+    <article class="card" data-demo="price">
+      <div class="stage"><div><div class="slots" id="slots"><span>17:00</span><span>18:00</span><span>19:00</span><span>20:00</span><span>21:00</span><span>22:00</span><span>06:00</span><span>07:00</span></div><div class="price"><span>Total, 2 hours</span><strong id="total">KES 0</strong></div></div></div>
+      <div class="info"><span class="where">Venue page · picking a slot</span><h2>Slot picks and price counts</h2><p>Tapped slots lift slightly and turn brass; the total counts up to the new price instead of jumping, so you notice it changed.</p><div class="row"><span class="why">Helps the main task</span><button class="replay" type="button">Replay</button></div></div>
+    </article>
+
+    <article class="card" data-demo="pay">
+      <div class="stage"><div class="phone"><div class="screen"><div><small>M-PESA</small><b>Pay KES 270</b><small>Enter your PIN</small><div class="dots"><i></i><i></i><i></i></div></div>
+        <div class="tick"><svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="25"/><path d="M16 28l7 7 15-16" pathLength="1"/></svg></div></div></div></div>
+      <div class="info"><span class="where">Pay screen · waiting for M-Pesa</span><h2>Waiting, then a tick</h2><p>Gentle dots while the M-Pesa prompt is open on the phone, then a green tick draws itself when the payment is confirmed.</p><div class="row"><span class="why">Calms the wait</span><button class="replay" type="button">Replay</button></div></div>
+    </article>
+
+    <article class="card" data-demo="ring">
+      <div class="stage"><div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bgc" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" pathLength="1"/></svg><div class="mid"><div><strong id="clock">30:00</strong><small>until paid</small></div></div></div></div>
+      <div class="info"><span class="where">Owner and manager · after entering the code</span><h2>Hold timer runs down</h2><p>A brass ring empties over the 30-minute hold, then KES 3,000 is sent. Sped up here to 3 seconds.</p><div class="row"><span class="why">Builds trust</span><button class="replay" type="button">Replay</button></div></div>
+    </article>
+
+    <article class="card" data-demo="icons">
+      <div class="stage"><div class="icons" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" pathLength="1"/><path d="M12 8.7 15.1 11 13.9 14.6H10.1L8.9 11Z" pathLength="1"/></svg>
+        <svg viewBox="0 0 24 24"><circle cx="14.5" cy="10" r="6.2" pathLength="1"/><path d="M10.1 14.4 4.5 20" pathLength="1"/></svg>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" pathLength="1"/><path d="M5.64 5.64c2.9 3.4 2.9 9.3 0 12.72" pathLength="1"/><path d="M18.36 5.64c-2.9 3.4-2.9 9.3 0 12.72" pathLength="1"/></svg>
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" pathLength="1"/><path d="M12 3v18M3 12h18" pathLength="1"/></svg></div></div>
+      <div class="info"><span class="where">Empty states and the sport filter</span><h2>Sport icons draw in</h2><p>Your new sport icons trace themselves when a list is empty ("No open games right now") or the first time the filter appears.</p><div class="row"><span class="why">Small and subtle</span><button class="replay" type="button">Replay</button></div></div>
+    </article>
+
+    <article class="card" data-demo="cards">
+      <div class="stage"><div class="cards"><div><i></i>Twin Turf · Pitch A<em>19:00</em></div><div><i></i>Triple 7 · Pitch 2<em>20:00</em></div><div><i></i>Destiny 11-aside<em>16:00</em></div><div><i></i>Twin Turf · Pitch B<em>21:00</em></div></div></div>
+      <div class="info"><span class="where">Lists everywhere · bookings, games, venues</span><h2>Lists settle in</h2><p>When a list loads, rows rise a few pixels one after another. Replaces the blank "0 bookings" flash we saw on Bookings.</p><div class="row"><span class="why">Everyday polish</span><button class="replay" type="button">Replay</button></div></div>
+    </article>
+  </div>
+  <section class="loaders">
+    <header><h2 class="sec">Loading screens</h2><p class="lead">What people see while a page is loading, built from your new sport icons. These repeat, but only while something is loading. Tap "Watch it full screen" to see one play the way it would before a page appears.</p></header>
+    <div class="grid">
+      <article class="card" data-loader="wave">
+        <div class="stage lstage"><div class="ld"><div class="wave"><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon class="fill" points="12.00 8.70 15.14 10.98 13.94 14.67 10.06 14.67 8.86 10.98"/><path d="M12 8.7V3"/><path d="M15.14 10.98 20.56 9.22"/><path d="M13.94 14.67 17.29 19.28"/><path d="M10.06 14.67 6.71 19.28"/><path d="M8.86 10.98 3.44 9.22"/></svg><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.5" cy="10" r="6.2"/><path d="M10.1 14.4 7.6 16.9"/><rect x="3.1" y="17.3" width="5.6" height="2.8" rx="1.4" transform="rotate(-45 5.9 18.7)"/><circle class="dot" cx="12.2" cy="7.6" r="0.75"/><circle class="dot" cx="15.2" cy="7.2" r="0.75"/><circle class="dot" cx="17.2" cy="9.6" r="0.75"/><circle class="dot" cx="13.3" cy="10.4" r="0.75"/><circle class="dot" cx="16.2" cy="12.4" r="0.75"/><circle class="dot" cx="13.8" cy="13.4" r="0.75"/></svg><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.64 5.64c2.9 3.4 2.9 9.3 0 12.72"/><path d="M18.36 5.64c-2.9 3.4-2.9 9.3 0 12.72"/></svg><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><path d="M5.64 5.64c2.7 3.3 2.7 9.4 0 12.72"/><path d="M18.36 5.64c-2.7 3.3-2.7 9.4 0 12.72"/></svg><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9.6" ry="5.4" transform="rotate(-45 12 12)"/><path d="M9.2 14.8 14.8 9.2"/><path d="M9.75 12.55l1.7 1.7"/><path d="M11.15 11.15l1.7 1.7"/><path d="M12.55 9.75l1.7 1.7"/></svg><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12c0-4.4-1.6-7.3-4-8.3"/><path d="M12 12c3.8-2.2 7.1-2.1 8.9-.6"/><path d="M12 12c-3.8 2.2-5.5 5-5.3 7.8"/><path d="M8 3.7c3.6 2.3 6.8 2.6 9.3 1"/></svg></div><div class="word">Kick<span>o</span></div><div class="msg">Finding pitches in Syokimau</div></div></div>
+        <div class="info"><span class="where">App start and page loads</span><h2>Stadium wave</h2><p>The six sports rise and turn brass one after another, like a crowd doing the wave. Clearly sporty, and calm enough to watch for a few seconds.</p><div class="row"><span class="why">My pick</span><button class="full" type="button">Watch it full screen</button></div></div>
+      </article>
+      <article class="card" data-loader="carousel">
+        <div class="stage lstage"><div class="ld"><div class="carwrap"><svg class="si car" data-i="0" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon class="fill" points="12.00 8.70 15.14 10.98 13.94 14.67 10.06 14.67 8.86 10.98"/><path d="M12 8.7V3"/><path d="M15.14 10.98 20.56 9.22"/><path d="M13.94 14.67 17.29 19.28"/><path d="M10.06 14.67 6.71 19.28"/><path d="M8.86 10.98 3.44 9.22"/></svg><svg class="si car" data-i="1" viewBox="0 0 24 24" aria-hidden="true"><circle cx="14.5" cy="10" r="6.2"/><path d="M10.1 14.4 7.6 16.9"/><rect x="3.1" y="17.3" width="5.6" height="2.8" rx="1.4" transform="rotate(-45 5.9 18.7)"/><circle class="dot" cx="12.2" cy="7.6" r="0.75"/><circle class="dot" cx="15.2" cy="7.2" r="0.75"/><circle class="dot" cx="17.2" cy="9.6" r="0.75"/><circle class="dot" cx="13.3" cy="10.4" r="0.75"/><circle class="dot" cx="16.2" cy="12.4" r="0.75"/><circle class="dot" cx="13.8" cy="13.4" r="0.75"/></svg><svg class="si car" data-i="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.64 5.64c2.9 3.4 2.9 9.3 0 12.72"/><path d="M18.36 5.64c-2.9 3.4-2.9 9.3 0 12.72"/></svg><svg class="si car" data-i="3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><path d="M5.64 5.64c2.7 3.3 2.7 9.4 0 12.72"/><path d="M18.36 5.64c-2.7 3.3-2.7 9.4 0 12.72"/></svg><svg class="si car" data-i="4" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9.6" ry="5.4" transform="rotate(-45 12 12)"/><path d="M9.2 14.8 14.8 9.2"/><path d="M9.75 12.55l1.7 1.7"/><path d="M11.15 11.15l1.7 1.7"/><path d="M12.55 9.75l1.7 1.7"/></svg><svg class="si car" data-i="5" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12c0-4.4-1.6-7.3-4-8.3"/><path d="M12 12c3.8-2.2 7.1-2.1 8.9-.6"/><path d="M12 12c-3.8 2.2-5.5 5-5.3 7.8"/><path d="M8 3.7c3.6 2.3 6.8 2.6 9.3 1"/></svg></div><div class="cardots"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="msg">Football</div></div></div>
+        <div class="info"><span class="where">App start</span><h2>Sport carousel</h2><p>Each sport draws itself in brass, holds for a moment, then the next one draws. Shows everything Kicko covers while you wait.</p><div class="row"><span class="why">Elegant</span><button class="full" type="button">Watch it full screen</button></div></div>
+      </article>
+      <article class="card" data-loader="roll">
+        <div class="stage lstage"><div class="ld"><div class="roll"><div class="cc"></div><div class="line"></div><div class="shadow"></div><div class="ballw"><svg class="si" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon class="fill" points="12.00 8.70 15.14 10.98 13.94 14.67 10.06 14.67 8.86 10.98"/><path d="M12 8.7V3"/><path d="M15.14 10.98 20.56 9.22"/><path d="M13.94 14.67 17.29 19.28"/><path d="M10.06 14.67 6.71 19.28"/><path d="M8.86 10.98 3.44 9.22"/></svg></div></div><div class="word">Kick<span>o</span></div><div class="msg">Loading your bookings</div></div></div>
+        <div class="info"><span class="where">Inside the app, between pages</span><h2>Rolling ball</h2><p>The football rolls back and forth along the halfway line. On a padel or tennis page it could be that sport's ball instead.</p><div class="row"><span class="why">Simplest</span><button class="full" type="button">Watch it full screen</button></div></div>
+      </article>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const timers = {};
+  function clear(name) { (timers[name] || []).forEach(clearTimeout); timers[name] = []; }
+  function later(name, fn, ms) { (timers[name] = timers[name] || []).push(setTimeout(fn, ms)); }
+
+  const scripted = {
+    squad(card) {
+      const faces = card.querySelector('#faces'), n = card.querySelector('#paidn'), bar = card.querySelector('#paidbar');
+      const ini = ['KO', 'BO', 'DK', 'JM', 'MK', 'PK', 'CW', 'VM', 'EN', 'IK', 'FO', 'AA'];
+      faces.innerHTML = ini.map(i => `<i>${i}</i>`).join(''); n.textContent = '0/12'; bar.style.width = '0%';
+      const order = [0, 3, 1, 5, 2, 7, 4, 9, 6, 11];
+      if (reduce) { order.forEach(k => faces.children[k].classList.add('paid')); n.textContent = '10/12'; bar.style.width = (10 / 12 * 100) + '%'; return; }
+      order.forEach((k, i) => later('squad', () => { faces.children[k].classList.add('paid'); n.textContent = (i + 1) + '/12'; bar.style.width = ((i + 1) / 12 * 100) + '%'; }, 300 + i * 260));
+    },
+    price(card) {
+      const s = card.querySelectorAll('#slots span'), t = card.querySelector('#total');
+      s.forEach(x => x.classList.remove('on')); t.textContent = 'KES 0';
+      const count = (from, to) => { if (reduce) { t.textContent = 'KES ' + to.toLocaleString('en-KE'); return; } const t0 = performance.now(); const step = (now) => { const p = Math.max(0, Math.min(1, (now - t0) / 500)); const v = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3))); t.textContent = 'KES ' + v.toLocaleString('en-KE'); if (p < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
+      later('price', () => { s[2].classList.add('on'); count(0, 3100); }, reduce ? 0 : 500);
+      later('price', () => { s[3].classList.add('on'); count(3100, 6100); }, reduce ? 0 : 1300);
+    },
+    ring(card) {
+      const c = card.querySelector('#clock'); c.textContent = '30:00';
+      if (reduce) { c.textContent = 'Paid'; return; }
+      const t0 = performance.now();
+      const step = (now) => { const p = Math.max(0, Math.min(1, (now - t0) / 3200)); const sec = Math.round(1800 * (1 - p)); c.textContent = p < 1 ? `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` : 'Paid'; if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }
+  };
+
+  function play(card) {
+    const name = card.dataset.demo;
+    clear(name);
+    card.classList.remove('play'); void card.offsetWidth; card.classList.add('play');
+    if (scripted[name]) scripted[name](card);
+  }
+  document.querySelectorAll('.card[data-demo]').forEach(card => {
+    card.querySelector('.replay').addEventListener('click', () => play(card));
+    play(card);
+  });
+  // Sport carousel loader
+  const SPORTS = ['Football', 'Padel', 'Tennis', 'Basketball', 'Rugby', 'Volleyball'];
+  document.querySelectorAll('.car :not(.fill):not(.dot)').forEach(el => el.setAttribute('pathLength', '1'));
+  function runCarousel(root) {
+    if (reduce) return null;
+    const cars = root.querySelectorAll('.car'), dts = root.querySelectorAll('.cardots i'), msg = root.querySelector('.msg');
+    let i = 0;
+    const step = () => {
+      const prev = (i + cars.length - 1) % cars.length;
+      cars.forEach((c, k) => { c.classList.remove('on'); c.classList.toggle('out', k === prev); });
+      void cars[i].getBoundingClientRect();
+      cars[i].classList.remove('out'); cars[i].classList.add('on');
+      dts.forEach((d, k) => d.classList.toggle('on', k === i));
+      if (msg) msg.textContent = SPORTS[i];
+      i = (i + 1) % cars.length;
+    };
+    step();
+    return setInterval(step, 1200);
+  }
+  runCarousel(document.querySelector('[data-loader="carousel"]'));
+
+  // Full-screen preview: the loader plays, then a page arrives
+  document.querySelectorAll('[data-loader] .full').forEach(btn => btn.addEventListener('click', () => {
+    const card = btn.closest('[data-loader]');
+    const page = document.createElement('div');
+    page.className = 'fakepage';
+    page.innerHTML = '<h3>Tonight in Syokimau</h3><div class="cards play"><div><i></i>Twin Turf, Pitch A<em>19:00</em></div><div><i></i>Triple 7, Pitch 2<em>20:00</em></div><div><i></i>Destiny 11-aside<em>16:00</em></div><div><i></i>Twin Turf, Pitch B<em>21:00</em></div></div><button class="replay" type="button">Close</button>';
+    const ov = document.createElement('div');
+    ov.className = 'overlay';
+    ov.appendChild(card.querySelector('.ld').cloneNode(true));
+    document.body.append(page, ov);
+    let t = null;
+    if (card.dataset.loader === 'carousel') { ov.querySelectorAll('.car').forEach(c => c.classList.remove('on', 'out')); t = runCarousel(ov); }
+    setTimeout(() => { ov.classList.add('gone'); if (t) clearInterval(t); setTimeout(() => ov.remove(), 450); }, 3600);
+    page.querySelector('.replay').addEventListener('click', () => { page.remove(); ov.remove(); });
+  }));
+
+})();
+</script>

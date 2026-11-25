@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Payments · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .chart { display: flex; align-items: flex-end; gap: 8px; height: 160px; padding-top: 8px; }
+  .chart .c { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .chart .c i { width: 100%; max-width: 40px; border-radius: 6px 6px 2px 2px; background: var(--sunk); }
+  .chart .c.today i { background: var(--accent); }
+  .chart .c span { font: 500 13px/1 var(--cond); color: var(--muted); }
+  .chart .c b { font: 600 14px/1 var(--cond); font-variant-numeric: tabular-nums; color: var(--text-2); }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const me = K.me('owner'), v = K.D.venues.find((x) => x.owner === me);
+  const mine = K.D.bookings.filter((b) => b.venue === v.id && b.status !== 'cancelled' && !b.walkIn);
+  const held = mine.filter((b) => b.status === 'held');
+  const week = [4200, 6600, 5400, 9000, 7800, 12000, 6200];
+  const max = Math.max(...week);
+  const stateOf = (b) => b.status === 'held' ? ['Held for review', 's-bad'] : b.codeState === 'entered' ? ['Paid', 's-good'] : b.codeState === 'hold' ? ['Sending at 17:33', 's-warn'] : ['After the game', 's-muted'];
+  document.getElementById('app').innerHTML = `
+  ${K.topbar('owner', { over: v.name, title: 'Payments' })}
+  <div class="stats mt24">
+    <div class="stat"><p class="k">Paid to you this week</p><p class="v">${K.n(38600)}</p><p class="c">KES · 14 games</p></div>
+    <div class="stat"><p class="k">In the 30-min hold</p><p class="v">${K.n(3000)}</p><p class="c">Sent at 17:33 today</p></div>
+    <div class="stat"><p class="k">Coming after tonight's games</p><p class="v">${K.n(12000)}</p><p class="c">4 bookings</p></div>
+    <div class="stat"><p class="k">Held for review</p><p class="v" style="color:var(--bad)">${K.n(held.reduce((a, b) => a + K.sub(b), 0))}</p><p class="c">${held.length} bookings</p></div>
+  </div>
+  <div class="grid-2 mt24">
+    <section>
+      <div class="card card-p"><div class="row-flex between"><h2>Last 7 days</h2><span class="small soft">KES paid out</span></div>
+        <div class="chart mt12">${week.map((x, i) => `<div class="c${i === 6 ? ' today' : ''}"><b>${(x / 1000).toFixed(1)}k</b><i style="height:${(x / max) * 110}px"></i><span>${i === 6 ? 'Today' : K.dname(i - 6)}</span></div>`).join('')}</div></div>
+      <section class="sec" id="held"><div class="sec-head"><h2>Held for review</h2><span class="small soft">Kicko decides within 24 hours</span></div>
+        <div class="stack">${held.map((b) => `<div class="card card-p" style="box-shadow:inset 0 0 0 1px var(--line),inset 4px 0 0 var(--bad)">
+          <div class="row-flex between"><span class="status s-bad">${b.holdReason === 'reported' ? 'Player reported a problem' : 'No match code entered'}</span><span class="fig fig-s">${K.kes(K.sub(b))}</span></div>
+          <p class="mt8" style="font-weight:500">${K.pitchOf(v, b.pitch).name} · ${K.dlabel(b.day)} ${b.at} · ${K.name(b.by)}</p>
+          <p class="small soft mt4">${b.holdReason === 'reported' ? '“' + b.report + '”' : 'Nobody typed in the match code within 30 minutes of kick-off. Did the game happen?'}</p>
+          <div class="row-flex mt12">${b.holdReason === 'reported' ? `<button class="btn btn-dark btn-sm" onclick="reply()">Give your side</button>` : `<button class="btn btn-dark btn-sm" data-toast="Thanks. Kicko will confirm and pay">Yes, they played</button><button class="btn btn-ghost btn-sm" data-toast="Players will be refunded">No-show</button>`}</div></div>`).join('')}</div></section>
+      <section class="sec"><h2>Every booking</h2><div class="table-wrap mt12"><table class="t"><thead><tr><th>When</th><th>Pitch</th><th>Booked by</th><th>Status</th><th class="n">Amount</th></tr></thead>
+        <tbody>${mine.sort((a, b) => b.day - a.day || b.at.localeCompare(a.at)).map((b) => { const [l, c] = stateOf(b); return `<tr><td>${K.dlabel(b.day)} <span class="muted">${b.at}</span></td><td>${K.pitchOf(v, b.pitch).name}</td><td>${K.name(b.by)}</td><td><span class="status ${c}">${l}</span></td><td class="n">${K.n(K.sub(b))}</td></tr>`; }).join('')}</tbody></table></div></section>
+    </section>
+    <aside class="stack">
+      <div class="card card-p"><h2>Where we pay you</h2>
+        <div class="panel-soft mt12 row-flex">${K.icon('phone')}<span class="grow"><b style="font-weight:500">${v.payout.type}</b><span class="small soft" style="display:block">${v.payout.number} · Peter Mwangi</span></span><button class="btn btn-ghost btn-xs" onclick="edit()">Change</button></div>
+        <p class="small soft mt12">Each booking is paid separately, 30 minutes after its match code is entered. Kicko keeps only the service fee players pay; the pitch money is all yours</p></div>
+      <div class="card card-p"><h2>Statements</h2><div class="list mt12" style="box-shadow:none">
+        ${['November', 'October'].map((m) => `<a class="item" style="padding:12px 0;min-height:0" href="#" data-toast="Downloading ${m} statement">${K.icon('file')}<span class="grow">${m} ${new Date().getFullYear()}</span><span class="small link">PDF</span></a>`).join('')}</div></div>
+    </aside>
+  </div>`;
+  window.reply = () => K.modal(`<h2>Your side</h2><p class="small soft mt4">An admin reads both sides before deciding to pay you, refund the players, or split it</p><textarea class="textarea mt16" placeholder="Pitch B lights came on at 20:25 after a power cut. We offered 25 extra minutes"></textarea><div class="row-flex mt16"><button class="btn btn-dark grow" data-close data-toast="Sent to Kicko">Send</button><button class="btn btn-ghost" data-close>Cancel</button></div>`);
+  window.edit = () => K.modal(`<h2>Payout details</h2><div class="field mt16"><span class="label">Pay me by</span><div class="seg block"><button class="on">M-Pesa number</button><button>Paybill</button><button>Till</button><button>Bank</button></div></div>
+    <label class="field"><span class="label">M-Pesa number</span><span class="input-pre"><span>+254</span><input class="input num" value="722 418 903"></span></label>
+    <label class="field"><span class="label">Registered name</span><input class="input" value="Peter Mwangi"><span class="hint">Must match the M-Pesa account. We'll send KES 1 to check</span></label>
+    <div class="row-flex mt16"><button class="btn btn-dark grow" data-close data-toast="Saved. Confirm with the code we SMS you">Save</button><button class="btn btn-ghost" data-close>Cancel</button></div>`);
+  K.dock('owner', 'payments');
+</script>
+</body>
+</html>

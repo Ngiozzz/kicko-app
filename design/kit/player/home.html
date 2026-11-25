@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .next { padding: 6px; border-radius: 20px; background: var(--card); box-shadow: var(--float), inset 0 0 0 1px var(--line); }
+  .next .pitch { height: 200px; }
+  .next .on-pitch b { display: block; font: 600 32px/1 var(--cond); }
+  .next .on-pitch span { font-size: 14px; }
+  .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 16px 12px 12px; }
+  .figs > div + div { border-left: 1px solid var(--line); padding-left: 14px; }
+  .figs .k { display: block; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .figs .fig { display: block; margin-top: 6px; font-size: 30px; }
+  .roster { display: flex; align-items: center; gap: 10px; margin: 0 6px 6px; padding: 10px 12px; border-radius: 14px; background: var(--raised); font-size: 14px; }
+  .roster .faces .av { box-shadow: 0 0 0 2px var(--raised), inset 0 0 0 1px var(--line-strong); }
+  .invite { padding: 16px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line), inset 4px 0 0 var(--accent); }
+  .cup { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 0; overflow: hidden; }
+  .cup .pitch { border-radius: 0; height: 100%; min-height: 160px; }
+  @media (max-width: 640px) { .cup { grid-template-columns: minmax(0, 1fr); } .cup .pitch { height: 120px; } }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const me = K.me('player');
+  const b = K.booking('KB-3141'), v = K.venue(b.venue), pitch = K.pitchOf(v, b.pitch);
+  const share = K.splitShare(b);
+  const invite = K.game('G-86'), iv = K.venue(invite.venue);
+  const open = ['G-87', 'G-89'].map(K.game);
+  const tr = K.tour('TR-3');
+
+  const gameRow = (g) => {
+    const gv = K.venue(g.venue), filled = g.home.length + g.away.length, total = g.perSide * 2;
+    const spots = Array.from({ length: total }, (_, i) => `<i class="${i < filled ? 'f' : ''}"></i>`).join('');
+    return `<a class="item" href="game.html?id=${g.id}"><div class="when"><span class="d">${K.dlabel(g.day)}</span><span class="ko">${g.at}</span></div>
+      <div class="grow"><span class="t">${g.title}</span><span class="m">${gv.name} · ${K.pitchOf(gv, g.pitch).name} · ${g.level}</span><div class="spots">${spots}</div></div>
+      <div class="r"><span class="fig fig-xs">${K.kes(K.gameShare(g) + K.fee(K.gameShare(g)))}</span><span class="tiny good" style="display:block">${total - filled} spots left</span></div></a>`;
+  };
+
+  document.getElementById('app').innerHTML = `
+  ${K.topbar('player', { over: K.dmon(0), title: 'This week' })}
+  <div class="grid-2 mt24 enter">
+    <section>
+      <article class="next">
+        <div class="pitch">${K.pitch({ size: pitch.size, mark: [200, 110] })}
+          <span class="badge">${pitch.name} · ${pitch.size}</span><span class="badge r" style="color:var(--accent-ink)">Code ready</span>
+          <div class="on-pitch"><b>${v.name}</b><span>Today · ${b.at}–${K.endAt(b.at, b.hours)} · ${v.area}</span></div></div>
+        <div class="figs">
+          <div><span class="k">Kick-off</span><span class="fig">${b.at}</span></div>
+          <div><span class="k">Squad paid</span><span class="fig">${b.paid.length}/${b.squad.length}</span></div>
+          <div><span class="k">Your share</span><span class="fig">${K.n(share)}</span></div>
+        </div>
+        <div class="roster"><div class="faces">${b.squad.slice(0, 5).map((u) => K.av(u)).join('')}</div>
+          <span class="grow soft">${b.squad.length - b.paid.length} still to pay · Ian, Felix</span>
+          <a class="btn btn-dark btn-sm" href="booking.html?id=${b.id}">Open</a></div>
+      </article>
+    </section>
+    <aside class="stack">
+      <div class="invite">
+        <p class="small red" style="font-weight:500">${K.first(invite.organizer)} added you to a game</p>
+        <p class="mt4" style="font-weight:500">${invite.title} · ${K.dlabel(invite.day)} ${invite.at}</p>
+        <p class="small soft">${iv.name} · ${K.pitchOf(iv, invite.pitch).name}. Pay to keep your place, the game is ${invite.paid.length}/${invite.perSide * 2} paid</p>
+        <div class="row-flex mt12"><a class="btn btn-primary btn-sm" href="pay.html?game=${invite.id}">Pay ${K.kes(K.gameShare(invite) + K.fee(K.gameShare(invite)))}</a><a class="btn btn-ghost btn-sm" href="game.html?id=${invite.id}">See game</a></div>
+      </div>
+      <div class="list">${open.map(gameRow).join('')}</div>
+      <a class="link" href="games.html">All open games</a>
+    </aside>
+  </div>
+
+  <section class="sec">
+    <div class="sec-head"><h2>Pitches in Syokimau</h2><a href="explore.html">Explore</a></div>
+    <div class="grid-3">${K.D.venues.map((x) => K.vcard(x, 'venue.html?v=' + x.id, x.id === 'destiny' ? ['18:00', '20:00'] : ['20:00', '21:00', '22:00'])).join('')}</div>
+  </section>
+
+  <section class="sec">
+    <a class="card cup" href="tournament.html?id=${tr.id}">
+      <div class="card-p"><p class="over">Tournament · ${K.venue(tr.venue).name}</p>
+        <p class="h1 mt4" style="font-size:32px">${tr.name}</p>
+        <p class="soft mt8">${K.dmon(tr.day)} and ${K.dmon(tr.day + 1)} · ${tr.format}. ${tr.max - tr.teams.length} team places left, entry ${K.kes(tr.fee)} per team</p>
+        <span class="btn btn-ghost btn-sm mt16">Enter a team</span></div>
+      <div class="pitch">${K.pitch({ size: '7-a-side' })}</div>
+    </a>
+  </section>`;
+  K.dock('player', 'home');
+</script>
+</body>
+</html>

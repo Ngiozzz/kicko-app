@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kicko · Mobile screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!--
+  Kicko on a phone, 390 × 844 (iPhone 14/15 points).
+  Left: the redesigned landing page as a phone visitor sees it.
+  Right: the player app Home screen in the same direction.
+  Redesign method: unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
+-->
+<style>
+  :root {
+    --bg: #f7f4ee; --card: #fdfbf7; --raised: #efe9df;
+    --text: #1f1b16; --text-2: #5e554a; --muted: #7b7266;
+    --line: rgba(31, 27, 22, 0.08); --line-strong: rgba(31, 27, 22, 0.14);
+    --accent: #c08a3e; --accent-ink: #8a5a14; --accent-soft: rgba(192, 138, 62, 0.14);
+    --good: #2f7d55; --good-soft: rgba(47, 125, 85, 0.12);
+    --warn: #8a5a14; --warn-soft: rgba(192, 138, 62, 0.16);
+    --btn: #1f1b16; --on-btn: #f7f4ee;
+    --float: 0 8px 24px rgba(31, 27, 22, 0.10), 0 1px 2px rgba(31, 27, 22, 0.06);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --serif: 'Fraunces', Georgia, serif;
+    --sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --stage: #e6e0d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161513; --card: #1c1a18; --raised: #262421;
+      --text: #efe9de; --text-2: #aaa398; --muted: #8a847a;
+      --line: rgba(239, 233, 222, 0.08); --line-strong: rgba(239, 233, 222, 0.14);
+      --accent: #d3a05a; --accent-ink: #d9ac6b; --accent-soft: rgba(211, 160, 90, 0.16);
+      --good: #5fb98a; --good-soft: rgba(95, 185, 138, 0.14);
+      --warn: #d9ac6b; --warn-soft: rgba(211, 160, 90, 0.16);
+      --btn: #efe9de; --on-btn: #161513;
+      --float: 0 8px 24px rgba(0, 0, 0, 0.4);
+      --stage: #0e0d0c;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161513; --card: #1c1a18; --raised: #262421;
+    --text: #efe9de; --text-2: #aaa398; --muted: #8a847a;
+    --line: rgba(239, 233, 222, 0.08); --line-strong: rgba(239, 233, 222, 0.14);
+    --accent: #d3a05a; --accent-ink: #d9ac6b; --accent-soft: rgba(211, 160, 90, 0.16);
+    --good: #5fb98a; --good-soft: rgba(95, 185, 138, 0.14);
+    --warn: #d9ac6b; --warn-soft: rgba(211, 160, 90, 0.16);
+    --btn: #efe9de; --on-btn: #161513;
+    --float: 0 8px 24px rgba(0, 0, 0, 0.4);
+    --stage: #0e0d0c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--stage); color: var(--text); font: 400 15px/22px var(--sans); -webkit-font-smoothing: antialiased; min-height: 100vh; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  .num { font-variant-numeric: tabular-nums; }
+  .nw { white-space: nowrap; }
+
+  .stage { display: flex; flex-wrap: wrap; justify-content: center; gap: 48px; padding: 40px 16px 56px; }
+  .shot { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .caption { font-size: 13px; color: var(--muted); }
+  .theme { position: fixed; top: 16px; right: 16px; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px; color: var(--text-2); z-index: 5; }
+
+  /* ── Device: 390 × 844 screen in a plain bezel ── */
+  .device { width: 414px; height: 868px; padding: 12px; border-radius: 60px; background: #1b1a18; box-shadow: 0 24px 48px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.06); flex: none; }
+  .screen { position: relative; width: 390px; height: 844px; border-radius: 48px; overflow: hidden; background: var(--bg); }
+  .screen iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 10; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 4px 32px 0 40px; font-size: 16px; font-weight: 600; z-index: 9; background: var(--bg); }
+  .status .icons { display: flex; gap: 6px; align-items: center; }
+  .home-ind { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 136px; height: 5px; border-radius: 4px; background: var(--text); opacity: 0.85; z-index: 10; }
+
+  /* ── App screen ── */
+  .app { position: absolute; inset: 54px 0 0; overflow-y: auto; scrollbar-width: none; padding: 8px 20px 136px; }
+  .app::-webkit-scrollbar { display: none; }
+
+  .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .head .date { font-size: 13px; color: var(--muted); }
+  .head h1 { margin-top: 2px; font: 500 30px/1.1 var(--serif); letter-spacing: -0.02em; }
+  .icon-btn { position: relative; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); flex: none; }
+  .icon-btn .dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--card); }
+
+  .search { display: flex; align-items: center; gap: 8px; height: 44px; margin-top: 20px; padding: 0 12px; border-radius: 10px; background: var(--raised); color: var(--muted); font-size: 15px; }
+
+  .chips { display: flex; gap: 8px; margin: 12px -20px 0; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 14px; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .chip[aria-pressed="true"] { background: var(--btn); color: var(--on-btn); box-shadow: none; }
+
+  .sec { margin-top: 28px; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .sec-head h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
+  .sec-head a { font-size: 14px; color: var(--accent-ink); }
+
+  /* The moment: next game, on its turf */
+  .next { display: block; border-radius: 20px; background: var(--card); box-shadow: var(--float), inset 0 0 0 1px var(--line); padding: 6px; }
+  .turf { position: relative; height: 148px; border-radius: 14px; overflow: hidden; }
+  .turf > svg { display: block; width: 100%; height: 100%; }
+  .turf .over { position: absolute; left: 14px; right: 14px; bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; color: #f4f1e8; }
+  .turf .over b { display: block; font: 500 20px/24px var(--serif); letter-spacing: -0.01em; }
+  .turf .over span { font-size: 13px; line-height: 18px; opacity: 0.9; }
+  .turf .badge { position: absolute; top: 12px; left: 12px; height: 24px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 4px; background: rgba(15, 30, 20, 0.55); color: #f4f1e8; font-size: 12px; font-weight: 500; }
+  .next-body { display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 14px 10px 8px; }
+  .next-body div + div { border-left: 1px solid var(--line); padding-left: 12px; }
+  .next-body .k { display: block; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .next-body .v { display: block; margin-top: 2px; font-size: 17px; line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .next-body .v.paid { color: var(--good); }
+
+  /* Open games list */
+  .list { border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .game { display: flex; gap: 12px; align-items: center; padding: 14px 16px; }
+  .game + .game { border-top: 1px solid var(--line); }
+  .kick { width: 56px; flex: none; text-align: left; }
+  .kick .d { display: block; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .kick .t { display: block; font-size: 17px; line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .game .mid { flex: 1; min-width: 0; }
+  .game .title { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game .meta { font-size: 13px; line-height: 18px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spots { display: flex; gap: 2px; margin-top: 8px; }
+  .spots i { width: 10px; height: 4px; border-radius: 2px; background: var(--line-strong); }
+  .spots i.f { background: var(--text-2); }
+  .game .right { text-align: right; flex: none; }
+  .game .price { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .game .left { font-size: 12px; color: var(--good); }
+
+  /* Venues */
+  .venues { display: flex; gap: 12px; margin: 0 -20px; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+  .venues::-webkit-scrollbar { display: none; }
+  .venue { flex: none; width: 220px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); padding: 6px; }
+  .venue .ph { height: 104px; border-radius: 10px; overflow: hidden; }
+  .venue .ph svg { width: 100%; height: 100%; display: block; }
+  .venue .info { padding: 10px 8px 6px; }
+  .venue .name { font-size: 15px; font-weight: 500; }
+  .venue .meta { font-size: 13px; line-height: 18px; color: var(--text-2); }
+  .venue .from { margin-top: 6px; font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .venue .from b { font-weight: 500; }
+
+  .nudge { display: flex; gap: 12px; align-items: center; padding: 16px; border-radius: 16px; background: var(--raised); }
+  .nudge .t { font-size: 15px; font-weight: 500; }
+  .nudge .s { font-size: 13px; line-height: 18px; color: var(--text-2); margin-top: 2px; }
+  .nudge .go { flex: none; height: 36px; padding: 0 14px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 14px; font-weight: 500; display: flex; align-items: center; }
+
+  /* Floating tab bar */
+  .tabbar { position: absolute; left: 16px; right: 16px; bottom: 28px; height: 64px; display: flex; align-items: center; padding: 0 8px; border-radius: 20px; background: var(--card); box-shadow: var(--float), inset 0 0 0 1px var(--line); z-index: 8; }
+  .tabbar a { flex: 1; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; font-size: 11px; line-height: 14px; color: var(--muted); }
+  .tabbar a[aria-current="page"] { color: var(--text); font-weight: 500; }
+  .tabbar a[aria-current="page"] svg { color: var(--accent); }
+  .tabbar .book { flex: none; width: 56px; height: 48px; border-radius: 14px; background: var(--btn); color: var(--on-btn); display: grid; place-items: center; margin: 0 4px; }
+  .tabbar .book:active { transform: scale(0.97); }
+
+  @media (max-width: 480px) {
+    .stage { padding: 0; gap: 0; }
+    .device { width: 100vw; height: 100vh; padding: 0; border-radius: 0; box-shadow: none; }
+    .screen { width: 100%; height: 100%; border-radius: 0; }
+    .island, .status, .home-ind, .caption, .theme { display: none; }
+    .app { inset: 0; padding-top: 24px; }
+    .shot:first-child { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <!-- turf, reused by every pitch picture -->
+    <linearGradient id="g-turf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d7f4c"/><stop offset="1" stop-color="#2a5f38"/></linearGradient>
+    <linearGradient id="g-court" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b6e8f"/><stop offset="1" stop-color="#2c5671"/></linearGradient>
+    <linearGradient id="g-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c58a4e"/><stop offset="1" stop-color="#a8703b"/></linearGradient>
+    <pattern id="p-stripes" width="64" height="200" patternUnits="userSpaceOnUse"><rect width="32" height="200" fill="#fff" opacity="0.05"/></pattern>
+    <linearGradient id="g-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stop-color="#0f2416" stop-opacity="0"/><stop offset="1" stop-color="#0f2416" stop-opacity="0.65"/></linearGradient>
+  </defs>
+</svg>
+
+<button class="theme" id="themeBtn">Switch theme</button>
+
+<div class="stage">
+
+  <!-- 1. The landing page, opened on a phone -->
+  <div class="shot">
+    <div class="device">
+      <div class="screen">
+        <div class="island"></div>
+        <div class="status"><span class="num">9:41</span><span class="icons">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="0.5" y="0.5" width="22" height="11" rx="3" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="17" height="8" rx="1.5" fill="currentColor"/><rect x="24" y="4" width="1.5" height="4" rx="0.75" fill="currentColor" opacity="0.4"/></svg>
+        </span></div>
+        <iframe id="landing" title="Kicko landing on a phone" style="position:absolute;inset:54px 0 0;height:calc(100% - 54px)"></iframe>
+        <div class="home-ind"></div>
+      </div>
+    </div>
+    <span class="caption">kicko-app.co.ke on a phone · 390 × 844</span>
+  </div>
+
+  <!-- 2. Player app: Home -->
+  <div class="shot">
+    <div class="device">
+      <div class="screen">
+        <div class="island"></div>
+        <div class="status"><span class="num">9:41</span><span class="icons">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="0.5" y="0.5" width="22" height="11" rx="3" stroke="currentColor" opacity="0.4"/><rect x="2" y="2" width="17" height="8" rx="1.5" fill="currentColor"/><rect x="24" y="4" width="1.5" height="4" rx="0.75" fill="currentColor" opacity="0.4"/></svg>
+        </span></div>
+
+        <main class="app">
+          <div class="head">
+            <div>
+              <span class="date">Mombasa</span>
+              <h1>Saturday 21 Nov</h1>
+            </div>
+            <button class="icon-btn" aria-label="Notifications, 1 new">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bell"/></svg>
+              <span class="dot"></span>
+            </button>
+          </div>
+
+          <label class="search">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><use href="#i-search"/></svg>
+            <span>Venue, sport or area</span>
+          </label>
+
+          <div class="chips" role="group" aria-label="Sport">
+            <button class="chip" aria-pressed="true">All sports</button>
+            <button class="chip" aria-pressed="false">Football</button>
+            <button class="chip" aria-pressed="false">Basketball</button>
+            <button class="chip" aria-pressed="false">Tennis</button>
+            <button class="chip" aria-pressed="false">Padel</button>
+            <button class="chip" aria-pressed="false">Volleyball</button>
+            <button class="chip" aria-pressed="false">Rugby</button>
+          </div>
+
+          <section class="sec">
+            <div class="sec-head"><h2>Your next game</h2><a href="#">My games</a></div>
+            <a class="next" href="#">
+              <div class="turf">
+                <svg viewBox="0 0 360 148" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  <rect width="360" height="148" fill="url(#g-turf)"/>
+                  <rect width="360" height="148" fill="url(#p-stripes)"/>
+                  <g fill="none" stroke="#f4f1e8" stroke-opacity="0.7" stroke-width="1.5">
+                    <rect x="16" y="14" width="328" height="120" rx="2"/>
+                    <line x1="180" y1="14" x2="180" y2="134"/>
+                    <circle cx="180" cy="74" r="22"/>
+                    <path d="M16 46h28a28 28 0 0 1 0 56H16"/>
+                    <path d="M344 46h-28a28 28 0 0 0 0 56h28"/>
+                  </g>
+                  <rect width="360" height="148" fill="url(#g-shade)"/>
+                </svg>
+                <span class="badge"><svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><use href="#i-check"/></svg>Paid · split 4 ways</span>
+                <div class="over">
+                  <div><b>Nyali Turf Arena</b><span>Pitch 2 · Football 5-a-side</span></div>
+                </div>
+              </div>
+              <div class="next-body">
+                <div><span class="k">Kick-off</span><span class="v">19:00</span></div>
+                <div><span class="k">Starts in</span><span class="v" id="countdown">8h 42m</span></div>
+                <div><span class="k">Your share</span><span class="v paid">KES 1,000</span></div>
+              </div>
+            </a>
+          </section>
+
+          <section class="sec">
+            <div class="sec-head"><h2>Open games near you</h2><a href="#">See all</a></div>
+            <div class="list">
+              <a class="game" href="#">
+                <span class="kick"><span class="d">Tonight</span><span class="t">18:30</span></span>
+                <span class="mid">
+                  <span class="title" style="display:block">Touch rugby run</span>
+                  <span class="meta" style="display:block">Rugby · Mombasa Sports Club</span>
+                  <span class="spots" aria-label="10 of 14 spots taken"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i></span>
+                </span>
+                <span class="right"><span class="price" style="display:block">KES 400</span><span class="left">4 spots left</span></span>
+              </a>
+              <a class="game" href="#">
+                <span class="kick"><span class="d">Sun</span><span class="t">08:00</span></span>
+                <span class="mid">
+                  <span class="title" style="display:block">Sunday 7-a-side</span>
+                  <span class="meta" style="display:block">Football · Bamburi Arena</span>
+                  <span class="spots" aria-label="11 of 14 spots taken"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i></span>
+                </span>
+                <span class="right"><span class="price" style="display:block">KES 350</span><span class="left">3 spots left</span></span>
+              </a>
+              <a class="game" href="#">
+                <span class="kick"><span class="d">Mon</span><span class="t">17:30</span></span>
+                <span class="mid">
+                  <span class="title" style="display:block">After-work 5v5</span>
+                  <span class="meta" style="display:block">Basketball · Kizingo Courts</span>
+                  <span class="spots" aria-label="6 of 10 spots taken"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i></span>
+                </span>
+                <span class="right"><span class="price" style="display:block">KES 300</span><span class="left">4 spots left</span></span>
+              </a>
+            </div>
+          </section>
+
+          <section class="sec">
+            <div class="sec-head"><h2>Book a pitch</h2><a href="#">Explore</a></div>
+            <div class="venues">
+              <a class="venue" href="#">
+                <div class="ph"><svg viewBox="0 0 208 104" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="208" height="104" fill="url(#g-turf)"/><rect width="208" height="104" fill="url(#p-stripes)"/><g fill="none" stroke="#f4f1e8" stroke-opacity="0.65" stroke-width="1.5"><rect x="12" y="10" width="184" height="84"/><line x1="104" y1="10" x2="104" y2="94"/><circle cx="104" cy="52" r="15"/></g></svg></div>
+                <div class="info"><div class="name">Bamburi Arena</div><div class="meta">Football · Bamburi · <span class="num">4.6</span></div><div class="from">From <b>KES 3,500</b>/hr</div></div>
+              </a>
+              <a class="venue" href="#">
+                <div class="ph"><svg viewBox="0 0 208 104" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="208" height="104" fill="url(#g-court)"/><g fill="none" stroke="#f4f1e8" stroke-opacity="0.7" stroke-width="1.5"><rect x="24" y="12" width="160" height="80"/><line x1="104" y1="12" x2="104" y2="92"/><line x1="24" y1="52" x2="184" y2="52"/><line x1="64" y1="12" x2="64" y2="92"/><line x1="144" y1="12" x2="144" y2="92"/></g></svg></div>
+                <div class="info"><div class="name">Nyali Padel Club</div><div class="meta">Padel · Nyali · <span class="num">4.8</span></div><div class="from">From <b>KES 2,000</b>/hr</div></div>
+              </a>
+              <a class="venue" href="#">
+                <div class="ph"><svg viewBox="0 0 208 104" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="208" height="104" fill="url(#g-wood)"/><g fill="none" stroke="#fbf3e6" stroke-opacity="0.75" stroke-width="1.5"><rect x="12" y="10" width="184" height="84"/><line x1="104" y1="10" x2="104" y2="94"/><circle cx="104" cy="52" r="13"/><path d="M12 34h28v36H12M196 34h-28v36h28"/></g></svg></div>
+                <div class="info"><div class="name">Kizingo Courts</div><div class="meta">Basketball · Kizingo · <span class="num">4.5</span></div><div class="from">From <b>KES 2,500</b>/hr</div></div>
+              </a>
+            </div>
+          </section>
+
+          <section class="sec">
+            <div class="nudge">
+              <svg width="18" height="18" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><use href="#i-users"/></svg>
+              <div style="flex:1">
+                <div class="t">Play with the same crew?</div>
+                <div class="s">Make a team, then book and split the cost in one go</div>
+              </div>
+              <a class="go" href="#">Create</a>
+            </div>
+          </section>
+        </main>
+
+        <nav class="tabbar" aria-label="Main">
+          <a href="#" aria-current="page"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-home"/></svg>Home</a>
+          <a href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-compass"/></svg>Explore</a>
+          <a class="book" href="#" aria-label="Book a game"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><use href="#i-plus"/></svg></a>
+          <a href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-cal"/></svg>Games</a>
+          <a href="#"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><use href="#i-user"/></svg>Profile</a>
+        </nav>
+        <div class="home-ind"></div>
+      </div>
+    </div>
+    <span class="caption">Player app · Home · 390 × 844</span>
+  </div>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const q = new URLSearchParams(location.search).get('theme');
+  const sysDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  let theme = q === 'light' || q === 'dark' ? q : (sysDark ? 'dark' : 'light');
+  const frame = document.getElementById('landing');
+  function apply() {
+    root.dataset.theme = theme;
+    frame.src = 'landing-unslop.html?theme=' + theme;
+  }
+  document.getElementById('themeBtn').addEventListener('click', () => { theme = theme === 'dark' ? 'light' : 'dark'; apply(); });
+  apply();
+</script>
+</body>
+</html>

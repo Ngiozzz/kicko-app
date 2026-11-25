@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Match code · Kicko for venues · manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .code-wrap { max-width: 440px; margin: 0 auto; text-align: center; }
+  .arrivals .item { text-align: left; }
+  .ok { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; background: var(--good); color: #fff; }
+  .ok .i { width: 36px; height: 36px; stroke-width: 2; }
+  .hold-clock { font: 600 72px/1 var(--cond); font-variant-numeric: tabular-nums; }
+  .err .code-boxes span { box-shadow: inset 0 0 0 2px var(--bad); color: var(--bad); }
+</style>
+</head>
+<body data-role="manager">
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const ROLE = document.body.dataset.role || 'owner';
+  const meId = K.me(ROLE);
+  const v = ROLE === 'manager' ? K.venue(K.user(meId).venue) : K.D.venues.find((x) => x.owner === meId);
+  const ready = K.D.bookings.filter((b) => b.venue === v.id && b.day === 0 && b.codeState === 'shown');
+  let digits = '', state = 'enter';
+  const RIGHT = '481207';
+
+  function render() {
+    const el = document.getElementById('flow');
+    if (state === 'ok') {
+      const b = K.booking('KB-3141');
+      el.innerHTML = `<div class="ok">${K.icon('check')}</div><h1 class="mt16">Game on</h1>
+        <p class="soft mt8">${K.name(b.by)}'s squad · ${K.pitchOf(v, b.pitch).name} · ${b.at}–${K.endAt(b.at, b.hours)}</p>
+        <div class="card card-p mt24" style="text-align:left"><p class="over">Paid to ${ROLE === 'owner' ? 'you' : K.first(v.owner)} if no problem is reported</p>
+          <div class="row-flex between mt8"><span class="fig fig-l">${K.kes(K.sub(b))}</span><span class="small soft right">in <span class="hold-clock" style="font-size:32px;display:block">30:00</span></span></div>
+          <div class="meter mt12"><i style="width:2%"></i></div>
+          <p class="small soft mt12">Players have 30 minutes to report a problem. Then the money goes to ${v.payout.type} ${v.payout.number}</p></div>
+        <button class="btn btn-dark btn-block mt16" onclick="reset()">Enter another code</button>`;
+      return;
+    }
+    el.innerHTML = `<p class="over">${v.name}</p><h1 class="mt4">Enter match code</h1>
+      <p class="soft mt8">Ask the player who booked for the 6 digits in their Kicko app</p>
+      <div class="${state === 'err' ? 'err' : ''} mt24"><div class="code-boxes">${[0, 1, 2, 3, 4, 5].map((i) => `<span class="${i === digits.length ? 'on' : ''}">${digits[i] || ''}</span>`).join('')}</div></div>
+      <p class="small ${state === 'err' ? 'bad' : 'muted'} mt12" style="min-height:20px">${state === 'err' ? 'That code doesn’t match a booking here. 4 tries left' : ''}</p>
+      <div class="keypad mt16">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-k="${n}">${n}</button>`).join('')}<button data-k="paste" style="font:500 13px/1 var(--sans);color:var(--text-2)">Paste</button><button data-k="0">0</button><button data-k="del" aria-label="Delete">${K.icon('chevL')}</button></div>
+      <button class="btn btn-quiet btn-sm mt16" onclick="digits='${RIGHT}';check()">Mock: type the right code</button>`;
+  }
+  window.check = () => { if (digits.length < 6) return render(); state = digits === RIGHT ? 'ok' : 'err'; if (state === 'err') setTimeout(() => { digits = ''; render(); }, 0); render(); };
+  window.reset = () => { digits = ''; state = 'enter'; render(); };
+  document.addEventListener('click', (e) => { const k = e.target.closest('.keypad button'); if (!k) return; state = 'enter';
+    if (k.dataset.k === 'del') digits = digits.slice(0, -1); else if (k.dataset.k === 'paste') digits = RIGHT; else if (digits.length < 6) digits += k.dataset.k;
+    digits.length === 6 ? check() : render(); });
+  document.addEventListener('keydown', (e) => { if (/^[0-9]$/.test(e.key) && digits.length < 6) { digits += e.key; digits.length === 6 ? check() : render(); } if (e.key === 'Backspace') { digits = digits.slice(0, -1); render(); } });
+
+  document.getElementById('app').innerHTML = `
+    ${K.topbar(ROLE, { over: K.dmon(0), title: 'Match code' })}
+    <div class="grid-2 mt24"><div class="card card-p float"><div class="code-wrap" id="flow"></div></div>
+      <aside class="stack"><div><div class="sec-head"><h2>Expected now</h2><span class="small soft">Codes ready</span></div>
+        <div class="list arrivals">${ready.map((b) => `<div class="item"><div class="when"><span class="d">${K.pitchOf(v, b.pitch).name}</span><span class="ko">${b.at}</span></div><div class="grow"><span class="t">${K.name(b.by)}</span><span class="m">${b.type === 'split' ? 'Squad of ' + (b.squad ? b.squad.length : 10) : 'One payer'} · ${K.kes(K.sub(b))}</span></div><span class="status s-red">Waiting</span></div>`).join('')}</div></div>
+        <div class="card card-p"><h2>How the code works</h2><div class="track-list mt12">
+          <div class="st done"><span class="b"></span><div><p class="tt">Players see it 15 min before kick-off</p></div></div>
+          <div class="st done"><span class="b"></span><div><p class="tt">You type it in when they arrive</p><p class="mm">Up to 30 minutes after kick-off</p></div></div>
+          <div class="st done"><span class="b"></span><div><p class="tt">30-minute hold</p><p class="mm">Players can report a problem</p></div></div>
+          <div class="st now"><span class="b"></span><div><p class="tt">Money sent to your ${v.payout.type}</p><p class="mm">No code in time? Kicko checks with you first, then pays</p></div></div></div></div>
+      </aside></div>`;
+  render();
+  K.dock(ROLE, 'code');
+</script>
+</body>
+</html>

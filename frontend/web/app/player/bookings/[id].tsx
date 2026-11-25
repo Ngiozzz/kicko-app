@@ -6,6 +6,7 @@ import { bookingsApi, paymentsApi, Booking, BookingParticipant, Payment } from '
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { getSportContent } from '../../../src/content/sportContent';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
+import { MatchCodeCard } from '../../../src/components/player/MatchCodeCard';
 
 function statusBadge(b: Booking): { label: string; tone: 'good' | 'warn' | 'bad' } {
   if (b.status === 'cancelled') return { label: `Cancelled${b.refund_pct ? ` · ${b.refund_pct}% refunded` : ''}`, tone: 'bad' };
@@ -247,6 +248,10 @@ export default function BookingDetail() {
               </View>
             ))}
           </View>
+        )}
+
+        {booking.payment_status === 'paid' && booking.status !== 'cancelled' && (
+          <MatchCodeCard {...(booking.session_id ? { sessionId: booking.session_id } : { bookingId: booking.id })} />
         )}
 
         {error && <Text style={styles.error}>{error}</Text>}

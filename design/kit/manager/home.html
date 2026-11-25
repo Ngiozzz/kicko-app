@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Today · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<link rel="stylesheet" href="../css/board.css">
+<style>
+  .gate { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 24px; border-radius: 20px; background: var(--ink); color: #fff; }
+  .gate .fig { font-size: 56px; }
+  .arr { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px; }
+  .arr + .arr { border-top: 1px solid var(--line); }
+</style>
+</head>
+<body data-role="manager">
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script src="../js/board.js"></script>
+<script>
+  const meId = K.me('manager'), v = K.venue(K.user(meId).venue);
+  const today = K.D.bookings.filter((b) => b.venue === v.id && b.day === 0).sort((a, b) => a.at.localeCompare(b.at));
+  const waiting = today.filter((b) => b.codeState === 'shown');
+  document.getElementById('app').innerHTML = `
+  ${K.topbar('manager', { over: K.dmon(0) + ' · ' + v.name, title: 'Today' })}
+  <div class="gate mt24"><div><p class="small" style="opacity:.75">Waiting at the gate</p><p class="fig mt8">${waiting.length}</p><p class="small mt4" style="opacity:.75">${waiting.map((b) => K.pitchOf(v, b.pitch).name + ' ' + b.at).join(' · ')}</p></div>
+    <a class="btn btn-primary" style="height:56px;padding:0 24px;font-size:16px" href="code.html">${K.icon('key')}Enter code</a></div>
+  <div class="grid-2 mt24">
+    <section><div class="sec-head"><h2>Today's games</h2><span class="small soft">${today.length} bookings</span></div>
+      <div class="list">${today.map((b) => { const [l, c] = b.walkIn ? ['Walk-in · paid cash', 's-muted'] : K.codeLabel[b.codeState] || ['', ''];
+        return `<div class="arr"><div><span class="tiny muted" style="display:block">${K.pitchOf(v, b.pitch).name}</span><span class="ko">${b.at}</span></div>
+        <div style="min-width:0"><p style="font-weight:500">${b.walkIn || K.name(b.by)}</p><p class="small soft">${b.hours} hr · until ${K.endAt(b.at, b.hours)}${b.by ? ' · ' + K.user(b.by).phone : ''}</p><span class="status ${c} mt4">${l}</span></div>
+        ${b.codeState === 'shown' ? `<a class="btn btn-primary btn-sm" href="code.html">Code</a>` : b.by ? `<a class="icon-btn" href="tel:${K.user(b.by).phone}" aria-label="Call">${K.icon('phone')}</a>` : '<span></span>'}</div>`; }).join('')}</div></section>
+    <aside class="stack">
+      <div class="card card-p"><h2>Someone at the gate without a booking?</h2><p class="small soft mt4">Add them as a walk-in so the slot isn't sold online</p><button class="btn btn-dark btn-sm mt12" onclick="KB.walkIn()">${K.icon('plus', 'sm')}Add walk-in</button></div>
+      <div class="note">${K.icon('info')}<span>If the code doesn't work, check the pitch and time on the player's screen, then call Kicko on 0700 000 000</span></div>
+    </aside>
+  </div>`;
+  K.dock('manager', 'home');
+</script>
+</body>
+</html>

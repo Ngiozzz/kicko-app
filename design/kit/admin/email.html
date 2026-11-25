@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .mail { border-radius: 14px; background: var(--raised); padding: 24px 16px; }
+  .mail .sheet-m { max-width: 480px; margin: 0 auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: var(--small); }
+  .mail .mh { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .mail .mb { padding: 20px; font-size: 14px; line-height: 22px; color: var(--text-2); }
+  .mail .mb p + p { margin-top: 12px; }
+  .vars { display: flex; flex-wrap: wrap; gap: 6px; }
+  .vars button { height: 28px; padding: 0 8px; border-radius: 6px; background: var(--raised); font: 500 12px/1 ui-monospace, monospace; color: var(--text-2); }
+  .vars button:hover { background: var(--sunk); }
+  textarea.code { font: 13px/20px ui-monospace, monospace; min-height: 200px; }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const b = K.booking('KB-3141'), v = K.venue(b.venue);
+  document.getElementById('page').innerHTML = `
+  <a class="back" href="emails.html" style="margin-top:0">${K.icon('chevL', 'sm')}Emails</a>
+  <div class="grid-2 mt16">
+    <div class="card card-p"><label class="field"><span class="label">Subject</span><input class="input" value="Your code for {{venue_name}} is ready"></label>
+      <label class="field"><span class="label">Message</span><textarea class="textarea code">&lt;p&gt;Hi {{player_name}},&lt;/p&gt;
+&lt;p&gt;Your match code for {{venue_name}}, {{pitch}} at {{start_time}} is &lt;b&gt;{{code}}&lt;/b&gt;.&lt;/p&gt;
+&lt;p&gt;Show it at the gate. The venue types it in and you play.&lt;/p&gt;
+&lt;p&gt;Problem at the pitch? Report it in the app within 30 minutes.&lt;/p&gt;</textarea></label>
+      <p class="small" style="font-weight:500">Fill-ins</p><div class="vars mt8">${['player_name', 'venue_name', 'pitch', 'start_time', 'code'].map((x) => `<button data-toast="Inserted {{${x}}}">{{${x}}}</button>`).join('')}</div>
+      <label class="check mt16"><input type="checkbox" checked><span>Also send as SMS (first 160 characters)</span></label>
+      <div class="row-flex mt16"><button class="btn btn-dark" data-toast="Saved">Save</button><button class="btn btn-ghost" data-toast="Test sent to info@kicko-app.co.ke">Send me a test</button><button class="btn btn-quiet" data-toast="Back to default">Reset to default</button></div></div>
+    <div><p class="small muted">Preview with tonight's Twin Turf booking</p><div class="mail mt8"><div class="sheet-m"><div class="mh">${K.logo('#')}<p class="mt12" style="font-weight:500">Your code for ${v.name} is ready</p></div>
+      <div class="mb"><p>Hi Kevin,</p><p>Your match code for ${v.name}, Pitch A at 19:00 is <b style="font:600 22px/1 var(--cond);color:var(--text)">481 207</b>.</p><p>Show it at the gate. The venue types it in and you play.</p><p>Problem at the pitch? Report it in the app within 30 minutes.</p></div></div></div></div>
+  </div>`;
+  K.admin('emails', { title: 'Match code ready' });
+</script>
+</body>
+</html>

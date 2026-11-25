@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Games · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .fixture { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 16px; }
+  .fixture + .fixture { border-top: 1px solid var(--line); }
+  .fixture .ko-box { text-align: center; padding: 10px 0; border-radius: 12px; background: var(--raised); }
+  .fixture .ko-box .d { display: block; font-size: 12px; color: var(--muted); }
+  .fixture .ko-box .fig { font-size: 28px; display: block; margin-top: 4px; }
+  .vs { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--text-2); }
+  .vs .bar { flex: 1; max-width: 220px; display: flex; gap: 2px; }
+  .vs .bar i { flex: 1; height: 6px; border-radius: 2px; background: var(--sunk); }
+  .vs .bar i.h { background: var(--accent); } .vs .bar i.a { background: var(--ink); }
+  @media (max-width: 560px) { .fixture { grid-template-columns: 72px minmax(0, 1fr); } .fixture .act { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app" style="max-width:860px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const me = K.me('player');
+  const upcoming = K.D.games.filter((g) => g.phase !== 'cancelled');
+  const mineG = upcoming.filter((g) => g.home.includes(me) || g.away.includes(me));
+  const openG = upcoming.filter((g) => !mineG.includes(g));
+  const fixture = (g) => {
+    const v = K.venue(g.venue), share = K.gameShare(g), fee = K.fee(share);
+    const left = g.perSide * 2 - g.home.length - g.away.length;
+    const inIt = g.home.includes(me) || g.away.includes(me);
+    const owes = g.phase === 'paying' && inIt && !(g.paid || []).includes(me);
+    const bar = (n, cls) => Array.from({ length: g.perSide }, (_, i) => `<i class="${i < n ? cls : ''}"></i>`).join('');
+    return `<div class="fixture"><div class="ko-box"><span class="d">${K.dlabel(g.day)}</span><span class="fig">${g.at}</span></div>
+      <div style="min-width:0"><a href="game.html?id=${g.id}" style="font-weight:500">${g.title}</a> ${g.organizer === me ? '<span class="tag">You organise</span>' : ''}
+        <p class="small soft">${v.name} · ${K.pitchOf(v, g.pitch).name} · ${g.perSide}-a-side · ${g.level}</p>
+        <div class="vs"><span class="num">${g.home.length}</span><span class="bar">${bar(g.home.length, 'h')}</span><span class="muted">v</span><span class="bar">${bar(g.away.length, 'a')}</span><span class="num">${g.away.length}</span></div></div>
+      <div class="act right">${owes ? `<a class="btn btn-primary btn-sm" href="pay.html?game=${g.id}">Pay ${K.kes(share + fee)}</a><p class="tiny warn mt4">Pay within ${g.payBy} hrs</p>`
+        : inIt ? `<a class="btn btn-ghost btn-sm" href="game.html?id=${g.id}">Open</a><p class="tiny muted mt4">${left ? left + ' spots left' : 'Full'}</p>`
+        : `<a class="btn btn-dark btn-sm" href="game.html?id=${g.id}">Join · ${K.kes(share + fee)}</a><p class="tiny good mt4">${left} spots left</p>`}</div></div>`;
+  };
+  document.getElementById('app').innerHTML = `
+    ${K.topbar('player', { over: 'Open games and your bookings', title: 'Games' })}
+    <div class="row-flex mt24 wrap-flex"><a class="btn btn-primary" href="game-new.html">${K.icon('plus')}Start a game</a><a class="btn btn-ghost" href="bookings.html">${K.icon('calendar')}My bookings</a><a class="btn btn-ghost" href="tournaments.html">${K.icon('trophy')}Tournaments</a></div>
+    <section class="sec"><div class="sec-head"><h2>You're playing</h2><span class="small soft">${mineG.length} games</span></div><div class="list enter">${mineG.map(fixture).join('')}</div></section>
+    <section class="sec"><div class="sec-head"><h2>Open games in Syokimau</h2></div>
+      <div class="chips"><button class="chip on">All</button><button class="chip">Tonight</button><button class="chip">This weekend</button><button class="chip">7-a-side</button><button class="chip">11-a-side</button><button class="chip">Casual</button><button class="chip">Competitive</button></div>
+      <div class="list mt12">${openG.map(fixture).join('')}</div></section>
+    <section class="sec"><p class="small soft">You pay for one place, not the whole pitch. If the game doesn't fill up by the deadline it's cancelled and you get everything back.</p></section>`;
+  K.dock('player', 'games');
+</script>
+</body>
+</html>

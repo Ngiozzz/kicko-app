@@ -11,6 +11,9 @@ export type PlatformSettings = {
   session_pay_window_minutes: number;
   session_decision_grace_minutes: number;
   session_max_per_side: number;
+  match_code_show_before_minutes: number;
+  match_code_entry_after_minutes: number;
+  payout_hold_minutes: number;
   updated_at: string;
 };
 

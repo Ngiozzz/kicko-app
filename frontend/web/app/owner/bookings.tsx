@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
+import { CheckInControl } from '../../src/components/owner/CheckInControl';
 
 type Filter = 'all' | 'pending_payment' | 'confirmed' | 'completed' | 'cancelled';
 const TABS: { key: Filter; label: string }[] = [
@@ -101,6 +102,7 @@ export default function OwnerBookings() {
             <Text style={styles.rowAmount}>KES {b.subtotal.toLocaleString()}</Text>
             <Text style={styles.rowStatus}>{b.status.replace('_', ' ')}</Text>
           </View>
+          {b.checkin && b.status !== 'cancelled' && <CheckInControl bookingId={b.id} checkin={b.checkin} onCheckedIn={load} />}
         </View>
       ))}
     </View>
@@ -132,6 +134,7 @@ const styles = StyleSheet.create({
 
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 16,

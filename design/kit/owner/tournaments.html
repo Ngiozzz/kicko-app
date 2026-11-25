@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tournaments · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<main class="wrap page" id="app" style="max-width:860px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const me = K.me('owner'), v = K.D.venues.find((x) => x.owner === me);
+  const t = K.tour('TR-3');
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="home.html">${K.icon('chevL', 'sm')}Home</a>
+  <header class="top"><div><p class="over">${v.name}</p><h1>Tournaments</h1></div><a class="btn btn-primary btn-sm" href="tournament-new.html">${K.icon('plus', 'sm')}New tournament</a></header>
+  <div class="card mt24" style="overflow:hidden"><div class="pitch" style="height:140px;border-radius:0">${K.pitch({ size: '7-a-side' })}<span class="badge">Entries open · closes ${K.dmon(t.closes)}</span></div>
+    <div class="card-p"><p style="font:600 30px/1 var(--cond)">${t.name}</p><p class="small soft mt4">${K.dmon(t.day)} and ${K.dmon(t.day + 1)} · ${t.format}</p>
+      <div class="stats s3 mt16"><div class="stat"><p class="k">Teams in</p><p class="v">${t.teams.length}/${t.max}</p></div><div class="stat"><p class="k">Entry money</p><p class="v">${K.n(t.teams.length * t.fee)}</p><p class="c">KES, paid out after the final</p></div><div class="stat"><p class="k">Pitch blocked</p><p class="v">2 days</p><p class="c">${v.pitches.length} pitches</p></div></div>
+      <div class="list mt16">${t.teams.map((n) => `<div class="item" style="min-height:52px"><span class="grow">${n}</span><span class="status s-good">Paid ${K.kes(t.fee)}</span></div>`).join('')}</div>
+      <div class="row-flex mt16"><button class="btn btn-ghost btn-sm" data-toast="Link copied">${K.icon('share', 'sm')}Share entry link</button><button class="btn btn-ghost btn-sm" data-toast="Fixtures generated">Make fixtures</button><button class="btn btn-quiet btn-sm" data-toast="Entries closed">Close entries</button></div></div></div>
+  <section class="sec"><h2 class="small muted" style="font-weight:500">Finished</h2><div class="card empty mt8"><b>None yet</b>Past tournaments and winners show here</div></section>`;
+  K.dock('owner', 'home');
+</script>
+</body>
+</html>

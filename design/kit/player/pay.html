@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pay · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .paywrap { max-width: 520px; margin: 0 auto; }
+  .slip { overflow: hidden; }
+  .slip .pitch { height: 120px; border-radius: 0; }
+  .slip .on-pitch b { font: 600 28px/1 var(--cond); display: block; }
+  .methods { display: grid; gap: 8px; }
+  .methods label { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line-strong); cursor: pointer; }
+  .methods label:has(input:checked) { box-shadow: inset 0 0 0 2px var(--ink); }
+  .methods input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .methods .lg { width: 36px; height: 24px; border-radius: 4px; display: grid; place-items: center; font: 600 11px/1 var(--sans); }
+  .wait { text-align: center; padding: 32px 20px; }
+  .phone-ill { width: 88px; height: 148px; margin: 0 auto; border-radius: 16px; background: var(--ink); padding: 8px; position: relative; }
+  .phone-ill .scr { height: 100%; border-radius: 10px; background: #fff; padding: 12px 8px; text-align: left; font-size: 9px; line-height: 12px; color: var(--text-2); }
+  .phone-ill .scr b { display: block; color: var(--text); font-size: 10px; margin-bottom: 4px; }
+  .phone-ill .pin { display: flex; gap: 3px; margin-top: 8px; } .phone-ill .pin i { width: 10px; height: 12px; border-radius: 2px; background: var(--sunk); }
+  .phone-ill .pin i.f { background: var(--ink); }
+  @keyframes blink { 50% { opacity: 0.3; } }
+  .phone-ill .pin i.c { animation: blink 1s steps(1) infinite; }
+  .big-tick { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; background: var(--good); color: #fff; }
+  .big-tick .i { width: 32px; height: 32px; stroke-width: 2; }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const gid = K.qs('game'), bid = K.qs('b');
+  let v, title, when, lines, total, after, back;
+  if (gid) {
+    const g = K.game(gid); v = K.venue(g.venue);
+    const share = K.gameShare(g);
+    title = g.title; when = `${K.dlabel(g.day)} · ${g.at}–${K.endAt(g.at, g.hours)} · ${K.pitchOf(v, g.pitch).name}`;
+    lines = [['Your place in the game', K.kes(share)], ['Service fee', K.kes(K.fee(share))]]; total = share + K.fee(share);
+    after = `game.html?id=${g.id}&paid=1`; back = [`game.html?id=${g.id}`, 'Game'];
+  } else if (bid) {
+    const b = K.booking(bid); v = K.venue(b.venue); const share = K.splitShare(b);
+    title = v.name; when = `${K.dlabel(b.day)} · ${b.at}–${K.endAt(b.at, b.hours)} · ${K.pitchOf(v, b.pitch).name}`;
+    lines = [['Your share (1 of ' + b.squad.length + ')', K.kes(share)], ['Service fee', K.kes(K.fee(share))]]; total = share + K.fee(share);
+    after = `booking.html?id=${b.id}`; back = [`booking.html?id=${b.id}`, 'Booking'];
+  } else {
+    v = K.venue(K.qs('v') || 'twin-turf'); const t = K.qs('t') || '20:00', d = +(K.qs('d') || 0), type = K.qs('type') || 'solo';
+    const sub = K.rate(v, d, t); title = v.name; when = `${K.dlabel(d)} · ${t}–${K.endAt(t, 1)} · ${v.pitches[v.pitches.length > 1 ? 1 : 0].name}`;
+    if (type === 'split') { const share = Math.ceil(sub / 12); lines = [['Pitch, 1 hour', K.kes(sub)], ['Your share (1 of 12)', K.kes(share)], ['Service fee', K.kes(K.fee(share))]]; total = share + K.fee(share); }
+    else { lines = [['Pitch, 1 hour', K.kes(sub)], ['Service fee', K.kes(K.fee(sub))]]; total = sub + K.fee(sub); }
+    after = 'booking.html?id=KB-3141'; back = [`venue.html?v=${v.id}`, v.name];
+  }
+  const type = K.qs('type');
+  const me = K.user(K.me('player'));
+
+  function step1() {
+    return `<p class="over">Step ${gid || bid ? '1 of 2' : '2 of 3'}</p><h1 class="mt4">Pay with M-Pesa</h1>
+    <article class="card slip mt24"><div class="pitch">${K.pitch({ size: v.pitches[0].size })}<div class="on-pitch"><b>${title}</b><span class="small">${when}</span></div></div>
+      <div class="card-p" style="padding-top:12px">${lines.map(([k, x]) => `<div class="kv"><span class="k">${k}</span><span class="v">${x}</span></div>`).join('')}
+      <div class="kv total"><span class="k">To pay now</span><span class="v">${K.kes(total)}</span></div></div></article>
+    <div class="card card-p mt16">
+      <div class="methods">
+        <label><input type="radio" name="m" checked><span class="lg" style="background:#e8f5ea;color:#157a3c">M-PESA</span><span class="grow">M-Pesa</span><span class="small muted">Prompt on your phone</span></label>
+        <label><input type="radio" name="m"><span class="lg" style="background:var(--raised);color:var(--text-2)">${K.icon('cash', 'sm')}</span><span class="grow">Card</span><span class="small muted">Visa, Mastercard</span></label>
+      </div>
+      <label class="field mt16"><span class="label">M-Pesa number</span><span class="input-pre"><span>+254</span><input class="input num" value="${me.phone.replace(/^0/, '')}" inputmode="tel"></span>
+        <span class="hint">We'll send a payment prompt to this phone. Enter your M-Pesa PIN there</span></label>
+      <button class="btn btn-primary btn-block mt16" onclick="go(2)">Pay ${K.kes(total)}</button>
+      <p class="tiny muted mt12 row-flex" style="justify-content:center">${K.icon('lock', 'sm')}Payments are processed by Paystack</p>
+    </div>
+    ${type === 'split' ? `<div class="note mt16">${K.icon('info')}<span>After you pay we'll give you a link for the squad. The slot is held for 2 hours, then unpaid places are released</span></div>` : ''}`;
+  }
+  function step2() {
+    return `<div class="card wait mt32"><div class="phone-ill"><div class="scr"><b>M-PESA</b>Pay ${K.kes(total)} to KICKO?<div class="pin"><i class="f"></i><i class="f"></i><i class="c"></i><i></i></div></div></div>
+      <h2 class="mt24" style="font-size:22px">Check your phone</h2>
+      <p class="soft mt8">Enter your M-Pesa PIN on ${me.phone} to pay ${K.kes(total)}. This page updates by itself</p>
+      <div class="meter red mt24" style="max-width:240px;margin-left:auto;margin-right:auto"><i style="width:45%"></i></div>
+      <p class="tiny muted mt8">Waiting for M-Pesa · up to 60 seconds</p>
+      <div class="row-flex mt24" style="justify-content:center"><button class="btn btn-ghost btn-sm" onclick="go(1)">Change number</button><button class="btn btn-ghost btn-sm" data-toast="Prompt sent again">Send again</button></div>
+      <button class="btn btn-quiet btn-sm mt16" onclick="go(3)">Mock: simulate payment received</button></div>`;
+  }
+  function step3() {
+    return `<div class="card wait mt32"><div class="big-tick">${K.icon('check')}</div>
+      <h1 class="mt16">Paid</h1>
+      <p class="soft mt8">${K.kes(total)} · M-Pesa receipt <b class="num" style="font-weight:500;color:var(--text)">TKR5D8MWQA</b></p>
+      <p class="soft">${title} · ${when}</p>
+      ${type === 'split' ? `<div class="panel-soft mt24" style="text-align:left"><p class="small" style="font-weight:500">Send this link to your squad</p><div class="row-flex mt8"><span class="grow small num" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">kicko-app.co.ke/j/TT-4829</span><button class="btn btn-ghost btn-xs" data-toast="Link copied">${K.icon('copy', 'sm')}Copy</button><button class="btn btn-dark btn-xs" data-toast="Opening WhatsApp">${K.icon('share', 'sm')}Share</button></div></div>` : ''}
+      <a class="btn btn-dark btn-block mt24" href="${after}">${gid ? 'Back to the game' : 'See booking'}</a>
+      <p class="tiny muted mt12">Your match code appears 15 minutes before kick-off</p></div>`;
+  }
+  window.go = (n) => { document.getElementById('flow').innerHTML = [step1, step2, step3][n - 1](); window.scrollTo(0, 0); };
+  document.getElementById('app').innerHTML = `<a class="back" href="${back[0]}">${K.icon('chevL', 'sm')}${back[1]}</a><div class="paywrap mt24" id="flow"></div>`;
+  go(+(K.qs('step') || 1));
+  K.dock('player', 'book');
+</script>
+</body>
+</html>

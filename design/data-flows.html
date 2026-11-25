@@ -1,0 +1,582 @@
+<title>Kicko Data Flows</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: matchday programme — header + tabs, then a flow rail beside a step-by-step "team sheet" and a running data panel. */
+:root{
+  --paper:#f7f4ee; --card:#fffdf8; --sunk:#efe9de; --ink:#1f1b16; --muted:#6b6358; --line:#e2dacb;
+  --brass:#c08a3e; --brass-ink:#8a5f22; --turf:#3d6b4a; --red:#a8432c; --slate:#4a6283; --plum:#7a4a6b;
+  --f-display:"Fraunces",Georgia,"Times New Roman",serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#16130f; --card:#201c16; --sunk:#110f0b; --ink:#f1ebe0; --muted:#a69d8e; --line:#373027;
+  --brass:#d6a25a; --brass-ink:#e2b672; --turf:#86b893; --red:#e5836b; --slate:#93abd0; --plum:#cfa0c0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#16130f; --card:#201c16; --sunk:#110f0b; --ink:#f1ebe0; --muted:#a69d8e; --line:#373027;
+  --brass:#d6a25a; --brass-ink:#e2b672; --turf:#86b893; --red:#e5836b; --slate:#93abd0; --plum:#cfa0c0; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 64px}
+h1,h2,h3{font-family:var(--f-display);font-weight:650;text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:2rem} h2{font-size:1.45rem} h3{font-size:1.05rem}
+code,.mono{font-family:var(--f-mono);font-size:.82em}
+a{color:var(--brass-ink)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.muted{color:var(--muted)}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;border-bottom:2px solid var(--ink);padding-bottom:14px}
+.kicker{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--brass-ink);font-weight:600}
+.lede{max-width:62ch;margin:.35rem 0 0;color:var(--muted)}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
+nav.tabs a{text-decoration:none;color:var(--ink);padding:8px 14px;border:1px solid var(--line);border-radius:999px;font-weight:500;background:var(--card)}
+nav.tabs a[aria-current="page"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+nav.tabs .count{font-family:var(--f-mono);font-size:.75rem;opacity:.75;margin-left:4px}
+section.view{padding-top:22px}
+/* flows */
+.flows{display:grid;grid-template-columns:230px minmax(0,1fr) 290px;gap:22px;align-items:start}
+.rail{display:flex;flex-direction:column;gap:14px;position:sticky;top:12px}
+.rail h4{margin:0 0 4px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.rail ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.rail button{all:unset;cursor:pointer;display:block;padding:6px 10px;border-radius:6px;width:100%;box-sizing:border-box}
+.rail button:hover{background:var(--sunk)}
+.rail button[aria-pressed="true"]{background:var(--card);box-shadow:inset 3px 0 0 var(--brass);font-weight:600}
+.rail button:focus-visible{outline:2px solid var(--brass)}
+.flowhead{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.flowhead p{margin:0;max-width:68ch}
+.stepper{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 16px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.stepper button{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:5px 12px;cursor:pointer}
+.stepper button:disabled{opacity:.4;cursor:default}
+.stepper .pos{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:.85rem}
+.stepper label{display:flex;gap:6px;align-items:center;font-size:.85rem;margin-left:auto}
+ol.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;transition:opacity .15s}
+.step.later{opacity:.42}
+.step.current{border-color:var(--brass);box-shadow:0 0 0 1px var(--brass)}
+.step .num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:.95rem;font-weight:500;color:var(--brass-ink);padding-top:2px}
+.step h3{margin-bottom:6px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.84rem;color:var(--muted);margin-bottom:8px}
+.meta .api{color:var(--ink)}
+.actor{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:600;padding:1px 8px;border-radius:999px;border:1px solid currentColor}
+.a-player{color:var(--turf)} .a-owner{color:var(--brass-ink)} .a-manager{color:var(--slate)} .a-admin{color:var(--plum)} .a-system{color:var(--muted)} .a-mpesa{color:var(--red);border-style:dashed}
+.writes{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:.86rem;margin:6px 0}
+.op{font-family:var(--f-mono);font-size:.72rem;padding:1px 6px;border-radius:4px;background:var(--sunk);align-self:start;margin-top:2px;white-space:nowrap}
+.op.insert{color:var(--turf)} .op.update{color:var(--brass-ink)} .op.delete{color:var(--red)} .op.read{color:var(--muted)}
+.tbl{all:unset;cursor:pointer;font-family:var(--f-mono);font-size:.82rem;font-weight:500;border-bottom:1px dotted var(--muted)}
+.tbl:hover{color:var(--brass-ink)}
+.tbl:focus-visible{outline:2px solid var(--brass)}
+.fires{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.fire{font-size:.75rem;padding:2px 8px;border-radius:5px;background:var(--sunk);color:var(--muted)}
+.fire b{font-weight:600;color:var(--ink)}
+.note{font-size:.85rem;color:var(--muted);margin:6px 0 0;border-left:2px solid var(--line);padding-left:10px}
+.gaplink{all:unset;cursor:pointer;display:inline-block;margin-top:6px;font-size:.8rem;color:var(--red);font-weight:600}
+.gaplink:hover{text-decoration:underline}
+aside.data{position:sticky;top:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;max-height:calc(100vh - 30px);overflow:auto}
+aside.data h3{margin-bottom:2px}
+.dt{margin-top:12px}
+.dt .name{font-family:var(--f-mono);font-size:.82rem;font-weight:500}
+.dt ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:.8rem}
+.dt li{display:grid;grid-template-columns:28px auto minmax(0,1fr);gap:6px;align-items:start}
+.dt .sn{font-family:var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+figure{margin:0 0 16px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+figure svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{font-size:.84rem;color:var(--muted);margin-top:8px;max-width:75ch}
+.svgscroll{overflow-x:auto}
+.svgscroll svg{min-width:640px}
+/* tables view */
+.tables{display:grid;grid-template-columns:240px minmax(0,1fr);gap:22px;align-items:start}
+.tlist{display:flex;flex-direction:column;gap:2px;position:sticky;top:12px}
+.tlist button{all:unset;cursor:pointer;padding:6px 10px;border-radius:6px;font-family:var(--f-mono);font-size:.84rem;display:flex;justify-content:space-between;gap:8px}
+.tlist button:hover{background:var(--sunk)}
+.tlist button[aria-pressed="true"]{background:var(--card);box-shadow:inset 3px 0 0 var(--brass);font-weight:600}
+.tlist .grp{font-family:var(--f-body);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:10px 10px 2px}
+.tlist .n{color:var(--muted);font-variant-numeric:tabular-nums}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:16px}
+.panel h4{margin:0 0 6px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.cols{display:flex;flex-wrap:wrap;gap:5px}
+.col{font-family:var(--f-mono);font-size:.78rem;padding:2px 7px;border:1px solid var(--line);border-radius:4px}
+.col.fk{border-color:var(--brass);color:var(--brass-ink)}
+.enum{display:grid;grid-template-columns:minmax(120px,auto) minmax(0,1fr);gap:6px 12px;font-size:.86rem}
+.enum .vals{display:flex;flex-wrap:wrap;gap:4px}
+.val{font-family:var(--f-mono);font-size:.76rem;padding:1px 6px;border-radius:4px;background:var(--sunk)}
+.val.never{text-decoration:line-through;opacity:.65}
+.touch{display:flex;flex-direction:column;gap:6px;font-size:.86rem}
+.touch button{all:unset;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:6px 8px;border-radius:6px;border:1px solid var(--line)}
+.touch button:hover{border-color:var(--brass)}
+/* gaps */
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;cursor:pointer;font-size:.85rem}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.gaps{display:flex;flex-direction:column;gap:10px}
+.gap{display:grid;grid-template-columns:6px minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.gap .sev{background:var(--muted)}
+.gap.money .sev{background:var(--red)} .gap.booking .sev{background:var(--brass)} .gap.notify .sev{background:var(--slate)} .gap.model .sev{background:var(--plum)} .gap.pricing .sev{background:var(--turf)} .gap.trust .sev{background:var(--red)}
+.gap .body{padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.gap .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+.gap p{margin:0;max-width:78ch}
+.gap .ev{font-family:var(--f-mono);font-size:.76rem;color:var(--muted)}
+.area{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+.decide{display:flex;gap:4px}
+.decide button{border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:2px 9px;font-size:.78rem;cursor:pointer}
+.decide button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.gap.flash{box-shadow:0 0 0 2px var(--brass)}
+/* plan */
+.plan{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+.plan .panel input[type=text],.plan textarea,.plan select{width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.plan textarea{min-height:130px;resize:vertical}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{display:flex;align-items:center;gap:5px;font-size:.82rem;padding:3px 9px;border:1px solid var(--line);border-radius:999px;cursor:pointer;background:var(--paper)}
+.checks label:has(input:checked){border-color:var(--brass);background:var(--sunk);font-weight:600}
+.checks input{accent-color:var(--brass);margin:0}
+.checks.mono label{font-family:var(--f-mono)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:6px;padding:7px 14px;cursor:pointer;font-weight:500}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.danger{background:transparent;color:var(--red);border-color:var(--line)}
+.impact ul{margin:4px 0 0;padding-left:18px;font-size:.86rem;display:flex;flex-direction:column;gap:3px}
+.toast{font-size:.82rem;color:var(--turf);min-height:1.2em}
+.empty{color:var(--muted);font-size:.88rem}
+@media (max-width:1060px){.flows{grid-template-columns:200px minmax(0,1fr)} aside.data{grid-column:1/-1;position:static;max-height:none}}
+@media (max-width:760px){.flows,.tables,.plan{grid-template-columns:minmax(0,1fr)} .rail,.tlist{position:static} .rail{flex-direction:row;flex-wrap:wrap} .rail>div{flex:1 1 160px} h1{font-size:1.6rem}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="kicker">Kicko · backend as of main c41e451</div>
+      <h1>Kicko Data Flows</h1>
+      <p class="lede">Every flow in the app, step by step: who acts, which screen and API call, which rows change, and what gets sent. Built from the code in <code>backend/src</code> and <code>backend/supabase/migrations</code>, not from the plan.</p>
+    </div>
+    <nav class="tabs" aria-label="Views">
+      <a href="#flows" data-view="flows">Flows<span class="count" id="c-flows"></span></a>
+      <a href="#tables" data-view="tables">Tables<span class="count" id="c-tables"></span></a>
+      <a href="#gaps" data-view="gaps">Gaps<span class="count" id="c-gaps"></span></a>
+      <a href="#plan" data-view="plan">Plan a feature</a>
+    </nav>
+  </header>
+
+  <section class="view" id="v-flows">
+    <div class="flows">
+      <div class="rail" id="rail"></div>
+      <div>
+        <div class="flowhead">
+          <div class="kicker" id="f-group"></div>
+          <h2 id="f-title"></h2>
+          <p id="f-summary"></p>
+        </div>
+        <div id="f-diagram"></div>
+        <div class="stepper" role="group" aria-label="Step through the flow">
+          <button type="button" id="prev">Back</button>
+          <button type="button" id="next">Next step</button>
+          <span class="pos" id="pos"></span>
+          <label><input type="checkbox" id="showall"> Show all steps at once</label>
+        </div>
+        <ol class="steps" id="steps"></ol>
+      </div>
+      <aside class="data" aria-label="Rows changed so far">
+        <h3>Rows changed so far</h3>
+        <div class="muted" style="font-size:.82rem">Up to the highlighted step. Click a table name to open it.</div>
+        <div id="dataSoFar"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" id="v-tables" hidden>
+    <div class="tables">
+      <div class="tlist" id="tlist"></div>
+      <div class="panel" id="tpanel"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-gaps" hidden>
+    <p class="lede" style="margin:0 0 12px">Things in the code that don't match how you describe the product, or that will hurt once real money moves. Mark each one so tomorrow's plan starts from decisions, not a re-read. Your marks stay in this browser.</p>
+    <div class="filters" id="gfilters"></div>
+    <div class="gaps" id="glist"></div>
+  </section>
+
+  <section class="view" id="v-plan" hidden>
+    <div class="plan">
+      <div class="panel">
+        <div class="btnrow" style="align-items:center">
+          <label for="planSel" class="muted" style="font-size:.85rem">Plan</label>
+          <select id="planSel" style="width:auto;flex:1 1 180px"></select>
+          <button type="button" class="btn ghost" id="planNew">New plan</button>
+          <button type="button" class="btn danger" id="planDel">Delete</button>
+        </div>
+        <div><h4><label for="planName">Feature name</label></h4><input type="text" id="planName" placeholder="e.g. Match started check-in"></div>
+        <div><h4><label for="planNotes">What should happen</label></h4><textarea id="planNotes" placeholder="Who taps what, what changes, when money moves…"></textarea></div>
+        <div><h4>Flows it changes</h4><div class="checks" id="planFlows"></div></div>
+        <div><h4>Tables it touches</h4><div class="checks mono" id="planTables"></div></div>
+        <div class="btnrow"><button type="button" class="btn" id="planCopy">Copy plan as text</button></div>
+        <div class="toast" id="planToast" role="status"></div>
+      </div>
+      <div class="panel impact" id="impact"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+const W=(t,op,what)=>({t,op,what});
+const N=t=>["In-app",t], E=t=>["Email",t], S=t=>["SMS",t];
+
+/* ---------- tables (from migrations) ---------- */
+const TABLES={
+ users:{g:"People",cols:["id","role","name","email","phone","suspended","sport","position","owner_id","venue_id","avatar_url","admin_approved_at","admin_approved_by","created_at"],fk:{id:"auth.users",owner_id:"users (a manager's owner)",venue_id:"venues (a manager's venue)",admin_approved_by:"users"},enums:{role:["player","owner","manager","admin","ceo"]},note:"Created by the handle_new_auth_user trigger on sign-up. Managers sign in with a made-up email built from their phone."},
+ venues:{g:"Venues",cols:["id","owner_id","name","location","sport","price_peak","price_off_peak","opening_time","closing_time","amenities","photos","status","rejection_reason","avg_rating","review_count","payout_type","payout_number","payout_account_ref","photo_assist_requested_at","created_at","updated_at"],fk:{owner_id:"users"},enums:{status:["pending","verified","suspended"],payout_type:["phone","paybill","till"]},note:"price_peak was price_per_hour (renamed). avg_rating and review_count are kept up to date by a trigger on reviews."},
+ bookings:{g:"Booking & play",cols:["id","venue_id","player_id","booking_type","session_id","start_at","end_at","subtotal","service_fee","total_amount","is_walk_in","status","payment_status","cancelled_at","cancelled_by","refund_amount","refund_pct","reminder_sent_at","review_requested_at","payment_deadline","is_open","format","created_at","updated_at"],fk:{venue_id:"venues",player_id:"users",session_id:"match_sessions",cancelled_by:"users"},enums:{booking_type:["individual","session","split"],status:["pending_payment","confirmed","completed","cancelled"],payment_status:["unpaid","paid","refunded","partially_refunded"]},never:{status:["completed"]},note:"bookings_no_overlap: no two pending_payment/confirmed bookings may overlap on one venue. This is the only thing that holds a pitch."},
+ booking_participants:{g:"Booking & play",cols:["id","booking_id","user_id","is_organizer","status","share_amount","paid","paid_amount","invited_by","responded_at","created_at"],fk:{booking_id:"bookings",user_id:"users (null while the slot is open)",invited_by:"users"},enums:{status:["invited","accepted","declined","removed","open"]},note:"Players in a split booking (singles 2, doubles 4)."},
+ match_sessions:{g:"Booking & play",cols:["id","venue_id","organizer_id","start_at","end_at","total_cost","phase","phase_deadline","resplit_active","home_invite_token","away_invite_token","home_roster_completed_at","away_roster_completed_at","cancellation_reason","is_open","format","created_at","updated_at"],fk:{venue_id:"venues",organizer_id:"users"},enums:{phase:["joining","paying","awaiting_decision","funded","cancelled"]},note:"A squad game with home and away sides. It only becomes a bookings row when it is fully paid."},
+ session_participants:{g:"Booking & play",cols:["id","session_id","user_id","side","is_captain","status","paid","paid_amount","display_name","claim_token","invited_by","responded_at","joined_at"],fk:{session_id:"match_sessions",user_id:"users (null for a guest who joined by link)",invited_by:"users"},enums:{side:["home","away"],status:["invited","accepted","declined","removed"]}},
+ payments:{g:"Money",cols:["id","payer_id","purpose","amount","phone_number","provider","provider_reference","status","raw_callback","initiated_at","completed_at","booking_id","session_participant_id","tournament_team_id","venue_id"],fk:{payer_id:"users",booking_id:"bookings",session_participant_id:"session_participants",tournament_team_id:"tournament_teams",venue_id:"venues"},enums:{purpose:["booking","split_share","session_share","session_topup","session_remainder","tournament_entry","venue_photo_assist"],status:["pending","success","failed","cancelled"]},never:{status:["failed","cancelled"]},note:"Money coming in. One parent column is filled, depending on purpose."},
+ payouts:{g:"Money",cols:["id","owner_id","venue_id","amount","status","failure_reason","provider_reference","payout_details_reminder_sent_at","resolved_by","resolved_at","booking_id","session_id","tournament_team_id","created_at"],fk:{owner_id:"users",venue_id:"venues",booking_id:"bookings",session_id:"match_sessions",tournament_team_id:"tournament_teams",resolved_by:"users"},enums:{status:["pending","paid","failed"]},note:"Money going out to the venue owner. Amount is the subtotal: Kicko keeps the service fee."},
+ refunds:{g:"Money",cols:["id","booking_id","session_participant_id","amount","pct","reason","status","requested_by","resolved_by","resolved_at","created_at"],fk:{booking_id:"bookings",session_participant_id:"session_participants",requested_by:"users",resolved_by:"users"},enums:{status:["pending","approved","denied","completed"]},never:{status:["pending","approved","denied"]},note:"Has no tournament_team_id, so a tournament entry can't be refunded at all."},
+ platform_settings:{g:"Settings",cols:["id","service_fee_tiers","refund_tiers","walk_in_refund_pct","session_join_window_minutes","session_pay_window_minutes","session_decision_grace_minutes","session_max_per_side","updated_at","updated_by"],fk:{updated_by:"users"},enums:{},note:"Exactly one row. Read through a 30-second cache (services/settings.service.ts)."},
+ reviews:{g:"Venues",cols:["id","booking_id","venue_id","player_id","rating","comment","flagged_at","flagged_by","flag_reason","created_at"],fk:{booking_id:"bookings",venue_id:"venues",player_id:"users",flagged_by:"users"},enums:{rating:["1","2","3","4","5"]}},
+ teams:{g:"Teams & tournaments",cols:["id","name","sport","captain_id","created_at","updated_at"],fk:{captain_id:"users"},enums:{}},
+ team_members:{g:"Teams & tournaments",cols:["id","team_id","user_id","role","status","invited_by","responded_at","joined_at"],fk:{team_id:"teams",user_id:"users",invited_by:"users"},enums:{role:["captain","member"],status:["invited","accepted","declined","removed"]}},
+ tournaments:{g:"Teams & tournaments",cols:["id","venue_id","owner_id","name","description","format","entry_fee","start_at","end_at","registration_deadline","status","created_at","updated_at"],fk:{venue_id:"venues",owner_id:"users"},enums:{status:["draft","open","in_progress","completed","cancelled"]},note:"A tournament doesn't block the pitch: nothing stops bookings at the same time."},
+ tournament_teams:{g:"Teams & tournaments",cols:["id","tournament_id","team_id","registered_by","status","payment_status","subtotal","service_fee","total_amount","created_at"],fk:{tournament_id:"tournaments",team_id:"teams",registered_by:"users"},enums:{status:["registered","withdrawn"],payment_status:["unpaid","paid","refunded"]},never:{payment_status:["refunded"]}},
+ tournament_fixtures:{g:"Teams & tournaments",cols:["id","tournament_id","round_label","home_team_id","away_team_id","scheduled_at","home_score","away_score","winner_team_id","status","created_at","updated_at"],fk:{tournament_id:"tournaments",home_team_id:"teams",away_team_id:"teams",winner_team_id:"teams"},enums:{status:["scheduled","completed","cancelled"]}},
+ notifications:{g:"Messages",cols:["id","user_id","type","title","body","link","read","created_at"],fk:{user_id:"users"},enums:{},note:"The bell icon. Written by notify() in services/notifications.service.ts; errors are swallowed so a failed notification never fails the action."},
+ email_templates:{g:"Messages",cols:["key","subject","html","use_wrapper","updated_at"],fk:{},enums:{},note:"Admin-editable. Sent through Resend; with no RESEND_API_KEY set, emails only go to the console log."},
+ device_events:{g:"People",cols:["id","user_id","event","device_type","browser","created_at"],fk:{user_id:"users"},enums:{event:["signup","signin"],device_type:["mobile","tablet","desktop","other"]}}
+};
+
+/* ---------- gaps ---------- */
+const AREAS={money:"Money",booking:"Booking logic",pricing:"Pricing",notify:"Messages",trust:"Trust & safety",model:"Data model"};
+const GAPS=[
+ {id:"g1",a:"money",t:"Payouts don't wait for anyone to confirm the game happened",p:"The payout job pays every pending payout once the booking or session end time has passed. No player, owner or manager taps \"match started\", and the frontend has no such button. You described payouts at kick-off after both sides confirm. That step doesn't exist yet.",ev:"backend/src/jobs/resolvePayouts.ts:46",tables:["payouts","bookings","match_sessions"]},
+ {id:"g2",a:"money",t:"Payouts succeed instantly and are never retried",p:"The B2C stub always returns success, so a payout goes straight from pending to paid. There is no 'sending' state waiting for the provider's answer. Daraja B2C and Paystack Transfers both reply later by webhook. A failed payout stays failed: there's no retry job and no admin route to resend it.",ev:"backend/src/services/b2c.service.ts:32 · backend/src/routes/admin.routes.ts",tables:["payouts"]},
+ {id:"g3",a:"money",t:"Players confirm their own payments",p:"POST /api/payments/:id/confirm is called from the app (the \"Simulate M-Pesa confirmation\" button). Any signed-in payer can mark their own pending payment as paid. It must move behind a provider webhook before real money flows.",ev:"backend/src/routes/payments.routes.ts:10 · backend/src/controllers/payments.controller.ts:18",tables:["payments"]},
+ {id:"g4",a:"money",t:"Refunds are written down but no money is sent back",p:"Every refund row is inserted with status 'completed' at once. Nothing calls a provider to return the money. The pending, approved and denied statuses are never used.",ev:"bookings.controller.ts:58, :508 · sessions.controller.ts:105, :961",tables:["refunds"]},
+ {id:"g5",a:"money",t:"Tournament entry fees never reach the owner",p:"A paid entry creates a payout with tournament_team_id. The payout job only reads an end time from a booking or a session. A tournament payout has neither, so it is skipped every minute, forever.",ev:"tournaments.controller.ts:239 · jobs/resolvePayouts.ts:33, :46",tables:["payouts","tournament_teams"]},
+ {id:"g6",a:"money",t:"Paid tournament entries can't be refunded",p:"A captain can't withdraw a paid team (\"contact the organizer\"). Setting a tournament to 'cancelled' refunds nobody and leaves its payouts pending. The refunds table has no column for a tournament entry.",ev:"tournaments.controller.ts:286, :163",tables:["tournament_teams","tournaments","refunds"]},
+ {id:"g7",a:"booking",t:"A match session doesn't hold the pitch until it's fully paid",p:"Only bookings rows block a slot. A session gets its bookings row when it is funded. If someone books the same time while the squad is still joining or paying, the insert fails and is only logged. The session shows 'funded' and the money is taken, but there's no booking and no payout.",ev:"migrations/20260821000001_bookings_payments.sql:52 · sessions.controller.ts:150, :165",tables:["match_sessions","bookings","payouts"]},
+ {id:"g8",a:"booking",t:"An abandoned individual booking blocks the slot forever",p:"Individual bookings have no payment deadline, and the expiry job only handles split bookings. If a player starts paying and walks away, the slot stays taken in pending_payment. Pending payments also never become failed or cancelled.",ev:"jobs/expireSplitBookings.ts · bookings.controller.ts:200",tables:["bookings","payments"]},
+ {id:"g9",a:"booking",t:"A resplit session that stalls never gets cancelled",p:"Auto-cancel only picks sessions where resplit_active is false. Once the organizer resplits, a session waiting on top-ups stays in awaiting_decision with the money held until someone acts.",ev:"jobs/expireMatchSessions.ts:38",tables:["match_sessions"]},
+ {id:"g10",a:"booking",t:"A player can leave after the game and still be refunded",p:"Removing a participant has no time check. After the game, and after the owner was paid, a paid player can leave. That writes a refund and reopens the session: the booking is cancelled and the session drops back to awaiting_decision.",ev:"sessions.controller.ts:931-985",tables:["session_participants","refunds","bookings","match_sessions"]},
+ {id:"g11",a:"booking",t:"The cancel API treats a session's booking like a solo booking",p:"Cancel only has special handling for split bookings. Called on a session's bookings row, it would refund the organizer a percentage of the whole pitch price, leave the session funded and leave its payout pending. That payout is linked by session_id, not booking_id. The app hides the button, but the API allows the call.",ev:"bookings.controller.ts:478 · frontend/web/app/player/bookings/index.tsx:150",tables:["bookings","payouts","refunds"]},
+ {id:"g12",a:"booking",t:"Nothing ever records that a game was played",p:"bookings.status 'completed' is never set, and match sessions have no played phase. Reminders, reviews and payouts all treat \"end time has passed\" as \"played\".",ev:"grep '\"completed\"' backend/src",tables:["bookings","match_sessions"]},
+ {id:"g13",a:"pricing",t:"Off-peak price is collected but never charged",p:"Owners enter a peak and an off-peak rate. Every price is calculated as price_peak × hours.",ev:"bookings.controller.ts:197, :304 · sessions.controller.ts:291",tables:["venues","bookings","match_sessions"]},
+ {id:"g14",a:"pricing",t:"Photo-assist fee is hard-coded",p:"KES 500 is a constant in the code. Every other fee is in platform_settings, where an admin can edit it.",ev:"venues.controller.ts:10",tables:["payments","platform_settings"]},
+ {id:"g15",a:"notify",t:"The owner isn't told when a match session is fully paid",p:"Individual and split bookings send 'New booking' to the owner and the venue's managers. A funded session creates its booking with no message to the venue.",ev:"sessions.controller.ts:149-176",tables:["notifications","bookings"]},
+ {id:"g16",a:"notify",t:"Session invites send nothing",p:"Inviting a player to a session by phone creates an 'invited' row and nothing else: no in-app notice, no SMS, no email. Split-booking and team invites send all three.",ev:"sessions.controller.ts:507-555",tables:["session_participants","notifications"]},
+ {id:"g17",a:"notify",t:"Only the organizer can review, and only they are asked",p:"A review must come from bookings.player_id. Split partners and session players can't review the pitch, and the review request email goes only to the organizer.",ev:"reviews.controller.ts:81 · jobs/sendReviewRequests.ts",tables:["reviews","bookings"]},
+ {id:"g18",a:"trust",t:"An owner can change the payout number with no re-check",p:"Editing a verified venue can change payout_type and payout_number, and the venue stays verified. The payout job reads the current number at payout time. A hijacked owner account could redirect every pending payout.",ev:"venues.controller.ts:256 · jobs/resolvePayouts.ts:68",tables:["venues","payouts"]},
+ {id:"g19",a:"model",t:"Three separate ways to play together",p:"Match sessions with session_participants (home/away squads, phases), split bookings with booking_participants (fixed 2 or 4), and teams with team_members (tournaments). Each has its own invite, accept, decline and remove logic. There are two open-game lists: /api/bookings/open and /api/sessions/open.",ev:"sessions.controller.ts · bookings.controller.ts · teams.controller.ts",tables:["match_sessions","session_participants","bookings","booking_participants","teams","team_members"]},
+ {id:"g20",a:"model",t:"Payments and payouts hang off many different parents",p:"payments has four optional parent columns (booking, session participant, tournament team, venue). payouts has three (booking, session, tournament team). A session has both a bookings row and a payout linked to the session, so code that follows booking_id misses the session payout (see the session cancel gap).",ev:"migrations/20260907000000_tournaments.sql · 20260917000000_venue_photo_assist.sql",tables:["payments","payouts"]},
+ {id:"g21",a:"model",t:"paid_amount means two different things",p:"For a session player it holds their original share only. Top-ups are summed from payments instead. When a paid player leaves, it is overwritten with the amount Kicko kept.",ev:"sessions.controller.ts:70-75, :977",tables:["session_participants"]}
+];
+
+/* ---------- flows (from controllers + jobs) ---------- */
+const FLOWS=[
+ {id:"individual",g:"Booking & play",t:"Individual booking",s:"One player books a slot and pays the whole amount. The money is held, then paid to the owner by a job once the end time passes.",diagram:"money",steps:[
+  {a:"player",t:"Picks a venue and a time",scr:"player/explore/[id] (or public venues/[id])",api:"GET /api/venues/explore/:id/availability",w:[W("venues","read","verified venue, opening hours, price_peak"),W("bookings","read","pending_payment + confirmed rows = taken slots")]},
+  {a:"player",t:"Taps Book and enters an M-Pesa number",scr:"player/explore/[id]",api:"POST /api/bookings",w:[W("bookings","insert","booking_type 'individual', status 'pending_payment', payment_status 'unpaid', subtotal = price_peak × hours, service_fee from tier, is_walk_in if today"),W("payments","insert","purpose 'booking', status 'pending', provider_reference STUB-xxxx")],n:"The slot is held from this moment by bookings_no_overlap. STK push is a stub: no phone prompt appears.",gaps:["g8","g13"]},
+  {a:"mpesa",t:"Payment confirmed (stub button)",scr:"Simulate M-Pesa confirmation",api:"POST /api/payments/:id/confirm",w:[W("payments","update","status → 'success', completed_at"),W("bookings","update","status → 'confirmed', payment_status → 'paid'"),W("payouts","insert","amount = subtotal, status 'pending', booking_id")],f:[N("Booking confirmed → player"),E("booking_confirmed → player"),S("slot confirmed → player"),N("New booking → owner + managers"),E("new_booking → owner + managers")],gaps:["g3"]},
+  {a:"system",t:"Reminder an hour before kick-off",scr:"jobs/sendGameReminders.ts · every 5 min",api:"—",w:[W("bookings","update","reminder_sent_at")],f:[E("game_reminder → player")]},
+  {a:"system",t:"Owner paid after the end time",scr:"jobs/resolvePayouts.ts · every 60 s",api:"—",w:[W("payouts","update","status → 'paid' (stub always succeeds), provider_reference, resolved_at")],f:[N("Payout sent → owner"),E("payout_paid → owner"),S("payout sent → owner")],n:"If the venue has no payout number: 'We can't pay you out yet' notice + email, once (payout_details_reminder_sent_at). The payout stays pending.",gaps:["g1","g2","g12"]},
+  {a:"system",t:"Review request two hours after the end",scr:"jobs/sendReviewRequests.ts · every 15 min",api:"—",w:[W("bookings","update","review_requested_at")],f:[E("review_request → player")]}
+ ]},
+ {id:"split",g:"Booking & play",t:"Split booking (singles / doubles)",s:"A fixed group of 2 or 4 splits one slot. Named partners are invited by phone. Empty seats can be left open for anyone to claim. Everyone pays by one deadline or the whole booking falls through.",steps:[
+  {a:"player",t:"Organizer creates the split",scr:"player/explore/[id] → split option",api:"POST /api/bookings/split",w:[W("bookings","insert","booking_type 'split', status 'pending_payment', total = per-person share × N, is_open if any seat is empty, payment_deadline = now + session_pay_window_minutes"),W("booking_participants","insert","organizer 'accepted'; each named partner 'invited'; each empty seat 'open' with no user")],f:[N("Split invite → partners"),S("split invite → partners"),E("split_booking_invite → partners")],n:"Every named phone must already be a Kicko player account, or nothing is created. The slot is held from creation."},
+  {a:"player",t:"Partner accepts or declines",scr:"player/bookings/[id]",api:"POST /api/bookings/:id/respond",w:[W("booking_participants","update","'invited' → 'accepted' or 'declined'")],n:"One decline cancels the whole booking (same steps as the expiry below)."},
+  {a:"player",t:"A stranger claims an open seat",scr:"player/index (open games) → player/bookings/[id]",api:"GET /api/bookings/open · POST /api/bookings/:id/claim",w:[W("booking_participants","update","'open' → 'accepted', user_id set (race-safe)")],gaps:["g19"]},
+  {a:"player",t:"Each accepted player pays their share",scr:"player/bookings/[id]",api:"POST /api/bookings/:id/pay",w:[W("payments","insert","purpose 'split_share', status 'pending', booking_id")]},
+  {a:"mpesa",t:"Share confirmed",scr:"Simulate M-Pesa confirmation",api:"POST /api/payments/:id/confirm",w:[W("payments","update","status → 'success'"),W("booking_participants","update","paid = true, paid_amount"),W("bookings","update","when no seat is invited/open and everyone has paid: status 'confirmed', payment_status 'paid'"),W("payouts","insert","amount = subtotal, 'pending' (only on the last share)")],f:[E("booking_confirmed → every player"),N("Booking confirmed → every player"),N("New booking → owner + managers"),E("new_booking → owner + managers")],gaps:["g3"]},
+  {a:"system",t:"Deadline passes with someone unpaid",scr:"jobs/expireSplitBookings.ts · every 45 s",api:"—",w:[W("refunds","insert","one per paid player, venue share × refund %, status 'completed'"),W("payouts","delete","pending payout for this booking"),W("bookings","update","status 'cancelled', payment_status 'refunded' or 'unpaid'")],f:[N("Booking cancelled → players"),E("booking_cancelled → players")],gaps:["g4"]},
+  {a:"system",t:"From here it runs like an individual booking",scr:"reminders → payout → review request",api:"—",n:"Reminders go to every accepted player. Review requests go only to the organizer.",gaps:["g17"]}
+ ]},
+ {id:"session",g:"Booking & play",t:"Match session (squads)",s:"An organizer starts a home/away game. Players join by invite, link or open listing. The cost is split by headcount. The pitch is only booked once the money is all in.",diagram:"session",steps:[
+  {a:"player",t:"Organizer starts a session",scr:"player/sessions/new",api:"POST /api/sessions",w:[W("match_sessions","insert","phase 'joining', phase_deadline = now + join window, total_cost = price_peak × hours, is_open"),W("session_participants","insert","organizer: home side, captain, 'accepted'")],n:"No bookings row yet, so the slot is not held.",gaps:["g7","g13"]},
+  {a:"player",t:"Players come in three ways",scr:"player/sessions/[id] · join-session · player/index",api:"POST /:id/invite · POST /join (link) · POST /:id/join-open",w:[W("session_participants","insert","invite by phone → 'invited'; link → 'accepted' (guests get display_name + claim_token, no account); open → 'accepted'. First away joiner becomes away captain and must log in")],n:"Each side is capped at session_max_per_side.",gaps:["g16"]},
+  {a:"player",t:"Invites answered, rosters closed",scr:"player/sessions/[id]",api:"POST /:id/respond · POST /:id/complete-roster",w:[W("session_participants","update","'invited' → 'accepted'/'declined'; closing a roster declines that side's open invites"),W("match_sessions","update","home/away_roster_completed_at; → phase 'paying', phase_deadline = now + pay window")],n:"Also moves to paying when no invites are left, or when the join window runs out (job, every 45 s)."},
+  {a:"player",t:"Each player pays their share",scr:"player/sessions/[id]",api:"POST /api/sessions/:id/pay",w:[W("payments","insert","purpose 'session_share', amount = total_cost ÷ accepted + fee per person, 'pending'")]},
+  {a:"mpesa",t:"Share confirmed; the last one funds the game",scr:"Simulate M-Pesa confirmation",api:"POST /api/payments/:id/confirm",w:[W("payments","update","status → 'success'"),W("session_participants","update","paid = true, paid_amount"),W("match_sessions","update","when collected ≥ target: phase → 'funded'"),W("bookings","insert","booking_type 'session', 'confirmed', 'paid', session_id"),W("payouts","insert","amount = total_cost, 'pending', session_id (not booking_id)")],f:[E("booking_confirmed → accepted players")],n:"No message goes to the owner or manager.",gaps:["g7","g15","g20"]},
+  {a:"system",t:"Pay window ends unfunded",scr:"jobs/expireMatchSessions.ts · every 45 s",api:"—",w:[W("match_sessions","update","phase → 'awaiting_decision'")],n:"Continues in the \"Stalled session\" flow."},
+  {a:"system",t:"Funded game: reminder, payout, review",scr:"same jobs as individual booking",api:"—",n:"The payout job reads the session's end time through payouts.session_id.",gaps:["g1","g12"]}
+ ]},
+ {id:"resplit",g:"Booking & play",t:"Stalled session: resplit, top-up, cancel",s:"When a session misses its pay deadline, the organizer decides: spread the gap over everyone who paid (once), pay the rest themselves, or cancel. Players can also leave at any point.",diagram:"session",steps:[
+  {a:"player",t:"Organizer sees a stalled session",scr:"player/bookings (awaiting decision list)",api:"GET /api/sessions/awaiting-decision/mine",w:[W("match_sessions","read","phase 'awaiting_decision'")]},
+  {a:"player",t:"Option A: resplit (one time only)",scr:"player/sessions/[id]",api:"POST /api/sessions/:id/resplit",w:[W("match_sessions","update","resplit_active = true; the share is now total ÷ paid headcount")],f:[N("Your share just went up → paid players"),E("resplit_topup_owed → paid players")],gaps:["g9"]},
+  {a:"player",t:"Paid players top up",scr:"player/sessions/[id]",api:"GET /:id/topup-owed · POST /:id/pay-topup",w:[W("payments","insert","purpose 'session_topup', amount = new share − paid_amount")],n:"Confirming it runs the same funding check: phase 'funded', bookings row, payout."},
+  {a:"player",t:"Option B: organizer pays the rest",scr:"player/sessions/[id]",api:"POST /api/sessions/:id/pay-topup",w:[W("payments","insert","purpose 'session_remainder', amount = target − collected")]},
+  {a:"player",t:"Option C: organizer cancels",scr:"player/sessions/[id]",api:"POST /api/sessions/:id/cancel",w:[W("refunds","insert","per paid player: (total paid − fee) × refund %, 'completed'"),W("bookings","update","session booking 'confirmed' → 'cancelled'"),W("payouts","delete","pending session payout"),W("match_sessions","update","phase → 'cancelled', cancellation_reason")],f:[N("Session cancelled → accepted players"),E("session_cancelled → accepted players")],n:"Only allowed in awaiting_decision. A funded session can't be cancelled by its organizer.",gaps:["g4"]},
+  {a:"system",t:"No decision within the grace period",scr:"jobs/expireMatchSessions.ts",api:"—",w:[W("match_sessions","update","auto-cancel, same writes as option C (only if no resplit)")],gaps:["g9"]},
+  {a:"player",t:"A player leaves or is removed",scr:"player/sessions/[id]",api:"DELETE /api/sessions/:id/participants/:pid",w:[W("refunds","insert","if they paid: (paid − fee) × refund %"),W("session_participants","update","'removed' with paid_amount = what Kicko kept (or the row is deleted)"),W("bookings","update","if the session was funded: 'cancelled'"),W("payouts","delete","if funded: pending payout"),W("match_sessions","update","if funded: back to 'awaiting_decision'")],gaps:["g10","g21"]}
+ ]},
+ {id:"tournament",g:"Teams & tournaments",t:"Tournament entry",s:"An owner runs a tournament at their venue. Team captains register and pay one entry fee per team. Fixtures and results are entered by the owner.",steps:[
+  {a:"owner",t:"Owner creates and opens a tournament",scr:"owner/tournaments/new → owner/tournaments/[id]",api:"POST /api/tournaments · PATCH /api/tournaments/:id",w:[W("tournaments","insert","status 'draft', entry_fee, dates"),W("tournaments","update","status → 'open' (any status can be set by hand)")],n:"Nothing blocks the pitch for the tournament dates."},
+  {a:"player",t:"Captain registers the team and pays",scr:"player/tournaments/[id]",api:"POST /api/tournaments/:id/register",w:[W("tournament_teams","insert","upsert: 'registered', payment_status 'unpaid', subtotal = entry_fee + fee"),W("payments","insert","purpose 'tournament_entry', 'pending'")]},
+  {a:"mpesa",t:"Entry fee confirmed",scr:"Simulate M-Pesa confirmation",api:"POST /api/payments/:id/confirm",w:[W("payments","update","status → 'success'"),W("tournament_teams","update","payment_status → 'paid'"),W("payouts","insert","amount = subtotal, 'pending', tournament_team_id")],f:[N("Tournament entry confirmed → captain"),E("booking_confirmed (reused) → captain")],gaps:["g5"]},
+  {a:"player",t:"Captain withdraws",scr:"player/tournaments/[id]",api:"POST /api/tournaments/:id/withdraw",w:[W("tournament_teams","update","status → 'withdrawn' (unpaid entries only)")],f:[N("A team has withdrawn → owner")],gaps:["g6"]},
+  {a:"owner",t:"Owner schedules fixtures and records results",scr:"owner/tournaments/[id]",api:"POST /:id/fixtures · PATCH /:id/fixtures/:fid",w:[W("tournament_fixtures","insert","'scheduled', both teams must be registered"),W("tournament_fixtures","update","both scores → 'completed', winner_team_id (null on a draw)")],f:[N("Fixture scheduled → both captains")]},
+  {a:"system",t:"Payout job skips the entry",scr:"jobs/resolvePayouts.ts",api:"—",w:[W("payouts","read","no booking or session end time → skipped every run")],gaps:["g5"]}
+ ]},
+ {id:"photo",g:"Venues & accounts",t:"Venue photo assist",s:"An owner pays a flat fee for an admin to upload photos for their venue. It's Kicko's own income, so there's no payout.",steps:[
+  {a:"owner",t:"Owner requests help with photos",scr:"owner/venues/[id]/edit",api:"POST /api/venues/:id/photo-assist",w:[W("payments","insert","purpose 'venue_photo_assist', amount 500 (hard-coded), venue_id, 'pending'")],gaps:["g14"]},
+  {a:"mpesa",t:"Fee confirmed",scr:"Simulate M-Pesa confirmation",api:"POST /api/payments/:id/confirm",w:[W("payments","update","status → 'success'"),W("venues","update","photo_assist_requested_at = now")],f:[N("Photo upload requested → every admin and CEO")]},
+  {a:"admin",t:"Admin uploads the photos",scr:"admin-dashboard/venues/[id]",api:"PATCH /api/admin/venues/:id/photos",w:[W("venues","update","photos, photo_assist_requested_at → null")],f:[N("Photos updated → owner")]}
+ ]},
+ {id:"cancel",g:"Money",t:"Cancellation and refunds",s:"Who can cancel what, and how much comes back. The service fee is never refunded. The refund % comes from refund_tiers by hours to kick-off, or walk_in_refund_pct for same-day bookings.",steps:[
+  {a:"player",t:"Player cancels an individual booking",scr:"player/bookings · player/bookings/[id]",api:"POST /api/bookings/:id/cancel",w:[W("bookings","update","status 'cancelled', refund_pct, refund_amount = subtotal × %, payment_status 'refunded' / 'partially_refunded' / stays 'paid' at 0%"),W("refunds","insert","if > 0: 'completed', reason 'Player cancellation'"),W("payouts","delete","pending payout for this booking")],f:[N("Booking cancelled → player"),E("booking_cancelled → player")],gaps:["g4","g11"]},
+  {a:"player",t:"Organizer cancels a split booking",scr:"player/bookings/[id]",api:"POST /api/bookings/:id/cancel",w:[W("refunds","insert","per paid player, (share − fee) × %"),W("payouts","delete","pending"),W("bookings","update","'cancelled'")],f:[N("Booking cancelled → players"),E("booking_cancelled → players")]},
+  {a:"player",t:"Session refunds",scr:"see Stalled session flow",api:"cancel · leave · auto-cancel",w:[W("refunds","insert","linked by session_participant_id, not booking_id")],gaps:["g10"]},
+  {a:"system",t:"What actually reaches the player's phone",scr:"—",api:"—",n:"Nothing yet. Every refund is recorded as 'completed' without a provider call. Tournament entries have no refund path at all.",gaps:["g4","g6"]}
+ ]},
+ {id:"payout",g:"Money",t:"Payout to owner",s:"How the owner's share leaves Kicko. One job runs every minute and handles every payout type the same way.",diagram:"money",steps:[
+  {a:"owner",t:"Owner adds payout details",scr:"owner/venues/new · owner/venues/[id]/edit",api:"POST /api/venues · PATCH /api/venues/:id",w:[W("venues","update","payout_type (phone/paybill/till), payout_number, payout_account_ref")],gaps:["g18"]},
+  {a:"system",t:"A payout row is created when a game is paid for",scr:"payments.confirm / funding check",api:"—",w:[W("payouts","insert","'pending', amount = subtotal (Kicko keeps the service fee), linked to a booking, session or tournament entry")]},
+  {a:"system",t:"Job waits for the end time",scr:"jobs/resolvePayouts.ts · every 60 s",api:"—",w:[W("payouts","read","pending + end_at in the past")],n:"No check that the game happened.",gaps:["g1","g5"]},
+  {a:"system",t:"No payout details yet",scr:"jobs/resolvePayouts.ts",api:"—",w:[W("payouts","update","payout_details_reminder_sent_at (stays pending)")],f:[N("We can't pay you out yet → owner"),E("payout_details_missing → owner")]},
+  {a:"mpesa",t:"Money sent (B2C stub)",scr:"services/b2c.service.ts",api:"—",w:[W("payouts","update","'paid' or 'failed' at once, provider_reference, resolved_at")],f:[N("Payout sent / failed → owner"),E("payout_paid / payout_failed → owner"),S("payout sent / failed → owner")],n:"A real provider replies later by webhook. This is where Paystack Transfers or Daraja B2C would plug in.",gaps:["g2"]},
+  {a:"owner",t:"Owner checks payouts",scr:"owner/payments",api:"GET /api/bookings/venue",w:[W("bookings","read","with payouts(status, amount) and refunds")]}
+ ]},
+ {id:"review",g:"Venues & accounts",t:"Reviews",s:"Players rate a venue after the game. Owners can flag a review, and admins delete it or dismiss the flag.",steps:[
+  {a:"player",t:"Player leaves a review",scr:"player/explore/[id]",api:"POST /api/reviews/venue/:venueId",w:[W("reviews","insert","rating 1–5, comment; one per booking; booking must be 'confirmed', ended, and the player's own"),W("venues","update","avg_rating, review_count (database trigger)")],f:[N("New review → owner"),E("new_review → owner")],gaps:["g17"]},
+  {a:"owner",t:"Owner flags a review",scr:"owner/venues/[id]/reviews",api:"POST /api/reviews/:id/flag",w:[W("reviews","update","flagged_at, flagged_by, flag_reason")]},
+  {a:"admin",t:"Admin deletes it or dismisses the flag",scr:"admin-dashboard/venues/[id]",api:"DELETE /api/admin/reviews/:id · PATCH …/dismiss-flag",w:[W("reviews","delete","or flag fields cleared"),W("venues","update","rating refreshed by the trigger")]}
+ ]},
+ {id:"teams",g:"Teams & tournaments",t:"Teams",s:"A standing team for tournaments. It's separate from session squads and split groups.",steps:[
+  {a:"player",t:"Player creates a team",scr:"player/teams",api:"POST /api/teams",w:[W("teams","insert","captain_id = creator"),W("team_members","insert","captain, 'accepted'")]},
+  {a:"player",t:"Captain invites by phone",scr:"player/teams/[id]",api:"POST /api/teams/:id/invite",w:[W("team_members","insert","'invited' (or re-invite)")],f:[N("Team invite → player"),S("team invite → player"),E("team_invite → player")],gaps:["g19"]},
+  {a:"player",t:"Invitee responds; captain removes",scr:"player/teams/[id]",api:"POST /:id/respond · DELETE /:id/members/:mid",w:[W("team_members","update","'accepted' / 'declined' / 'removed'")]}
+ ]},
+ {id:"venue",g:"Venues & accounts",t:"Venue onboarding and verification",s:"An owner lists a venue. It stays hidden until an admin verifies it. Admins can suspend it with a reason.",steps:[
+  {a:"owner",t:"Owner submits a venue",scr:"owner/venues/new",api:"POST /api/venues",w:[W("venues","insert","status 'pending', prices, hours, amenities, photos, payout details")],f:[N("Venue submitted → every admin and CEO"),E("venue_submitted → admins")]},
+  {a:"admin",t:"Admin verifies or suspends",scr:"admin-dashboard/venues/[id]",api:"PATCH /api/admin/venues/:id/status",w:[W("venues","update","status 'verified' / 'suspended' (reason required) / 'pending'")],f:[N("Venue verified / suspended → owner"),E("venue_verified / venue_suspended → owner")]},
+  {a:"player",t:"Verified venues appear to players",scr:"venues · player/explore",api:"GET /api/public/venues · GET /api/venues/explore",w:[W("venues","read","status 'verified' only")]},
+  {a:"owner",t:"Owner edits a live venue",scr:"owner/venues/[id]/edit",api:"PATCH /api/venues/:id",w:[W("venues","update","any field, payout number included; status unchanged")],gaps:["g18"]}
+ ]},
+ {id:"managers",g:"Venues & accounts",t:"Manager accounts",s:"An owner creates a manager for one venue. Managers sign in by phone and see that venue's bookings.",steps:[
+  {a:"owner",t:"Owner adds a manager",scr:"owner/managers",api:"POST /api/managers",w:[W("users","insert","auth user with email <digits>@manager.kicko.internal; trigger adds the users row"),W("users","update","role 'manager', owner_id, venue_id, phone, real email or null")]},
+  {a:"manager",t:"Manager signs in with phone + password",scr:"sign-in (manager tab)",api:"Supabase auth → GET /api/account/me",w:[W("device_events","insert","'signin'")]},
+  {a:"manager",t:"Manager sees their venue's bookings",scr:"manager/index · manager/bookings",api:"GET /api/bookings/venue",w:[W("bookings","read","venue_id = the manager's venue")],f:[N("New booking (when individual/split bookings confirm)")],n:"Managers have nothing to tap on game day. This is where a \"match started\" button would live.",gaps:["g1"]},
+  {a:"owner",t:"Owner removes a manager",scr:"owner/managers",api:"DELETE /api/managers/:id",w:[W("users","delete","manager's account")]}
+ ]},
+ {id:"signup",g:"Venues & accounts",t:"Sign-up and roles",s:"Players and owners sign themselves up. Managers are created by owners. Admins are created by admins and need a CEO's approval.",steps:[
+  {a:"player",t:"Sign up (email or Google)",scr:"sign-up · auth/callback",api:"Supabase auth → POST /api/account/me/role (Google owners)",w:[W("users","insert","trigger: role 'player' or 'owner' only"),W("device_events","insert","'signup'")]},
+  {a:"admin",t:"Admin creates another admin",scr:"admin-dashboard/users",api:"POST /api/admin/admins",w:[W("users","insert","role 'admin' (or 'ceo' if a CEO creates it); admin_approved_at set only if a CEO created it")],f:[N("Admin approval requested → CEOs")]},
+  {a:"admin",t:"CEO approves",scr:"admin-dashboard/users",api:"PATCH /api/admin/users/:id/approve",w:[W("users","update","admin_approved_at, admin_approved_by")],f:[N("Admin approved → new admin")]},
+  {a:"admin",t:"Admin suspends a user",scr:"admin-dashboard/users",api:"PATCH /api/admin/users/:id/suspend",w:[W("users","update","suspended = true/false (checked on every request)")]}
+ ]}
+];
+const ACTOR={player:"Player",owner:"Owner",manager:"Manager",admin:"Admin",system:"System job",mpesa:"M-Pesa (stub)"};
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k,d){try{const v=localStorage.getItem("kicko-df:"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("kicko-df:"+k,JSON.stringify(v))}catch(e){}}};
+const gapById=Object.fromEntries(GAPS.map(g=>[g.id,g]));
+const flowById=Object.fromEntries(FLOWS.map(f=>[f.id,f]));
+// table → [{flow, stepIndex, op, what}]
+const touches={};
+FLOWS.forEach(f=>f.steps.forEach((st,i)=>(st.w||[]).forEach(w=>{(touches[w.t]=touches[w.t]||[]).push({f:f.id,i,op:w.op,what:w.what})})));
+
+/* ---------- diagrams ---------- */
+const DIAGRAMS={
+money:`<figure><div class="svgscroll"><svg viewBox="0 0 920 250" role="img" aria-label="Money comes in through a stub STK push and a client-side confirm, sits with Kicko, and goes out through a payout job that only checks the end time and a B2C stub that always succeeds. Refunds are recorded but no money goes back.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+<marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--red)"/></marker></defs>
+<g font-family="Inter,system-ui,sans-serif" font-size="12" fill="currentColor">
+<rect x="10" y="40" width="110" height="52" rx="8" fill="var(--sunk)" stroke="currentColor"/><text x="65" y="62" text-anchor="middle" font-weight="600">Player's phone</text><text x="65" y="78" text-anchor="middle" fill="var(--muted)">pays total</text>
+<rect x="170" y="40" width="130" height="52" rx="8" fill="none" stroke="var(--red)" stroke-dasharray="5 4"/><text x="235" y="62" text-anchor="middle" font-weight="600" fill="var(--red)">STK push stub</text><text x="235" y="78" text-anchor="middle" fill="var(--muted)">stk.service.ts</text>
+<rect x="350" y="40" width="150" height="52" rx="8" fill="var(--card)" stroke="currentColor"/><text x="425" y="62" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="500">payments</text><text x="425" y="78" text-anchor="middle" fill="var(--muted)">pending → success</text>
+<rect x="550" y="40" width="150" height="52" rx="8" fill="var(--card)" stroke="currentColor"/><text x="625" y="62" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="500">payouts</text><text x="625" y="78" text-anchor="middle" fill="var(--muted)">pending, = subtotal</text>
+<rect x="750" y="40" width="160" height="52" rx="8" fill="none" stroke="var(--red)" stroke-dasharray="5 4"/><text x="830" y="62" text-anchor="middle" font-weight="600" fill="var(--red)">B2C stub</text><text x="830" y="78" text-anchor="middle" fill="var(--muted)">always 'success'</text>
+<line x1="120" y1="66" x2="168" y2="66" stroke="currentColor" marker-end="url(#ah)"/>
+<line x1="300" y1="66" x2="348" y2="66" stroke="currentColor" marker-end="url(#ah)"/><text x="324" y="34" text-anchor="middle" fill="var(--muted)">pending row</text>
+<line x1="500" y1="66" x2="548" y2="66" stroke="currentColor" marker-end="url(#ah)"/><text x="524" y="34" text-anchor="middle" fill="var(--muted)">on confirm</text>
+<line x1="700" y1="66" x2="748" y2="66" stroke="currentColor" marker-end="url(#ah)"/><text x="724" y="34" text-anchor="middle" fill="var(--muted)">job, 60 s</text>
+<path d="M425,92 L425,128" stroke="var(--red)" fill="none" marker-start="url(#ahr)"/>
+<rect x="330" y="130" width="190" height="40" rx="8" fill="none" stroke="var(--red)"/><text x="425" y="148" text-anchor="middle" font-weight="600" fill="var(--red)">confirm called by the app</text><text x="425" y="163" text-anchor="middle" fill="var(--muted)">POST /payments/:id/confirm</text>
+<path d="M625,92 L625,128" stroke="var(--red)" fill="none" marker-start="url(#ahr)"/>
+<rect x="545" y="130" width="160" height="40" rx="8" fill="none" stroke="var(--red)"/><text x="625" y="148" text-anchor="middle" font-weight="600" fill="var(--red)">only checks end_at</text><text x="625" y="163" text-anchor="middle" fill="var(--muted)">no "match started"</text>
+<rect x="760" y="130" width="140" height="40" rx="8" fill="var(--sunk)" stroke="currentColor"/><text x="830" y="148" text-anchor="middle" font-weight="600">Owner's M-Pesa</text><text x="830" y="163" text-anchor="middle" fill="var(--muted)">phone / paybill / till</text>
+<line x1="830" y1="92" x2="830" y2="128" stroke="currentColor" marker-end="url(#ah)"/>
+<rect x="150" y="196" width="170" height="40" rx="8" fill="var(--card)" stroke="currentColor"/><text x="235" y="214" text-anchor="middle" font-family="JetBrains Mono,monospace" font-weight="500">refunds</text><text x="235" y="229" text-anchor="middle" fill="var(--muted)">written as 'completed'</text>
+<path d="M150,216 L66,216 L66,94" stroke="var(--red)" stroke-dasharray="4 4" fill="none" marker-end="url(#ahr)"/><text x="72" y="160" fill="var(--red)" font-weight="600">no money sent</text>
+<text x="600" y="214" fill="var(--muted)">Kicko keeps total − subtotal (service fee).</text><text x="600" y="230" fill="var(--muted)">Dashed red = stub, not yet real.</text>
+</g></svg></div><figcaption>How money moves today. Both ends that touch M-Pesa are stubs. The payment is confirmed by the app itself, and the payout only waits for the clock.</figcaption></figure>`,
+session:`<figure><div class="svgscroll"><svg viewBox="0 0 820 250" role="img" aria-label="Match session phases: joining to paying to funded; paying times out to awaiting_decision; from there top-ups fund it, or it is cancelled; a paid player leaving a funded session sends it back to awaiting_decision.">
+<defs><marker id="sh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g font-family="JetBrains Mono,monospace" font-size="12" fill="currentColor">
+<rect x="20" y="40" width="120" height="44" rx="22" fill="var(--card)" stroke="currentColor"/><text x="80" y="66" text-anchor="middle">joining</text>
+<rect x="260" y="40" width="120" height="44" rx="22" fill="var(--card)" stroke="currentColor"/><text x="320" y="66" text-anchor="middle">paying</text>
+<rect x="580" y="40" width="130" height="44" rx="22" fill="var(--card)" stroke="var(--turf)" stroke-width="2"/><text x="645" y="66" text-anchor="middle" fill="var(--turf)" font-weight="500">funded</text>
+<rect x="235" y="170" width="170" height="44" rx="22" fill="var(--card)" stroke="var(--brass)" stroke-width="2"/><text x="320" y="196" text-anchor="middle" fill="var(--brass-ink)">awaiting_decision</text>
+<rect x="580" y="170" width="130" height="44" rx="22" fill="var(--card)" stroke="var(--red)"/><text x="645" y="196" text-anchor="middle" fill="var(--red)">cancelled</text>
+<g font-family="Inter,system-ui,sans-serif" font-size="11.5" fill="var(--muted)">
+<line x1="140" y1="62" x2="256" y2="62" stroke="currentColor" marker-end="url(#sh)"/><text x="198" y="54" text-anchor="middle">rosters closed /</text><text x="198" y="100" text-anchor="middle">join window ends</text>
+<line x1="380" y1="62" x2="576" y2="62" stroke="currentColor" marker-end="url(#sh)"/><text x="478" y="54" text-anchor="middle">collected ≥ target</text>
+<line x1="320" y1="84" x2="320" y2="166" stroke="currentColor" marker-end="url(#sh)"/><text x="328" y="130">pay window ends (job)</text>
+<line x1="405" y1="180" x2="580" y2="80" stroke="currentColor" marker-end="url(#sh)"/><text x="470" y="118" text-anchor="middle" transform="rotate(-29 470 118)">top-ups / remainder paid</text>
+<path d="M600,84 C560,150 480,200 409,198" stroke="currentColor" fill="none" stroke-dasharray="4 3" marker-end="url(#sh)"/><text x="535" y="178" text-anchor="middle">paid player leaves</text>
+<line x1="405" y1="206" x2="576" y2="206" stroke="currentColor" marker-end="url(#sh)"/><text x="490" y="228" text-anchor="middle">organizer cancels / grace ends</text>
+<text x="645" y="104" text-anchor="middle" fill="var(--turf)">+ bookings row</text><text x="645" y="118" text-anchor="middle" fill="var(--turf)">+ payouts row</text>
+</g></g></svg></div><figcaption>Session phases from <code>match_sessions.phase</code>. The pitch is only held once the session reaches funded. The dashed edge (a player leaving) can fire even after the game.</figcaption></figure>`
+};
+
+/* ---------- views ---------- */
+const VIEWS=["flows","tables","gaps","plan"];
+function route(){
+  const h=(location.hash||"#flows").slice(1);
+  const v=VIEWS.includes(h)?h:"flows";
+  VIEWS.forEach(x=>{$("#v-"+x).hidden=x!==v});
+  document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current",a.dataset.view===v?"page":"false"));
+  if(v==="plan")renderPlan();
+}
+window.addEventListener("hashchange",route);
+$("#c-flows").textContent=FLOWS.length;$("#c-tables").textContent=Object.keys(TABLES).length;$("#c-gaps").textContent=GAPS.length;
+
+/* flows */
+let cur=store.get("flow","individual"); if(!flowById[cur])cur="individual";
+let pos=0, showAll=store.get("showall",false);
+$("#showall").checked=showAll;
+function renderRail(){
+  const groups={};FLOWS.forEach(f=>(groups[f.g]=groups[f.g]||[]).push(f));
+  $("#rail").innerHTML=Object.entries(groups).map(([g,fs])=>`<div><h4>${esc(g)}</h4><ul>${fs.map(f=>`<li><button type="button" data-flow="${f.id}" aria-pressed="${f.id===cur}">${esc(f.t)}</button></li>`).join("")}</ul></div>`).join("");
+}
+function renderFlow(){
+  const f=flowById[cur];
+  $("#f-group").textContent=f.g;$("#f-title").textContent=f.t;$("#f-summary").textContent=f.s;
+  $("#f-diagram").innerHTML=f.diagram?DIAGRAMS[f.diagram]:"";
+  const last=f.steps.length-1; if(pos>last)pos=last;
+  $("#steps").innerHTML=f.steps.map((st,i)=>{
+    const cls=showAll?"":(i===pos?"current":i>pos?"later":"");
+    return `<li class="step ${cls}" data-i="${i}"><div class="num">${String(i+1).padStart(2,"0")}</div><div>
+      <h3>${esc(st.t)}</h3>
+      <div class="meta"><span class="actor a-${st.a}">${ACTOR[st.a]}</span><span>${esc(st.scr)}</span>${st.api&&st.api!=="—"?`<code class="api">${esc(st.api)}</code>`:""}</div>
+      ${(st.w||[]).length?`<div class="writes">${st.w.map(w=>`<span class="op ${w.op}">${w.op}</span><span><button type="button" class="tbl" data-table="${w.t}">${w.t}</button> ${esc(w.what)}</span>`).join("")}</div>`:""}
+      ${(st.f||[]).length?`<div class="fires">${st.f.map(([k,t])=>`<span class="fire"><b>${k}</b> ${esc(t)}</span>`).join("")}</div>`:""}
+      ${st.n?`<p class="note">${esc(st.n)}</p>`:""}
+      ${(st.gaps||[]).map(g=>`<button type="button" class="gaplink" data-gap="${g}">Gap: ${esc(gapById[g].t)}</button>`).join("<br>")}
+    </div></li>`}).join("");
+  $("#pos").textContent=showAll?`${f.steps.length} steps`:`Step ${pos+1} of ${f.steps.length}`;
+  $("#prev").disabled=showAll||pos===0;$("#next").disabled=showAll||pos===last;
+  const upto=showAll?last:pos, acc={};
+  f.steps.slice(0,upto+1).forEach((st,i)=>(st.w||[]).forEach(w=>{(acc[w.t]=acc[w.t]||[]).push({i,...w})}));
+  const keys=Object.keys(acc);
+  $("#dataSoFar").innerHTML=keys.length?keys.map(t=>`<div class="dt"><button type="button" class="tbl name" data-table="${t}">${t}</button><ul>${acc[t].map(r=>`<li><span class="sn">${String(r.i+1).padStart(2,"0")}</span><span class="op ${r.op}">${r.op}</span><span>${esc(r.what)}</span></li>`).join("")}</ul></div>`).join(""):`<p class="empty">No rows change in this step.</p>`;
+}
+function selectFlow(id){cur=id;pos=0;store.set("flow",id);renderRail();renderFlow()}
+$("#rail").addEventListener("click",e=>{const b=e.target.closest("[data-flow]");if(b)selectFlow(b.dataset.flow)});
+$("#prev").onclick=()=>{if(pos>0){pos--;renderFlow()}};
+$("#next").onclick=()=>{if(pos<flowById[cur].steps.length-1){pos++;renderFlow()}};
+$("#showall").onchange=e=>{showAll=e.target.checked;store.set("showall",showAll);renderFlow()};
+$("#steps").addEventListener("click",e=>{
+  if(e.target.closest("[data-table],[data-gap]"))return;
+  const li=e.target.closest(".step");if(li&&!showAll){pos=+li.dataset.i;renderFlow()}
+});
+document.addEventListener("keydown",e=>{
+  if($("#v-flows").hidden||/input|textarea|select/i.test(e.target.tagName))return;
+  if(e.key==="ArrowRight"||e.key==="j")$("#next").click();
+  if(e.key==="ArrowLeft"||e.key==="k")$("#prev").click();
+});
+
+/* tables */
+let curT=store.get("table","bookings"); if(!TABLES[curT])curT="bookings";
+function renderTables(){
+  const groups={};Object.entries(TABLES).forEach(([k,t])=>(groups[t.g]=groups[t.g]||[]).push(k));
+  $("#tlist").innerHTML=Object.entries(groups).map(([g,ks])=>`<div class="grp">${esc(g)}</div>`+ks.map(k=>`<button type="button" data-t="${k}" aria-pressed="${k===curT}"><span>${k}</span><span class="n">${(touches[k]||[]).length}</span></button>`).join("")).join("");
+  const t=TABLES[curT], tt=touches[curT]||[];
+  const gaps=GAPS.filter(g=>g.tables.includes(curT));
+  const pointsHere=Object.entries(TABLES).flatMap(([k,o])=>Object.entries(o.fk).filter(([c,v])=>v.split(" ")[0]===curT).map(([c])=>`${k}.${c}`));
+  $("#tpanel").innerHTML=`<div><div class="kicker">${esc(t.g)}</div><h2 class="mono" style="font-family:var(--f-mono);font-size:1.3rem">${curT}</h2>${t.note?`<p class="muted" style="margin:.4rem 0 0;max-width:72ch">${esc(t.note)}</p>`:""}</div>
+  <div><h4>Columns</h4><div class="cols">${t.cols.map(c=>`<span class="col ${t.fk[c]?"fk":""}" title="${t.fk[c]?"→ "+esc(t.fk[c]):""}">${c}</span>`).join("")}</div></div>
+  ${Object.keys(t.enums).length?`<div><h4>Allowed values</h4><div class="enum">${Object.entries(t.enums).map(([c,vs])=>`<code>${c}</code><span class="vals">${vs.map(v=>`<span class="val ${(t.never&&t.never[c]||[]).includes(v)?"never":""}" title="${(t.never&&t.never[c]||[]).includes(v)?"never set by the code":""}">${v}</span>`).join("")}</span>`).join("")}</div><p class="muted" style="font-size:.8rem;margin:.5rem 0 0">Struck-through values are allowed by the database but never written by the code.</p></div>`:""}
+  <div><h4>Links</h4><div class="enum">${Object.entries(t.fk).map(([c,v])=>`<code>${c}</code><span>→ ${TABLES[v.split(" ")[0]]?`<button type="button" class="tbl" data-table="${v.split(" ")[0]}">${esc(v.split(" ")[0])}</button> ${esc(v.split(" ").slice(1).join(" "))}`:esc(v)}</span>`).join("")||`<span class="muted">none</span><span></span>`}${pointsHere.length?`<span class="muted">pointed at by</span><span class="vals">${pointsHere.map(p=>`<span class="val">${p}</span>`).join("")}</span>`:""}</div></div>
+  <div><h4>Flow steps that touch it (${tt.length})</h4>${tt.length?`<div class="touch">${tt.map(x=>`<button type="button" data-goflow="${x.f}" data-gostep="${x.i}"><span class="op ${x.op}">${x.op}</span><span><b>${esc(flowById[x.f].t)}</b> · step ${x.i+1}: ${esc(x.what)}</span></button>`).join("")}</div>`:`<p class="empty">No mapped flow writes this table.</p>`}</div>
+  ${gaps.length?`<div><h4>Gaps involving it</h4><div class="touch">${gaps.map(g=>`<button type="button" data-gap="${g.id}"><span class="area">${AREAS[g.a]}</span><span>${esc(g.t)}</span></button>`).join("")}</div></div>`:""}`;
+}
+$("#tlist").addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b){curT=b.dataset.t;store.set("table",curT);renderTables()}});
+$("#tpanel").addEventListener("click",e=>{
+  const g=e.target.closest("[data-goflow]");
+  if(g){cur=g.dataset.goflow;pos=+g.dataset.gostep;showAll=false;$("#showall").checked=false;store.set("flow",cur);renderRail();renderFlow();location.hash="flows";window.scrollTo(0,0)}
+});
+
+/* gaps */
+let gFilter="all";
+const decisions=store.get("decisions",{});
+function renderGaps(){
+  const counts={};GAPS.forEach(g=>counts[g.a]=(counts[g.a]||0)+1);
+  $("#gfilters").innerHTML=[["all","All",GAPS.length],...Object.entries(AREAS).map(([k,v])=>[k,v,counts[k]||0])].map(([k,v,n])=>`<button type="button" class="chip" data-f="${k}" aria-pressed="${gFilter===k}">${v} · ${n}</button>`).join("");
+  $("#glist").innerHTML=GAPS.filter(g=>gFilter==="all"||g.a===gFilter).map(g=>{
+    const d=decisions[g.id]||"";
+    return `<article class="gap ${g.a}" id="gap-${g.id}"><div class="sev"></div><div class="body">
+    <div class="row"><span class="area">${AREAS[g.a]}</span><div class="decide" role="group" aria-label="Decision">${["Fix","Keep","Unsure"].map(x=>`<button type="button" data-g="${g.id}" data-d="${x}" aria-pressed="${d===x}">${x}</button>`).join("")}</div></div>
+    <h3>${esc(g.t)}</h3><p>${esc(g.p)}</p>
+    <div class="ev">${esc(g.ev)}</div>
+    <div class="cols">${g.tables.map(t=>`<button type="button" class="tbl" data-table="${t}">${t}</button>`).join(" ")}</div>
+    </div></article>`}).join("");
+}
+$("#gfilters").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b){gFilter=b.dataset.f;renderGaps()}});
+$("#glist").addEventListener("click",e=>{const b=e.target.closest("[data-d]");if(!b)return;const id=b.dataset.g;decisions[id]=decisions[id]===b.dataset.d?"":b.dataset.d;store.set("decisions",decisions);renderGaps();if(!$("#v-plan").hidden)renderPlan()});
+
+/* global jumps */
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-table]");
+  if(t&&!t.closest("#tlist")){curT=t.dataset.table;store.set("table",curT);renderTables();location.hash="tables";window.scrollTo(0,0);return}
+  const g=e.target.closest("[data-gap]");
+  if(g){gFilter="all";renderGaps();location.hash="gaps";requestAnimationFrame(()=>{const el=$("#gap-"+g.dataset.gap);if(el){el.scrollIntoView({block:"center"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1600)}})}
+});
+
+/* plan */
+const blank=()=>({id:"p"+Date.now(),name:"",notes:"",flows:[],tables:[]});
+let plans=store.get("plans",null);
+if(!Array.isArray(plans)||!plans.length)plans=[{id:"example",name:"Example: Match started check-in",notes:"Owner/manager taps \"Match started\" at kick-off and the player confirms (or doesn't dispute within 15 min). Only then is the payout sent, by Paystack Transfer. Replace the end_at check in resolvePayouts. Delete this example when you start your real plan.",flows:["payout","individual","session","managers"],tables:["bookings","payouts","match_sessions"]}];
+let curP=store.get("curPlan",plans[0].id); if(!plans.find(p=>p.id===curP))curP=plans[0].id;
+const P=()=>plans.find(p=>p.id===curP);
+const savePlans=()=>{store.set("plans",plans);store.set("curPlan",curP)};
+function renderPlan(){
+  const p=P();
+  $("#planSel").innerHTML=plans.map(x=>`<option value="${x.id}" ${x.id===curP?"selected":""}>${esc(x.name||"Untitled plan")}</option>`).join("");
+  if(document.activeElement!==$("#planName"))$("#planName").value=p.name;
+  if(document.activeElement!==$("#planNotes"))$("#planNotes").value=p.notes;
+  $("#planFlows").innerHTML=FLOWS.map(f=>`<label><input type="checkbox" data-pf="${f.id}" ${p.flows.includes(f.id)?"checked":""}>${esc(f.t)}</label>`).join("");
+  $("#planTables").innerHTML=Object.keys(TABLES).map(t=>`<label><input type="checkbox" data-pt="${t}" ${p.tables.includes(t)?"checked":""}>${t}</label>`).join("");
+  renderImpact();
+}
+function impactData(){
+  const p=P(), tset=new Set(p.tables);
+  const steps=[];FLOWS.forEach(f=>f.steps.forEach((st,i)=>{const hit=(st.w||[]).filter(w=>tset.has(w.t));if(hit.length||p.flows.includes(f.id)&&false)steps.push({f,i,st,hit})}));
+  const gaps=GAPS.filter(g=>g.tables.some(t=>tset.has(t))||p.flows.some(fid=>flowById[fid].steps.some(s=>(s.gaps||[]).includes(g.id))));
+  const otherFlows=[...new Set(steps.map(s=>s.f.id))].filter(id=>!p.flows.includes(id));
+  return {p,steps,gaps,otherFlows};
+}
+function renderImpact(){
+  const {p,steps,gaps,otherFlows}=impactData();
+  if(!p.tables.length&&!p.flows.length){$("#impact").innerHTML=`<h3>What this feature touches</h3><p class="empty">Tick the flows and tables on the left. This side will list every existing step that writes those tables, every flow you might break without meaning to, and the gaps you'll run into.</p>`;return}
+  $("#impact").innerHTML=`<h3>What this feature touches</h3>
+  <div><h4>Existing steps that write these tables (${steps.length})</h4>${steps.length?`<ul>${steps.map(s=>`<li><b>${esc(s.f.t)}</b> · ${s.i+1}. ${esc(s.st.t)} — <span class="mono">${s.hit.map(h=>h.op+" "+h.t).join(", ")}</span></li>`).join("")}</ul>`:`<p class="empty">Tick tables to see this.</p>`}</div>
+  ${otherFlows.length?`<div><h4>Flows you didn't tick but will affect</h4><ul>${otherFlows.map(id=>`<li>${esc(flowById[id].t)}</li>`).join("")}</ul></div>`:""}
+  <div><h4>Gaps in the way (${gaps.length})</h4>${gaps.length?`<ul>${gaps.map(g=>`<li><button type="button" class="gaplink" style="margin:0" data-gap="${g.id}">${esc(g.t)}</button>${decisions[g.id]?` <span class="val">${decisions[g.id]}</span>`:""}</li>`).join("")}</ul>`:`<p class="empty">None mapped.</p>`}</div>`;
+}
+$("#planSel").onchange=e=>{curP=e.target.value;savePlans();renderPlan()};
+$("#planNew").onclick=()=>{const p=blank();plans.push(p);curP=p.id;savePlans();renderPlan();$("#planName").focus()};
+$("#planDel").onclick=()=>{
+  const b=$("#planDel");
+  if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="Tap again to delete";setTimeout(()=>{b.dataset.armed="";b.textContent="Delete"},3000);return}
+  b.dataset.armed="";b.textContent="Delete";
+  plans=plans.filter(p=>p.id!==curP); if(!plans.length)plans=[blank()]; curP=plans[0].id; savePlans(); renderPlan();
+};
+$("#planName").oninput=e=>{P().name=e.target.value;savePlans();const o=$("#planSel").selectedOptions[0];if(o)o.textContent=e.target.value||"Untitled plan"};
+$("#planNotes").oninput=e=>{P().notes=e.target.value;savePlans()};
+$("#planFlows").onchange=e=>{const id=e.target.dataset.pf;const p=P();p.flows=e.target.checked?[...p.flows,id]:p.flows.filter(x=>x!==id);savePlans();renderImpact()};
+$("#planTables").onchange=e=>{const id=e.target.dataset.pt;const p=P();p.tables=e.target.checked?[...p.tables,id]:p.tables.filter(x=>x!==id);savePlans();renderImpact()};
+$("#planCopy").onclick=()=>{
+  const {p,steps,gaps}=impactData();
+  const txt=`# ${p.name||"Untitled plan"}\n\n${p.notes}\n\nFlows: ${p.flows.map(id=>flowById[id].t).join(", ")||"none"}\nTables: ${p.tables.join(", ")||"none"}\n\nSteps that write these tables:\n${steps.map(s=>`- ${s.f.t} / ${s.i+1}. ${s.st.t} (${s.hit.map(h=>h.op+" "+h.t).join(", ")})`).join("\n")||"- none"}\n\nGaps in the way:\n${gaps.map(g=>`- ${g.t}${decisions[g.id]?" ["+decisions[g.id]+"]":""} (${g.ev})`).join("\n")||"- none"}\n`;
+  const done=m=>{$("#planToast").textContent=m;setTimeout(()=>$("#planToast").textContent="",2500)};
+  try{navigator.clipboard.writeText(txt).then(()=>done("Copied. Paste it to Claude tomorrow."),()=>{$("#planNotes").focus();done("Copy was blocked here. Select the notes and copy by hand.")})}catch(err){done("Copy was blocked here. Select the notes and copy by hand.")}
+};
+
+renderRail();renderFlow();renderTables();renderGaps();route();
+})();
+</script>

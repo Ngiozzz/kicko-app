@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
 import { useIsMobile } from '../../src/lib/useIsMobile';
+import { venueCheckInLabel } from '../../src/lib/checkinApi';
 
 type Filter = 'all' | 'attention' | 'payout' | 'refund';
 const TABS: { key: Filter; label: string }[] = [
@@ -19,7 +20,7 @@ function matchesFilter(b: Booking, filter: Filter) {
   const payout = b.payouts?.[0];
   const refund = b.refunds?.[0];
   if (filter === 'all') return true;
-  if (filter === 'attention') return payout?.status === 'failed' || refund?.status === 'pending';
+  if (filter === 'attention') return payout?.status === 'failed' || payout?.status === 'held' || refund?.status === 'pending';
   if (filter === 'payout') return Boolean(payout);
   if (filter === 'refund') return Boolean(refund);
   return true;
@@ -49,8 +50,8 @@ function PaymentCard({ booking }: { booking: Booking }) {
       </View>
       <View style={styles.cardRow}>
         <Text style={styles.cardRowLabel}>Payout</Text>
-        <Text style={[styles.cardRowValue, payout?.status === 'failed' && styles.cellBad, payout?.status === 'paid' && styles.cellGood]}>
-          {payout ? `KES ${payout.amount.toLocaleString()} · ${payout.status}` : '—'}
+        <Text style={[styles.cardRowValue, (payout?.status === 'failed' || payout?.status === 'held') && styles.cellBad, payout?.status === 'paid' && styles.cellGood]}>
+          {payoutText(booking)}
         </Text>
       </View>
       <View style={[styles.cardRow, styles.cardRowLast]}>
@@ -59,6 +60,15 @@ function PaymentCard({ booking }: { booking: Booking }) {
       </View>
     </View>
   );
+}
+
+// Prefers the match-code check-in label (says *why* a payout is waiting or
+// held) over the bare payout status.
+function payoutText(b: Booking): string {
+  const payout = b.payouts?.[0];
+  if (!payout) return '—';
+  const label = b.checkin && b.checkin.state !== 'not_required' ? venueCheckInLabel(b.checkin) : payout.status;
+  return `KES ${payout.amount.toLocaleString()} · ${label}`;
 }
 
 export default function OwnerPayments() {
@@ -138,8 +148,8 @@ export default function OwnerPayments() {
                 <Text style={styles.cell}>{b.player?.name ?? '—'}</Text>
                 <Text style={styles.cell}>KES {b.total_amount.toLocaleString()}</Text>
                 <Text style={styles.cell}>KES {b.service_fee.toLocaleString()}</Text>
-                <Text style={[styles.cell, payout?.status === 'failed' && styles.cellBad, payout?.status === 'paid' && styles.cellGood]}>
-                  {payout ? `KES ${payout.amount.toLocaleString()} · ${payout.status}` : '—'}
+                <Text style={[styles.cell, (payout?.status === 'failed' || payout?.status === 'held') && styles.cellBad, payout?.status === 'paid' && styles.cellGood]}>
+                  {payoutText(b)}
                 </Text>
                 <Text style={[styles.cell, refund && styles.cellBad]}>{refund ? `KES ${refund.amount.toLocaleString()} · ${refund.pct}%` : '—'}</Text>
               </View>

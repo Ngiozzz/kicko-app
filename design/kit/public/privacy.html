@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .doc { display: grid; grid-template-columns: 220px minmax(0, 680px); gap: 48px; padding: 32px 0 96px; }
+  .doc nav { position: sticky; top: 16px; align-self: start; display: grid; gap: 2px; }
+  .doc nav a { font-size: 14px; color: var(--text-2); padding: 6px 10px; border-radius: 8px; } .doc nav a:hover { background: var(--raised); }
+  .doc h2 { font: 600 28px/1.1 var(--cond); margin-top: 40px; scroll-margin-top: 16px; }
+  .doc p, .doc li { color: var(--text-2); margin-top: 12px; line-height: 26px; } .doc ul { padding-left: 20px; }
+  @media (max-width: 860px) { .doc { grid-template-columns: minmax(0, 1fr); } .doc nav { display: none; } }
+</style>
+</head>
+<body data-doc="privacy">
+<div class="wrap"><nav class="pub-nav" id="nav"></nav><div id="app"></div></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const PRIV = document.body.dataset.doc === 'privacy';
+  document.getElementById('nav').innerHTML = `${K.logo('index.html')}<div class="links"><a class="l" href="${PRIV ? 'terms.html' : 'privacy.html'}">${PRIV ? 'Terms' : 'Privacy'}</a><a class="btn btn-dark btn-sm" href="venues.html">Find a pitch</a></div>`;
+  const T = PRIV ? [
+    ['What we collect', 'Your name, phone number and email; your bookings and payments; and the match codes entered for them. Venues also give us payout details.'],
+    ['Why', 'To take payments, send your match code, pay venues, and sort out problems you report. We don’t sell your data.'],
+    ['Who sees it', 'The venue sees your name and phone for bookings at their pitch. Your squad sees who has paid. Payments go through Paystack and Safaricom M-Pesa.'],
+    ['How long we keep it', 'Payment records for 7 years, as Kenyan law requires. Everything else until you delete your account.'],
+    ['Your rights', 'Ask for a copy of your data or to delete it at info@kicko-app.co.ke. We follow the Kenya Data Protection Act, 2019.']
+  ] : [
+    ['Booking', 'A booking is confirmed once the pitch price is paid in full, by you alone or by your squad. Unpaid split bookings are released at the deadline shown.'],
+    ['Payments and fees', 'Players pay the venue’s price plus Kicko’s service fee. Payments are processed by Paystack. The service fee is not refundable.'],
+    ['Cancelling', 'Cancel 24 hours or more before kick-off for a full refund of the pitch price; 12–24 hours, 90%; 6–12 hours, 80%; 2–6 hours, 75%; less than 2 hours, 70%.'],
+    ['Match codes', 'Show your code to the venue at the pitch. The venue is paid after the code is entered. Report problems within 30 minutes of that; we hold the venue’s money until an admin decides.'],
+    ['Venues', 'Venues must keep their prices, hours and photos accurate and honour every confirmed booking. Payouts go to the M-Pesa, paybill, till or bank account they give us.'],
+    ['Open games', 'If an open game doesn’t fill by its deadline it is cancelled and everyone who paid is refunded in full.']
+  ];
+  document.getElementById('app').innerHTML = `<header class="top"><div><p class="over">Last updated ${K.dmon(-10)}</p><h1>${PRIV ? 'Privacy' : 'Terms of use'}</h1></div></header>
+    <div class="doc"><nav>${T.map(([h], i) => `<a href="#s${i}">${h}</a>`).join('')}</nav><article><p class="lead" style="margin-top:0">${PRIV ? 'What Kicko knows about you and what we do with it, in plain words.' : 'The rules for booking and playing through Kicko, in plain words.'}</p>${T.map(([h, p], i) => `<h2 id="s${i}">${h}</h2><p>${p}</p>`).join('')}</article></div>`;
+</script>
+</body>
+</html>

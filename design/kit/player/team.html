@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Team · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .crest { width: 72px; height: 84px; flex: none; display: grid; place-items: center; border-radius: 14px 14px 36px 36px; background: var(--accent); color: #fff; font: 600 32px/1 var(--cond); }
+  .form-dots { display: flex; gap: 4px; } .form-dots span { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font: 600 14px/1 var(--cond); color: #fff; }
+  .fw { background: var(--good); } .fd { background: var(--muted); } .fl { background: var(--bad); }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const t = K.team(K.qs('id') || 'T-12'), me = K.me('player'), cap = t.captain === me;
+  const pos = ['GK', 'DF', 'DF', 'DF', 'MF', 'MF', 'MF', 'FW', 'FW', 'MF', 'DF', 'FW'];
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="teams.html">${K.icon('chevL', 'sm')}Teams</a>
+  <header class="top" style="align-items:center"><div class="row-flex" style="gap:16px"><span class="crest">${t.short}</span><div><p class="over">Home pitch · ${K.venue(t.home).name}</p><h1>${t.name}</h1></div></div>
+    ${cap ? `<button class="btn btn-ghost btn-sm" onclick="K.toast('Team settings')">${K.icon('sliders', 'sm')}Edit</button>` : ''}</header>
+  <div class="stats mt24">
+    <div class="stat"><p class="k">Played</p><p class="v">${t.record.p}</p></div><div class="stat"><p class="k">Won</p><p class="v">${t.record.w}</p></div>
+    <div class="stat"><p class="k">Drawn</p><p class="v">${t.record.d}</p></div><div class="stat"><p class="k">Last five</p><div class="form-dots mt8"><span class="fw">W</span><span class="fw">W</span><span class="fd">D</span><span class="fl">L</span><span class="fw">W</span></div></div>
+  </div>
+  <div class="grid-2 mt24">
+    <section><div class="sheet"><div class="sheet-head" style="background:var(--accent)"><b>Squad</b><span>${t.members.length} players</span></div>
+      ${t.members.map((u, i) => `<div class="sheet-row"><span class="shirt home">${i + 1}</span><span class="grow">${K.name(u)}${u === t.captain ? ' <span class="small muted">· captain</span>' : ''}</span><span class="tiny muted" style="width:24px">${pos[i] || ''}</span></div>`).join('')}</div>
+      ${cap && t.invites.length ? `<div class="card card-pad mt12 row-flex">${K.av(t.invites[0])}<span class="grow"><b style="font-weight:500">${K.name(t.invites[0])}</b><span class="small soft" style="display:block">Asked to join yesterday</span></span><button class="btn btn-dark btn-xs" data-toast="${K.first(t.invites[0])} is in">Accept</button><button class="btn btn-quiet btn-xs" data-toast="Request declined">Decline</button></div>` : ''}
+    </section>
+    <aside class="stack">
+      <div class="card card-p"><h2>Book for the squad</h2><p class="small soft mt4">Everyone gets a link to pay their share</p>
+        <a class="btn btn-primary btn-block mt16" href="venue.html?v=${t.home}">Book ${K.venue(t.home).name}</a></div>
+      <div class="card card-p"><h2>Invite players</h2><p class="small soft mt4">Share the team code or link</p>
+        <div class="panel-soft mt12 row-flex between"><span class="fig fig-s">RNG-4X2</span><button class="btn btn-ghost btn-xs" data-toast="Code copied">${K.icon('copy', 'sm')}Copy</button></div></div>
+      <div class="card card-p"><h2>Competitions</h2>
+        <a class="item" style="padding:12px 0;min-height:0" href="tournament.html?id=TR-2">${K.icon('trophy')}<span class="grow"><span class="t">Destiny Sunday League</span><span class="m">2nd of 6 · 4 points</span></span>${K.icon('chevR', 'chev')}</a>
+        <a class="item" style="padding:12px 0;min-height:0" href="tournament.html?id=TR-3">${K.icon('trophy')}<span class="grow"><span class="t">Syokimau 7s Cup</span><span class="m">Entered · ${K.dmon(18)}</span></span>${K.icon('chevR', 'chev')}</a></div>
+      ${!cap ? '<button class="btn btn-quiet" data-toast="You left the team">Leave team</button>' : ''}
+    </aside>
+  </div>`;
+  K.dock('player', 'teams');
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Managers · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<main class="wrap page" id="app" style="max-width:860px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const me = K.me('owner'), v = K.D.venues.find((x) => x.owner === me);
+  const can = [['See bookings', true, true], ['Enter match codes', true, true], ['Add walk-ins', true, true], ['Block time', false, true], ['See payments', false, true], ['Edit prices and venue', false, true]];
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="home.html">${K.icon('chevL', 'sm')}Home</a>
+  <header class="top"><div><p class="over">${v.name}</p><h1>Managers</h1></div><button class="btn btn-primary btn-sm" onclick="add()">${K.icon('plus', 'sm')}Add manager</button></header>
+  <p class="soft mt8">Staff at the gate who check players in. They sign in with their phone number and a PIN, no email needed</p>
+  <div class="list mt24">${v.managers.map((m) => { const u = K.user(m); return `<div class="item">${K.av(m, 'lg')}<span class="grow"><span class="t">${u.name}</span><span class="m">${u.phone} · since ${K.month(u.joined)} · last code entered today 17:03</span></span><span class="status s-good">Active</span><button class="btn btn-ghost btn-xs" onclick="K.modal('<h2>${u.name}</h2><div class=&quot;list mt16&quot;><a class=&quot;item&quot; href=&quot;#&quot; data-toast=&quot;New PIN sent by SMS&quot;>Reset PIN</a><a class=&quot;item&quot; href=&quot;#&quot; data-toast=&quot;Access paused&quot;>Pause access</a><a class=&quot;item&quot; href=&quot;#&quot; data-toast=&quot;Manager removed&quot; style=&quot;color:var(--bad)&quot;>Remove</a></div>')">Manage</button></div>`; }).join('')}</div>
+  <section class="sec"><h2>What managers can do</h2><div class="table-wrap mt12"><table class="t"><thead><tr><th></th><th>Manager</th><th>You</th></tr></thead>
+    <tbody>${can.map(([t, m, o]) => `<tr><td>${t}</td><td>${m ? K.icon('check', 'sm') : '<span class="muted">—</span>'}</td><td>${o ? K.icon('check', 'sm') : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
+  window.add = () => K.modal(`<h2>Add a manager</h2><label class="field mt16"><span class="label">Name</span><input class="input" placeholder="As on their ID"></label>
+    <label class="field"><span class="label">Phone</span><span class="input-pre"><span>+254</span><input class="input" placeholder="7XX XXX XXX"></span><span class="hint">They get an SMS with a 4-digit PIN to sign in</span></label>
+    <div class="row-flex mt16"><button class="btn btn-dark grow" data-close data-toast="Manager added, PIN sent">Add manager</button><button class="btn btn-ghost" data-close>Cancel</button></div>`);
+  K.dock('owner', 'home');
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notifications · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>.unread .t::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 8px; vertical-align: middle; }
+  .item .t { white-space: normal; }</style>
+</head>
+<body>
+<main class="wrap page" id="app" style="max-width:720px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const ic = { code: 'key', pay: 'wallet', game: 'ball', team: 'users', tour: 'trophy', review: 'star', refund: 'refresh' };
+  const groups = [['Today', (n) => n.day === 0], ['Earlier', (n) => n.day < 0]];
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="home.html">${K.icon('chevL', 'sm')}Home</a>
+  <header class="top"><div><p class="over">${K.D.notifications.filter((n) => n.day === 0).length} new</p><h1>Notifications</h1></div><button class="btn btn-ghost btn-sm" data-toast="All marked as read">Mark all read</button></header>
+  ${groups.map(([g, f]) => `<section class="sec"><h2 class="small muted" style="font-weight:500">${g}</h2><div class="list mt8">${K.D.notifications.filter(f).map((n) => `<a class="item${n.day === 0 ? ' unread' : ''}" href="${n.href}"><span class="av">${K.icon(ic[n.kind], 'sm')}</span><span class="grow"><span class="t">${n.text}</span><span class="m">${K.dlabel(n.day)} · ${n.at}</span></span></a>`).join('')}</div></section>`).join('')}`;
+  K.dock('player', '');
+</script>
+</body>
+</html>

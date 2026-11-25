@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kicko · Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!--
+  Kicko player app — unslop redesign prototype. Screens: #home, #explore, #venue, #games.
+  Phone first; on a wide screen the same app opens up. Navigation is the floating bar at the bottom.
+  Direction: warm, direct, matchday. Moments: the turf. Signature: fixture-board kick-off times.
+  Redesign method: unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
+-->
+<style>
+  :root {
+    --bg: #f7f4ee; --card: #fdfbf7; --raised: #efe9df;
+    --text: #1f1b16; --text-2: #5e554a; --muted: #7b7266;
+    --line: rgba(31, 27, 22, 0.08); --line-strong: rgba(31, 27, 22, 0.14);
+    --accent: #c08a3e; --accent-ink: #8a5a14; --accent-soft: rgba(192, 138, 62, 0.14);
+    --good: #2f7d55; --good-soft: rgba(47, 125, 85, 0.12);
+    --btn: #1f1b16; --on-btn: #f7f4ee;
+    --float: 0 8px 24px rgba(31, 27, 22, 0.10), 0 1px 2px rgba(31, 27, 22, 0.06);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --serif: 'Fraunces', Georgia, serif;
+    --sans: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161513; --card: #1c1a18; --raised: #262421;
+      --text: #efe9de; --text-2: #aaa398; --muted: #8a847a;
+      --line: rgba(239, 233, 222, 0.08); --line-strong: rgba(239, 233, 222, 0.14);
+      --accent: #d3a05a; --accent-ink: #d9ac6b; --accent-soft: rgba(211, 160, 90, 0.16);
+      --good: #5fb98a; --good-soft: rgba(95, 185, 138, 0.14);
+      --btn: #efe9de; --on-btn: #161513;
+      --float: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161513; --card: #1c1a18; --raised: #262421;
+    --text: #efe9de; --text-2: #aaa398; --muted: #8a847a;
+    --line: rgba(239, 233, 222, 0.08); --line-strong: rgba(239, 233, 222, 0.14);
+    --accent: #d3a05a; --accent-ink: #d9ac6b; --accent-soft: rgba(211, 160, 90, 0.16);
+    --good: #5fb98a; --good-soft: rgba(95, 185, 138, 0.14);
+    --btn: #efe9de; --on-btn: #161513;
+    --float: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font: 400 15px/22px var(--sans); -webkit-font-smoothing: antialiased; padding-bottom: 120px; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); } .soft { color: var(--text-2); }
+  [hidden] { display: none !important; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 0 0; }
+  .top .over { font-size: 13px; color: var(--muted); }
+  h1 { margin-top: 2px; font: 500 30px/1.1 var(--serif); letter-spacing: -0.02em; }
+  .top-actions { display: flex; gap: 8px; flex: none; }
+  .icon-btn { position: relative; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); }
+  .icon-btn .dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--card); }
+  .me { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); font-size: 13px; font-weight: 500; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 10px; font-size: 15px; font-weight: 500; white-space: nowrap; transition: background-color 160ms var(--ease), opacity 160ms var(--ease), transform 120ms var(--ease); }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: var(--btn); color: var(--on-btn); }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-ghost { background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .btn-ghost:hover { background: var(--raised); }
+  .btn-sm { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 8px; }
+  .btn-block { width: 100%; }
+
+  .sec { margin-top: 28px; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .sec-head h2 { font-size: 17px; line-height: 24px; font-weight: 600; }
+  .sec-head a { font-size: 14px; color: var(--accent-ink); }
+  .card { background: var(--card); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+
+  /* Turf: the moment, drawn in code */
+  .turf { position: relative; border-radius: 14px; overflow: hidden; background: #2f6b3f; }
+  .turf > svg { display: block; width: 100%; height: 100%; }
+  .on-turf { position: absolute; left: 16px; right: 16px; bottom: 14px; color: #f4f1e8; }
+  .on-turf b { display: block; font: 500 22px/26px var(--serif); letter-spacing: -0.01em; }
+  .on-turf span { font-size: 13px; opacity: 0.92; }
+  .turf .chip-dark { position: absolute; top: 12px; left: 12px; height: 26px; padding: 0 10px; border-radius: 7px; display: flex; align-items: center; gap: 6px; background: rgba(15, 30, 20, 0.6); color: #f4f1e8; font-size: 12px; font-weight: 500; }
+  .turf .chip-dark.right { left: auto; right: 12px; }
+
+  /* Signature: fixture-board times */
+  .ko { font: 500 17px/24px var(--sans); font-variant-numeric: tabular-nums; }
+  .ko-big { font: 500 28px/32px var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+  /* ═════ HOME ═════ */
+  .home-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .next { padding: 6px; border-radius: 20px; background: var(--card); box-shadow: var(--float), inset 0 0 0 1px var(--line); }
+  .next .turf { height: 176px; }
+  .next-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 16px 12px 12px; }
+  .next-body div + div { border-left: 1px solid var(--line); padding-left: 14px; }
+  .next-body .k { display: block; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .next-body .v { display: block; margin-top: 2px; font-size: 18px; line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .roster { display: flex; align-items: center; gap: 10px; margin: 4px 12px 10px; padding: 10px 12px; border-radius: 12px; background: var(--raised); font-size: 14px; }
+  .faces { display: flex; }
+  .faces span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 500; color: var(--text-2); background: var(--card); box-shadow: 0 0 0 2px var(--raised), inset 0 0 0 1px var(--line-strong); }
+  .faces span + span { margin-left: -6px; }
+  .roster .paid { white-space: nowrap; margin-left: auto; color: var(--good); font-weight: 500; font-size: 13px; }
+
+  .invite { margin-top: 16px; padding: 16px; border-radius: 16px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(192, 138, 62, 0.3); }
+  .invite .who { font-size: 13px; color: var(--accent-ink); font-weight: 500; }
+  .invite .what { margin-top: 4px; font-weight: 500; }
+  .invite .meta { font-size: 14px; color: var(--text-2); }
+  .invite .row { display: flex; gap: 8px; margin-top: 12px; }
+
+  .list { border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .game { display: flex; gap: 14px; align-items: center; padding: 14px 16px; }
+  .game + .game { border-top: 1px solid var(--line); }
+  .when { width: 60px; flex: none; }
+  .when .d { display: block; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .game .mid { flex: 1; min-width: 0; }
+  .game .t { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game .m { display: block; font-size: 13px; line-height: 18px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spots { display: flex; gap: 2px; margin-top: 8px; }
+  .spots i { width: 10px; height: 4px; border-radius: 2px; background: var(--line-strong); }
+  .spots i.f { background: var(--text-2); }
+  .spots i.y { background: var(--accent); }
+  .game .r { text-align: right; flex: none; }
+  .game .price { display: block; font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .game .left { font-size: 12px; color: var(--good); }
+  .game .due { font-size: 12px; color: var(--accent-ink); font-weight: 500; }
+
+  .again { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .again .ph { width: 64px; height: 64px; border-radius: 10px; overflow: hidden; flex: none; }
+  .again .ph svg { width: 100%; height: 100%; display: block; }
+  .again .t { font-weight: 500; }
+  .again .m { font-size: 13px; color: var(--text-2); }
+
+  /* ═════ EXPLORE ═════ */
+  .search { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--muted); }
+  .chips { display: flex; gap: 8px; margin: 12px -20px 0; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; height: 34px; padding: 0 14px; border-radius: 8px; font-size: 14px; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .chip[aria-pressed="true"] { background: var(--btn); color: var(--on-btn); box-shadow: none; }
+  .days { display: flex; gap: 6px; margin: 16px -20px 0; padding: 0 20px; overflow-x: auto; scrollbar-width: none; }
+  .days::-webkit-scrollbar { display: none; }
+  .day { flex: none; width: 56px; padding: 8px 0; border-radius: 10px; text-align: center; box-shadow: inset 0 0 0 1px var(--line); background: var(--card); }
+  .day .w { display: block; font-size: 12px; color: var(--muted); }
+  .day .n { display: block; font-size: 18px; line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .day[aria-pressed="true"] { background: var(--btn); color: var(--on-btn); box-shadow: none; }
+  .day[aria-pressed="true"] .w { color: inherit; opacity: 0.7; }
+  .results-head { display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 12px; }
+  .results-head h2 { font-size: 17px; font-weight: 600; }
+  .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .venue { padding: 6px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); display: block; transition: box-shadow 160ms var(--ease); }
+  .venue:hover { box-shadow: var(--float), inset 0 0 0 1px var(--line); }
+  .venue .turf { height: 132px; border-radius: 13px; }
+  .venue .info { padding: 12px 10px 6px; }
+  .venue .row1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .venue .nm { font-weight: 600; }
+  .venue .rt { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .venue .meta { font-size: 13px; color: var(--text-2); }
+  .open-row { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+  .open-row .lbl { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  .slotchip { height: 32px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; font: 500 14px/1 var(--sans); font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--card); }
+  .slotchip.peak::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin-left: 6px; }
+  .venue .price { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .venue .price b { color: var(--text); font-weight: 500; }
+  .none { font-size: 13px; color: var(--muted); }
+
+  /* ═════ VENUE ═════ */
+  .venue-hero { margin-top: 16px; height: 240px; border-radius: 20px; }
+  .back { display: inline-flex; align-items: center; gap: 6px; height: 36px; font-size: 14px; color: var(--text-2); }
+  .vhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 20px; flex-wrap: wrap; }
+  .vhead h1 { font-size: 34px; }
+  .vhead .meta { margin-top: 6px; color: var(--text-2); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .vhead .meta span { display: inline-flex; align-items: center; gap: 6px; }
+  .amen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .amen span { height: 28px; padding: 0 10px; border-radius: 7px; display: inline-flex; align-items: center; gap: 6px; background: var(--raised); font-size: 13px; color: var(--text-2); }
+  .venue-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; margin-top: 24px; }
+  .board-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 12px; }
+  .bslot { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 10px; text-align: left; background: var(--card); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .bslot .s { font-size: 12px; color: var(--muted); }
+  .bslot.taken { background: var(--raised); box-shadow: none; }
+  .bslot.taken .ko { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+  .bslot.peak .s::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin-right: 5px; vertical-align: middle; }
+  .bslot[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .bslot[aria-pressed="true"] .s { color: var(--accent-ink); }
+  .legend { display: flex; gap: 16px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .legend .nodot::before { display: none !important; }
+  .legend span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: middle; }
+
+  .sheet { position: sticky; top: 16px; padding: 20px; border-radius: 20px; background: var(--card); box-shadow: var(--float), inset 0 0 0 1px var(--line); }
+  .sheet h3 { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .sheet .slot-line { display: flex; justify-content: space-between; align-items: baseline; margin-top: 2px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin-top: 16px; border-radius: 12px; background: var(--raised); }
+  .seg button { height: 36px; border-radius: 8px; font-size: 14px; color: var(--text-2); }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(31, 27, 22, 0.08); }
+  .mode-note { margin-top: 10px; font-size: 13px; color: var(--text-2); }
+  .players { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+  .stepper { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .stepper button { width: 32px; height: 32px; border-radius: 7px; font-size: 18px; color: var(--text-2); }
+  .stepper button:hover { background: var(--raised); }
+  .stepper b { min-width: 24px; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .slots-list { list-style: none; margin-top: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+  .slots-list li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; font-size: 14px; }
+  .slots-list li + li { border-top: 1px solid var(--line); }
+  .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 500; color: var(--text-2); background: var(--raised); flex: none; }
+  .av.empty { background: transparent; box-shadow: inset 0 0 0 1.5px dashed var(--line-strong); border: 1.5px dashed var(--line-strong); }
+  .slots-list .grow { flex: 1; min-width: 0; }
+  .slots-list .sub { display: block; font-size: 12px; color: var(--muted); }
+  .slots-list .link { font-size: 13px; color: var(--accent-ink); font-weight: 500; }
+  .sum { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .sum .l { display: flex; justify-content: space-between; font-size: 14px; color: var(--text-2); padding: 3px 0; }
+  .sum .l.total { color: var(--text); font-weight: 500; font-size: 15px; padding-top: 8px; }
+  .share-big { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--raised); }
+  .share-big .ko-big { color: var(--text); }
+  .phone-in { display: flex; align-items: center; gap: 8px; height: 44px; margin-top: 14px; padding: 0 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 15px; }
+  .phone-in .cc { color: var(--muted); }
+  .fine { margin-top: 10px; font-size: 12px; line-height: 17px; color: var(--muted); }
+
+  .reviews { margin-top: 28px; }
+  .rev { padding: 14px 0; border-top: 1px solid var(--line); }
+  .rev .h { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .rev .h b { color: var(--text); font-weight: 500; }
+  .rev p { margin-top: 4px; font-size: 14px; color: var(--text-2); }
+  .stars { color: var(--accent); letter-spacing: 1px; }
+
+  /* ═════ GAMES ═════ */
+  .tabs { display: flex; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 12px; background: var(--raised); max-width: 420px; }
+  .tabs button { flex: 1; height: 36px; border-radius: 8px; font-size: 14px; color: var(--text-2); }
+  .tabs button[aria-pressed="true"] { background: var(--card); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(31, 27, 22, 0.08); }
+  .games-wrap { max-width: 760px; }
+  .day-head { margin: 24px 0 8px; font-size: 13px; color: var(--muted); }
+  .gcard { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 16px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .gcard + .gcard { margin-top: 8px; }
+  .gcard .t { font-weight: 500; }
+  .gcard .m { font-size: 13px; color: var(--text-2); }
+  .state { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; }
+  .state.ok { color: var(--good); }
+  .state.wait { color: var(--accent-ink); font-weight: 500; }
+  .pay-dots { display: inline-flex; gap: 3px; }
+  .pay-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+  .pay-dots i.p { background: var(--good); }
+  .gcard.need { box-shadow: inset 0 0 0 1.5px rgba(192, 138, 62, 0.5); }
+
+  /* ═════ Dock ═════ */
+  .dock { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(520px, calc(100% - 32px)); height: 64px; display: flex; align-items: center; padding: 0 8px; border-radius: 20px; background: var(--card); box-shadow: var(--float), inset 0 0 0 1px var(--line); z-index: 20; }
+  .dock a { flex: 1; height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; font-size: 11px; line-height: 14px; color: var(--muted); transition: color 160ms var(--ease), background-color 160ms var(--ease); }
+  .dock a:hover { color: var(--text); }
+  .dock a[aria-current="page"] { color: var(--text); font-weight: 500; }
+  .dock a[aria-current="page"] svg { color: var(--accent); }
+  .dock .book { flex: none; width: 56px; height: 48px; border-radius: 14px; background: var(--btn); color: var(--on-btn); margin: 0 4px; }
+  .dock .book svg { color: var(--on-btn) !important; }
+
+  .screen { display: none; }
+  .screen.on { display: block; }
+  @media (prefers-reduced-motion: no-preference) { .screen.on { animation: in 320ms var(--ease); } @keyframes in { from { opacity: 0; transform: translateY(6px); } } }
+
+  @media (max-width: 900px) {
+    .home-grid, .venue-grid { grid-template-columns: minmax(0, 1fr); }
+    .sheet { position: static; }
+    .venue-hero { height: 180px; }
+    .vhead h1 { font-size: 28px; }
+  }
+  @media (max-width: 480px) {
+    .wrap { padding: 0 16px; }
+    .chips, .days { margin-left: -16px; margin-right: -16px; padding: 0 16px; }
+    .vgrid { grid-template-columns: minmax(0, 1fr); }
+    .gcard { grid-template-columns: 56px minmax(0, 1fr); }
+    .gcard .go { display: none; }
+    .venue-hero { margin-left: -16px; margin-right: -16px; border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></symbol>
+  <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-light" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17h14v-5l-2-5H7l-2 5Z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
+  <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M8 3 3 6l2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0Z"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11Z"/></symbol>
+  <!-- surfaces -->
+  <linearGradient id="g-turf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d7f4c"/><stop offset="1" stop-color="#2a5f38"/></linearGradient>
+  <linearGradient id="g-court" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b6e8f"/><stop offset="1" stop-color="#2c5671"/></linearGradient>
+  <linearGradient id="g-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c58a4e"/><stop offset="1" stop-color="#a8703b"/></linearGradient>
+  <pattern id="p-stripes" width="64" height="200" patternUnits="userSpaceOnUse"><rect width="32" height="200" fill="#fff" opacity="0.05"/></pattern>
+  <linearGradient id="g-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0.35" stop-color="#0f2416" stop-opacity="0"/><stop offset="1" stop-color="#0f2416" stop-opacity="0.65"/></linearGradient>
+</defs></svg>
+
+<!-- Reusable pitch pictures -->
+<template id="tpl-pitch"><svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="160" fill="url(#g-turf)"/><rect width="400" height="160" fill="url(#p-stripes)"/><g fill="none" stroke="#f4f1e8" stroke-opacity="0.7" stroke-width="1.5"><rect x="18" y="14" width="364" height="132" rx="2"/><line x1="200" y1="14" x2="200" y2="146"/><circle cx="200" cy="80" r="24"/><path d="M18 50h30a30 30 0 0 1 0 60H18"/><path d="M382 50h-30a30 30 0 0 0 0 60h30"/></g><circle cx="200" cy="80" r="2.5" fill="#f4f1e8" fill-opacity="0.8"/><rect width="400" height="160" fill="url(#g-shade)"/></svg></template>
+<template id="tpl-padel"><svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="160" fill="url(#g-court)"/><g fill="none" stroke="#f4f1e8" stroke-opacity="0.75" stroke-width="1.5"><rect x="50" y="16" width="300" height="128"/><line x1="200" y1="16" x2="200" y2="144"/><line x1="50" y1="80" x2="350" y2="80"/><line x1="110" y1="16" x2="110" y2="144"/><line x1="290" y1="16" x2="290" y2="144"/></g><rect width="400" height="160" fill="url(#g-shade)" opacity="0.7"/></svg></template>
+<template id="tpl-court"><svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="160" fill="url(#g-wood)"/><g fill="none" stroke="#fbf3e6" stroke-opacity="0.8" stroke-width="1.5"><rect x="18" y="14" width="364" height="132"/><line x1="200" y1="14" x2="200" y2="146"/><circle cx="200" cy="80" r="20"/><path d="M18 52h50v56H18M382 52h-50v56h50"/></g><rect width="400" height="160" fill="url(#g-shade)" opacity="0.6"/></svg></template>
+
+<main class="wrap">
+
+  <!-- ═════════ HOME ═════════ -->
+  <section class="screen" id="s-home">
+    <header class="top">
+      <div><div class="over">Mombasa</div><h1>Saturday 21 Nov</h1></div>
+      <div class="top-actions">
+        <button class="icon-btn" aria-label="Notifications, 1 new"><svg class="i"><use href="#i-bell"/></svg><span class="dot"></span></button>
+        <a class="me" href="#games" aria-label="Your profile">SA</a>
+      </div>
+    </header>
+
+    <div class="home-grid sec" style="margin-top:20px">
+      <div>
+        <div class="sec-head"><h2>Tonight</h2><a href="#games">My games</a></div>
+        <a class="next" href="#games" style="display:block">
+          <div class="turf" data-pic="pitch">
+            <span class="chip-dark"><svg class="i" style="width:14px;height:14px"><use href="#i-check"/></svg>Booked · split 4 ways</span>
+            <div class="on-turf"><b>Nyali Turf Arena</b><span>Pitch 2 · Football 5-a-side</span></div>
+          </div>
+          <div class="next-body">
+            <div><span class="k">Kick-off</span><span class="v">19:00</span></div>
+            <div><span class="k">Starts in</span><span class="v">8h 42m</span></div>
+            <div><span class="k">Your share</span><span class="v" style="color:var(--good)">KES 1,025</span></div>
+          </div>
+          <div class="roster">
+            <span class="faces"><span>SA</span><span>BO</span><span>AW</span><span>KM</span></span>
+            <span class="soft">You, Brian, Amina and Kevin</span>
+            <span class="paid num">4 of 4 paid</span>
+          </div>
+        </a>
+
+        <div class="invite">
+          <div class="who">Kevin Mwangi added you</div>
+          <div class="what">Sunday 7-a-side at Bamburi Arena</div>
+          <div class="meta num">Sun 22 Nov · 08:00 · your share KES 350 · pay by 20:00 today</div>
+          <div class="row">
+            <button class="btn btn-primary btn-sm">Pay KES 350 with M-Pesa</button>
+            <button class="btn btn-ghost btn-sm">Can’t make it</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-head"><h2>Open games near you</h2><a href="#games" data-tab="open">See all</a></div>
+        <div class="list">
+          <a class="game" href="#venue">
+            <span class="when"><span class="d">Tonight</span><span class="ko">18:30</span></span>
+            <span class="mid"><span class="t">Touch rugby run</span><span class="m">Rugby · Mombasa Sports Club</span><span class="spots"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i></span></span>
+            <span class="r"><span class="price">KES 400</span><span class="left">4 spots left</span></span>
+          </a>
+          <a class="game" href="#venue">
+            <span class="when"><span class="d">Mon</span><span class="ko">17:30</span></span>
+            <span class="mid"><span class="t">After-work 5v5</span><span class="m">Basketball · Kizingo Courts</span><span class="spots"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i></span></span>
+            <span class="r"><span class="price">KES 300</span><span class="left">4 spots left</span></span>
+          </a>
+          <a class="game" href="#venue">
+            <span class="when"><span class="d">Tue</span><span class="ko">19:00</span></span>
+            <span class="mid"><span class="t">Padel mixer</span><span class="m">Padel · Nyali Padel Club</span><span class="spots"><i class="f"></i><i class="f"></i><i class="f"></i><i></i></span></span>
+            <span class="r"><span class="price">KES 500</span><span class="left">1 spot left</span></span>
+          </a>
+        </div>
+
+        <div class="sec">
+          <div class="sec-head"><h2>Play again</h2></div>
+          <div class="again">
+            <span class="ph" data-pic="pitch"></span>
+            <span style="flex:1;min-width:0"><span class="t" style="display:block">Nyali Turf Arena</span><span class="m num" style="display:block">You play here most Saturdays at 19:00</span></span>
+            <a class="btn btn-ghost btn-sm" href="#venue">Sat 28 Nov</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ EXPLORE ═════════ -->
+  <section class="screen" id="s-explore">
+    <header class="top">
+      <div><div class="over">Mombasa</div><h1>Find a pitch</h1></div>
+      <div class="top-actions"><a class="me" href="#games" aria-label="Your profile">SA</a></div>
+    </header>
+    <label class="search" style="margin-top:20px"><svg class="i"><use href="#i-search"/></svg>Venue or area, like Nyali or Bamburi</label>
+    <div class="chips" role="group" aria-label="Sport">
+      <button class="chip" aria-pressed="false">All sports</button>
+      <button class="chip" aria-pressed="true">Football</button>
+      <button class="chip" aria-pressed="false">Basketball</button>
+      <button class="chip" aria-pressed="false">Tennis</button>
+      <button class="chip" aria-pressed="false">Padel</button>
+      <button class="chip" aria-pressed="false">Volleyball</button>
+      <button class="chip" aria-pressed="false">Rugby</button>
+    </div>
+    <div class="days" role="group" aria-label="Day">
+      <button class="day" aria-pressed="true"><span class="w">Today</span><span class="n">21</span></button>
+      <button class="day"><span class="w">Sun</span><span class="n">22</span></button>
+      <button class="day"><span class="w">Mon</span><span class="n">23</span></button>
+      <button class="day"><span class="w">Tue</span><span class="n">24</span></button>
+      <button class="day"><span class="w">Wed</span><span class="n">25</span></button>
+      <button class="day"><span class="w">Thu</span><span class="n">26</span></button>
+      <button class="day"><span class="w">Fri</span><span class="n">27</span></button>
+      <button class="day"><span class="w">Sat</span><span class="n">28</span></button>
+    </div>
+
+    <div class="results-head"><h2>5 football venues open today</h2><span class="muted" style="font-size:13px">Evening first</span></div>
+    <div class="vgrid">
+      <a class="venue" href="#venue">
+        <div class="turf" data-pic="pitch"><span class="chip-dark right"><svg class="i" style="width:12px;height:12px;fill:currentColor;stroke:none"><use href="#i-star"/></svg>4.7</span></div>
+        <div class="info">
+          <div class="row1"><span class="nm">Nyali Turf Arena</span><span class="meta num">2.1 km</span></div>
+          <div class="meta">Nyali · 5-a-side and 7-a-side · floodlit</div>
+          <div class="open-row"><span class="lbl">Open</span><span class="slotchip peak">20:00</span><span class="slotchip peak">21:00</span><span class="slotchip">22:00</span></div>
+          <div class="price">From <b class="num">KES 3,000</b>/hr · <b class="num">KES 4,000</b> after 17:00</div>
+        </div>
+      </a>
+      <a class="venue" href="#venue">
+        <div class="turf" data-pic="pitch"><span class="chip-dark right"><svg class="i" style="width:12px;height:12px;fill:currentColor;stroke:none"><use href="#i-star"/></svg>4.6</span></div>
+        <div class="info">
+          <div class="row1"><span class="nm">Bamburi Arena</span><span class="meta num">6.4 km</span></div>
+          <div class="meta">Bamburi · 7-a-side · floodlit · parking</div>
+          <div class="open-row"><span class="lbl">Open</span><span class="slotchip">16:00</span><span class="slotchip peak">18:00</span><span class="slotchip peak">19:00</span></div>
+          <div class="price">From <b class="num">KES 3,500</b>/hr</div>
+        </div>
+      </a>
+      <a class="venue" href="#venue">
+        <div class="turf" data-pic="pitch"><span class="chip-dark right"><svg class="i" style="width:12px;height:12px;fill:currentColor;stroke:none"><use href="#i-star"/></svg>4.4</span></div>
+        <div class="info">
+          <div class="row1"><span class="nm">Likoni Community Pitch</span><span class="meta num">9.8 km</span></div>
+          <div class="meta">Likoni · 5-a-side</div>
+          <div class="open-row"><span class="lbl">Open</span><span class="slotchip">10:00</span><span class="slotchip">11:00</span><span class="slotchip">15:00</span></div>
+          <div class="price">From <b class="num">KES 2,000</b>/hr · no floodlights</div>
+        </div>
+      </a>
+      <a class="venue" href="#venue">
+        <div class="turf" data-pic="pitch"><span class="chip-dark right"><svg class="i" style="width:12px;height:12px;fill:currentColor;stroke:none"><use href="#i-star"/></svg>4.8</span></div>
+        <div class="info">
+          <div class="row1"><span class="nm">Shanzu Sports Park</span><span class="meta num">11.2 km</span></div>
+          <div class="meta">Shanzu · 5-a-side · changing rooms</div>
+          <div class="none" style="margin-top:12px">Fully booked today. Next open: Sun 22 Nov, 07:00</div>
+          <div class="price">From <b class="num">KES 3,500</b>/hr</div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ═════════ VENUE + BOOKING ═════════ -->
+  <section class="screen" id="s-venue">
+    <a class="back" href="#explore" style="margin-top:12px"><svg class="i"><use href="#i-left"/></svg>Explore</a>
+    <div class="turf venue-hero" data-pic="pitch">
+      <span class="chip-dark"><svg class="i" style="width:14px;height:14px"><use href="#i-light"/></svg>Floodlit until 23:00</span>
+    </div>
+    <div class="vhead">
+      <div>
+        <h1>Nyali Turf Arena</h1>
+        <div class="meta">
+          <span><svg class="i" style="width:16px;height:16px"><use href="#i-pin"/></svg>Links Road, Nyali</span>
+          <span class="num"><svg class="i" style="width:14px;height:14px;fill:var(--accent);stroke:none"><use href="#i-star"/></svg>4.7 · 38 reviews</span>
+          <span>Football 5-a-side and 7-a-side</span>
+        </div>
+      </div>
+    </div>
+    <div class="amen">
+      <span><svg class="i" style="width:15px;height:15px"><use href="#i-light"/></svg>Floodlights</span>
+      <span><svg class="i" style="width:15px;height:15px"><use href="#i-car"/></svg>Parking</span>
+      <span><svg class="i" style="width:15px;height:15px"><use href="#i-shirt"/></svg>Changing rooms</span>
+      <span><svg class="i" style="width:15px;height:15px"><use href="#i-drop"/></svg>Drinking water</span>
+    </div>
+
+    <div class="venue-grid">
+      <div>
+        <div class="sec-head" style="margin-bottom:0"><h2>Pick a time</h2><span class="muted num" style="font-size:13px">Pitch 2 · 5-a-side</span></div>
+        <div class="days" role="group" aria-label="Day" style="margin-top:12px">
+          <button class="day" aria-pressed="false"><span class="w">Today</span><span class="n">21</span></button>
+          <button class="day"><span class="w">Sun</span><span class="n">22</span></button>
+          <button class="day"><span class="w">Mon</span><span class="n">23</span></button>
+          <button class="day"><span class="w">Tue</span><span class="n">24</span></button>
+          <button class="day"><span class="w">Wed</span><span class="n">25</span></button>
+          <button class="day"><span class="w">Thu</span><span class="n">26</span></button>
+          <button class="day"><span class="w">Fri</span><span class="n">27</span></button>
+          <button class="day" aria-pressed="true"><span class="w">Sat</span><span class="n">28</span></button>
+        </div>
+        <div class="board-slots" role="group" aria-label="Times on Sat 28 Nov">
+          <button class="bslot"><span class="ko">07:00</span><span class="s num">KES 3,000</span></button>
+          <button class="bslot"><span class="ko">08:00</span><span class="s num">KES 3,000</span></button>
+          <button class="bslot taken" disabled><span class="ko">09:00</span><span class="s">Booked</span></button>
+          <button class="bslot taken" disabled><span class="ko">10:00</span><span class="s">Booked</span></button>
+          <button class="bslot"><span class="ko">11:00</span><span class="s num">KES 3,000</span></button>
+          <button class="bslot"><span class="ko">15:00</span><span class="s num">KES 3,000</span></button>
+          <button class="bslot taken" disabled><span class="ko">17:00</span><span class="s">Booked</span></button>
+          <button class="bslot peak taken" disabled><span class="ko">18:00</span><span class="s">Booked</span></button>
+          <button class="bslot peak" aria-pressed="true"><span class="ko">19:00</span><span class="s num">KES 4,000</span></button>
+          <button class="bslot peak"><span class="ko">20:00</span><span class="s num">KES 4,000</span></button>
+          <button class="bslot peak"><span class="ko">21:00</span><span class="s num">KES 4,000</span></button>
+          <button class="bslot"><span class="ko">22:00</span><span class="s num">KES 3,000</span></button>
+        </div>
+        <div class="legend"><span>Evening rate after 17:00</span><span class="nodot">Pick more than one hour for a longer game</span></div>
+
+        <div class="reviews">
+          <div class="sec-head"><h2>What players say</h2><span class="muted num" style="font-size:13px">4.7 from 38</span></div>
+          <div class="rev"><div class="h"><span><b>Brian O.</b> · played Sat 14 Nov</span><span class="stars">★★★★★</span></div><p>Turf is in good shape and the lights are bright enough for the 21:00 slot. Changing rooms are basic but clean.</p></div>
+          <div class="rev"><div class="h"><span><b>Fatma H.</b> · played Wed 11 Nov</span><span class="stars">★★★★☆</span></div><p>Easy to book and split. Parking fills up fast on Saturday evenings.</p></div>
+        </div>
+      </div>
+
+      <aside class="sheet" aria-label="Your booking">
+        <h3>Your booking</h3>
+        <div class="slot-line"><span class="ko-big">Sat 28 · 19:00</span><span class="soft num">1 hour</span></div>
+        <div class="seg" role="group" aria-label="How you’re paying">
+          <button data-mode="solo">Just me</button>
+          <button data-mode="split" aria-pressed="true">Split it</button>
+          <button data-mode="open">Open game</button>
+        </div>
+        <p class="mode-note" id="modeNote">Everyone gets an M-Pesa prompt for their share. The pitch is yours once all shares are paid.</p>
+
+        <div id="splitBox">
+          <div class="players"><span>Players paying</span><span class="stepper"><button aria-label="Fewer">−</button><b>4</b><button aria-label="More">+</button></span></div>
+          <ul class="slots-list">
+            <li><span class="av">SA</span><span class="grow">You<span class="sub num">07•• ••• 318 · pays now</span></span><span class="num soft">KES 1,025</span></li>
+            <li><span class="av">BO</span><span class="grow">Brian Otieno<span class="sub num">07•• ••• 412</span></span><span class="num soft">KES 1,025</span></li>
+            <li><span class="av empty"></span><span class="grow soft">Spot 3</span><button class="link">Add a number</button></li>
+            <li><span class="av empty"></span><span class="grow soft">Spot 4</span><button class="link">Add a number</button></li>
+          </ul>
+          <p class="fine">Empty spots get a link you can share in your group chat.</p>
+        </div>
+
+        <div class="sum">
+          <div class="l"><span>Pitch, 19:00 to 20:00</span><span class="num">KES 4,000</span></div>
+          <div class="l"><span>Booking fee</span><span class="num">KES 100</span></div>
+          <div class="l total"><span>Total</span><span class="num">KES 4,100</span></div>
+        </div>
+        <div class="share-big" id="shareBig"><span class="soft">You pay now</span><span class="ko-big">KES 1,025</span></div>
+
+        <label class="phone-in"><svg class="i" style="color:var(--muted)"><use href="#i-phone"/></svg><span class="cc">+254</span><span class="num">712 345 318</span></label>
+        <button class="btn btn-primary btn-block" style="margin-top:12px" id="payBtn">Pay KES 1,025 with M-Pesa</button>
+        <p class="fine">You’ll get a prompt on this number. If the others don’t pay by 18:00 on Friday, the booking is cancelled and everyone is refunded.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ═════════ GAMES ═════════ -->
+  <section class="screen" id="s-games">
+    <div class="games-wrap">
+      <header class="top">
+        <div><div class="over">Bookings and open games</div><h1>My games</h1></div>
+        <div class="top-actions"><a class="me" href="#games" aria-label="Your profile">SA</a></div>
+      </header>
+      <div class="tabs" role="group">
+        <button aria-pressed="true" data-g="mine">Upcoming</button>
+        <button aria-pressed="false" data-g="open">Open games</button>
+        <button aria-pressed="false" data-g="past">Played</button>
+      </div>
+
+      <div id="g-mine">
+        <div class="day-head">Today</div>
+        <a class="gcard" href="#venue">
+          <span><span class="d muted" style="display:block;font-size:12px">Sat 21</span><span class="ko-big">19:00</span></span>
+          <span><span class="t" style="display:block">Nyali Turf Arena</span><span class="m" style="display:block">Pitch 2 · 5-a-side · split 4 ways</span><span class="state ok"><span class="pay-dots"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i></span>Everyone has paid</span></span>
+          <span class="go"><svg class="i" style="color:var(--muted)"><use href="#i-right"/></svg></span>
+        </a>
+        <div class="day-head">This week</div>
+        <a class="gcard need" href="#venue">
+          <span><span class="d muted" style="display:block;font-size:12px">Sun 22</span><span class="ko-big">08:00</span></span>
+          <span><span class="t" style="display:block">Sunday 7-a-side</span><span class="m" style="display:block">Bamburi Arena · Kevin’s booking</span><span class="state wait"><span class="pay-dots"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i></i><i class="p"></i></span>Pay your KES 350 by 20:00 today</span></span>
+          <span class="go"><button class="btn btn-primary btn-sm">Pay</button></span>
+        </a>
+        <a class="gcard" href="#venue">
+          <span><span class="d muted" style="display:block;font-size:12px">Wed 25</span><span class="ko-big">18:00</span></span>
+          <span><span class="t" style="display:block">Padel doubles</span><span class="m" style="display:block">Nyali Padel Club · your booking</span><span class="state" style="color:var(--text-2)"><span class="pay-dots"><i class="p"></i><i class="p"></i><i></i><i></i></span>2 of 4 paid · Amina and Fatma still to pay</span></span>
+          <span class="go"><button class="btn btn-ghost btn-sm">Remind them</button></span>
+        </a>
+      </div>
+
+      <div id="g-open" hidden>
+        <div class="day-head">Games with spots, anyone can join</div>
+        <div class="list">
+          <a class="game" href="#venue"><span class="when"><span class="d">Tonight</span><span class="ko">18:30</span></span><span class="mid"><span class="t">Touch rugby run</span><span class="m">Rugby · Mombasa Sports Club</span></span><span class="r"><span class="price">KES 400</span><span class="left">4 spots left</span></span></a>
+          <a class="game" href="#venue"><span class="when"><span class="d">Mon</span><span class="ko">17:30</span></span><span class="mid"><span class="t">After-work 5v5</span><span class="m">Basketball · Kizingo Courts</span></span><span class="r"><span class="price">KES 300</span><span class="left">4 spots left</span></span></a>
+          <a class="game" href="#venue"><span class="when"><span class="d">Tue</span><span class="ko">19:00</span></span><span class="mid"><span class="t">Padel mixer</span><span class="m">Padel · Nyali Padel Club</span></span><span class="r"><span class="price">KES 500</span><span class="left">1 spot left</span></span></a>
+        </div>
+      </div>
+
+      <div id="g-past" hidden>
+        <div class="day-head">November</div>
+        <a class="gcard" href="#venue">
+          <span><span class="d muted" style="display:block;font-size:12px">Sat 14</span><span class="ko-big">19:00</span></span>
+          <span><span class="t" style="display:block">Nyali Turf Arena</span><span class="m" style="display:block">5-a-side · split 4 ways</span><span class="state" style="color:var(--accent-ink);font-weight:500">How was the pitch? Leave a review</span></span>
+          <span class="go"><svg class="i" style="color:var(--muted)"><use href="#i-right"/></svg></span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="dock" aria-label="Main">
+  <a href="#home" data-s="home"><svg class="i" style="width:20px;height:20px"><use href="#i-home"/></svg>Home</a>
+  <a href="#explore" data-s="explore"><svg class="i" style="width:20px;height:20px"><use href="#i-compass"/></svg>Explore</a>
+  <a class="book" href="#explore" aria-label="Book a pitch"><svg class="i" style="width:22px;height:22px"><use href="#i-plus"/></svg></a>
+  <a href="#games" data-s="games"><svg class="i" style="width:20px;height:20px"><use href="#i-cal"/></svg>Games</a>
+  <a href="#teams" data-s="teams"><svg class="i" style="width:20px;height:20px"><use href="#i-users"/></svg>Teams</a>
+</nav>
+
+<script>
+  const t = new URLSearchParams(location.search).get('theme');
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+
+  // Pitch pictures from templates
+  const tpl = { pitch: document.getElementById('tpl-pitch'), padel: document.getElementById('tpl-padel'), court: document.getElementById('tpl-court') };
+  document.querySelectorAll('[data-pic]').forEach((el) => el.prepend(tpl[el.dataset.pic].content.firstElementChild.cloneNode(true)));
+
+  const screens = ['home', 'explore', 'venue', 'games'];
+  function show() {
+    let s = location.hash.slice(1);
+    if (!screens.includes(s)) s = 'home';
+    document.querySelectorAll('.screen').forEach((el) => el.classList.toggle('on', el.id === 's-' + s));
+    const nav = s === 'venue' ? 'explore' : s;
+    document.querySelectorAll('.dock a[data-s]').forEach((a) => a.toggleAttribute('aria-current', a.dataset.s === nav));
+    window.scrollTo(0, 0);
+  }
+  addEventListener('hashchange', show);
+  show();
+
+  // Games tabs
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    ['mine', 'open', 'past'].forEach((k) => { document.getElementById('g-' + k).hidden = k !== b.dataset.g; });
+  }));
+
+  // Booking: how you're paying
+  const notes = {
+    solo: ['You pay the whole pitch now. Invite whoever you like, it’s your hour.', 'KES 4,100'],
+    split: ['Everyone gets an M-Pesa prompt for their share. The pitch is yours once all shares are paid.', 'KES 1,025'],
+    open: ['You pay your spot now. The other spots show in Open games for any Kicko player to join.', 'KES 410'],
+  };
+  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const [note, amt] = notes[b.dataset.mode];
+    document.getElementById('modeNote').textContent = note;
+    document.getElementById('splitBox').hidden = b.dataset.mode !== 'split';
+    document.querySelector('#shareBig .ko-big').textContent = amt;
+    document.getElementById('payBtn').textContent = 'Pay ' + amt + ' with M-Pesa';
+  }));
+
+  // Pick a time
+  document.querySelectorAll('.bslot:not(.taken)').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.bslot').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelector('.slot-line .ko-big').textContent = 'Sat 28 · ' + b.querySelector('.ko').textContent;
+  }));
+</script>
+</body>
+</html>

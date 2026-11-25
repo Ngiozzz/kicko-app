@@ -3,34 +3,52 @@ import { initiateB2CPayout } from "../services/b2c.service.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
+import { getPlatformSettings } from "../services/settings.service.js";
+import { PAYOUT_COLUMNS, checkInState, holdForNoCode, notifyCodeReady, type Game, type PayoutRow } from "../services/matchCode.service.js";
 
 const CHECK_INTERVAL_MS = 60_000;
 
-type DuePayout = {
-  id: string;
-  amount: number;
-  owner_id: string;
-  venue_id: string;
+type DuePayout = PayoutRow & {
   payout_details_reminder_sent_at: string | null;
-  booking: { end_at: string } | null;
-  session: { end_at: string } | null;
-  venue: { name: string; payout_type: "phone" | "paybill" | "till" | null; payout_number: string | null; payout_account_ref: string | null } | null;
+  booking: { id: string; start_at: string; end_at: string; booking_type: Game["bookingType"]; player_id: string } | null;
+  session: { id: string; start_at: string; end_at: string; organizer_id: string } | null;
+  venue: { name: string; owner_id: string; payout_type: "phone" | "paybill" | "till" | null; payout_number: string | null; payout_account_ref: string | null } | null;
   owner: { email: string | null; phone: string | null } | null;
 };
 
+function gameOf(payout: DuePayout): Game | null {
+  const venueName = payout.venue?.name ?? "your venue";
+  if (payout.session) {
+    const s = payout.session;
+    return { kind: "session", bookingType: "session", bookingId: null, sessionId: s.id, venueId: payout.venue_id, venueName, ownerId: payout.owner_id, startAt: s.start_at, endAt: s.end_at, bookerId: s.organizer_id };
+  }
+  if (payout.booking) {
+    const b = payout.booking;
+    return { kind: "booking", bookingType: b.booking_type, bookingId: b.id, sessionId: null, venueId: payout.venue_id, venueName, ownerId: payout.owner_id, startAt: b.start_at, endAt: b.end_at, bookerId: b.player_id };
+  }
+  return null; // tournament entry fees: no single game, paid out by an admin
+}
+
 /**
- * Pays out venue owners automatically once their game has actually been
- * played — not the moment a booking is paid for, so a late cancellation's
- * refund (see cancelBooking's payout delete) never races an already-sent
- * payout. A pending payout with no payout details on file yet is left
- * alone (still 'pending') for whenever the owner adds them — see
+ * Moves every pending venue payout along. With match codes (every payout
+ * since 20261125000000_match_codes.sql):
+ *
+ *   window opens        → tell the booker their code is ready
+ *   window closes, no code → hold for an admin (matchCode.service.ts)
+ *   code entered + hold over → pay the owner
+ *
+ * Older payouts (match_code_required = false) keep the original rule: paid
+ * once the game's end time has passed. Either way a payout is never sent
+ * before the game, so a late cancellation's refund (see cancelBooking's
+ * payout delete) never races an already-sent payout. A due payout with no
+ * payout details on file is left pending until the owner adds them — see
  * VenueForm.tsx's payout section.
  */
 async function resolveDuePayouts() {
   const { data: due, error } = await supabase
     .from("payouts")
     .select(
-      "id, amount, owner_id, venue_id, payout_details_reminder_sent_at, booking:bookings(end_at), session:match_sessions(end_at), venue:venues(name, payout_type, payout_number, payout_account_ref), owner:users!payouts_owner_id_fkey(email, phone)"
+      `${PAYOUT_COLUMNS}, payout_details_reminder_sent_at, booking:bookings(id, start_at, end_at, booking_type, player_id), session:match_sessions(id, start_at, end_at, organizer_id), venue:venues(name, owner_id, payout_type, payout_number, payout_account_ref), owner:users!payouts_owner_id_fkey(email, phone)`
     )
     .eq("status", "pending")
     .returns<DuePayout[]>();
@@ -40,10 +58,24 @@ async function resolveDuePayouts() {
     return;
   }
 
-  const now = Date.now();
+  const settings = await getPlatformSettings();
+  const now = new Date();
   for (const payout of due ?? []) {
-    const endAt = payout.booking?.end_at ?? payout.session?.end_at;
-    if (!endAt || new Date(endAt).getTime() > now) continue; // game hasn't happened yet
+    const game = gameOf(payout);
+    if (!game) continue;
+
+    const state = checkInState(payout, game.startAt, settings, now);
+    if (state === "not_required") {
+      if (new Date(game.endAt).getTime() > now.getTime()) continue; // legacy rule: wait for full time
+    } else if (state === "open") {
+      if (!payout.match_code_notified_at) await notifyCodeReady(game, payout);
+      continue;
+    } else if (state === "missed") {
+      await holdForNoCode(game, payout);
+      continue;
+    } else if (state !== "releasing") {
+      continue; // upcoming, or the hold is still running
+    }
 
     const venue = payout.venue;
     if (!venue?.payout_type || !venue.payout_number) {

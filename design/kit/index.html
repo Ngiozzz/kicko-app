@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kicko · all screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/kit.css">
+<style>
+  .grp { margin-top: 40px; }
+  .grp h2 { font: 600 32px/1 var(--cond); }
+  .screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin-top: 16px; }
+  .screens a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); transition: background-color 160ms var(--ease); }
+  .screens a:hover { background: #fafaf9; }
+  .screens .n { font: 600 18px/1 var(--cond); color: var(--muted); width: 28px; font-variant-numeric: tabular-nums; }
+  .screens b { font-weight: 500; display: block; }
+  .screens span.m { font-size: 12px; color: var(--muted); }
+  .new { color: var(--warn); }
+</style>
+</head>
+<body>
+<main class="wrap" style="padding-bottom:96px" id="app"></main>
+<script src="js/data.js"></script>
+<script src="js/kit.js"></script>
+<script>
+  const S = [
+    ['Public', 'Anyone, no account', [
+      ['public/index.html', 'Landing', 'Find a pitch, how it works, for venues, questions'], ['public/venues.html', 'Pitches', 'All venues with free slots tonight'], ['public/venue.html?v=twin-turf', 'Pitch page', 'Book asks you to sign up'],
+      ['public/sign-in.html', 'Sign in', 'Player, owner, manager (phone + PIN)'], ['public/sign-up.html', 'Sign up', 'Player or venue owner'], ['public/forgot-password.html', 'Forgot password', ''], ['public/reset-password.html', 'New password', ''],
+      ['public/join.html', 'Squad link', 'Pay your share without an account'], ['public/terms.html', 'Terms', ''], ['public/privacy.html', 'Privacy', '']]],
+    ['Player', 'Signed in as Kevin Ochieng', [
+      ['player/home.html', 'Home', 'Next game, invite, open games, pitches'], ['player/explore.html', 'Explore', 'Venues with free slots'], ['player/venue.html?v=twin-turf', 'Venue and booking', 'Day, pitch, time, who pays'],
+      ['player/pay.html?v=twin-turf&t=20:00&type=split', 'Pay', 'M-Pesa prompt, waiting, paid'], ['player/bookings.html', 'Bookings', 'Upcoming, played, cancelled'], ['player/booking.html?id=KB-3141', 'Booking, code ready', 'Match code, squad sheet, report'],
+      ['player/booking.html?id=KB-3156', 'Booking, before code', ''], ['player/booking.html?id=KB-3098', 'Booking, played', 'Code entered, review'], ['player/booking.html?id=KB-3071', 'Booking, cancelled', 'Refund'],
+      ['player/games.html', 'Games', 'Your games and open games'], ['player/game.html?id=G-88', 'Open game, joining', 'Pitch lineup, Reds v Blacks'], ['player/game.html?id=G-86', 'Open game, paying', 'Pay for your place'], ['player/game.html?id=G-87', 'Open game, not joined', 'Join a side'], ['player/game.html?id=G-80', 'Open game, cancelled', ''],
+      ['player/game-new.html', 'Start a game', ''], ['player/teams.html', 'Teams', ''], ['player/team.html?id=T-12', 'Team', 'Squad, record, invites'], ['player/tournaments.html', 'Tournaments', ''], ['player/tournament.html?id=TR-3', 'Cup, entries open', ''], ['player/tournament.html?id=TR-2', 'League, running', 'Table'],
+      ['player/settings.html', 'Profile', ''], ['player/alerts.html', 'Notifications', '']]],
+    ['Venue owner', 'Signed in as Peter Mwangi, Twin Turf', [
+      ['owner/home.html', 'Home', 'Today on the pitches, next up, held money'], ['owner/bookings.html', 'Bookings', 'Day board per pitch, walk-ins'], ['owner/code.html', 'Match code', 'Keypad, hold timer'],
+      ['owner/payments.html', 'Payments', 'Paid, hold, held for review, payout details'], ['owner/venues.html', 'Venues', ''], ['owner/venue.html?v=twin-turf', 'Venue', 'Stats, busy hours, photos'],
+      ['owner/venue-edit.html?v=twin-turf', 'Edit venue', 'Pitches, prices, payouts'], ['owner/venue-edit.html?new=1', 'Add a venue', ''], ['owner/reviews.html?v=twin-turf', 'Reviews', 'Reply to players'],
+      ['owner/managers.html', 'Managers', 'Phone + PIN staff'], ['owner/tournaments.html', 'Tournaments', ''], ['owner/tournament-new.html', 'New tournament', ''], ['owner/settings.html', 'Account', ''], ['owner/alerts.html', 'Notifications', '']]],
+    ['Manager', 'Signed in as Samuel Kariuki, Twin Turf gate', [
+      ['manager/home.html', 'Today', 'Who is waiting at the gate'], ['manager/code.html', 'Match code', ''], ['manager/bookings.html', 'Bookings', ''], ['manager/settings.html', 'Profile', ''], ['manager/alerts.html', 'Notifications', '']]],
+    ['Admin', 'Kicko team', [
+      ['admin/dashboard.html', 'Dashboard', 'Money in, Paystack balance, needs you'], ['admin/payouts.html', 'Payouts', 'Held decisions, float'], ['admin/payments.html', 'Payments', 'Every player payment'],
+      ['admin/reliability.html', 'M-Pesa reliability', ''], ['admin/finance.html', 'Finance', 'Fees, where money went'], ['admin/finance-venues.html', 'Finance by venue', ''],
+      ['admin/venues.html', 'Venues', ''], ['admin/venue.html?v=twin-turf', 'Venue', 'Checks, owner, suspend'], ['admin/users.html', 'Users', ''], ['admin/sessions.html', 'Open games', ''],
+      ['admin/fees.html', 'Service fees', ''], ['admin/refunds.html', 'Refunds', ''], ['admin/windows.html', 'Time windows', 'Match code and open games'], ['admin/emails.html', 'Emails', ''], ['admin/email.html', 'Email editor', ''], ['admin/logs.html', 'Logs', ''], ['admin/profile.html', 'Your account', '']]]
+  ];
+  let n = 0;
+  document.getElementById('app').innerHTML = `
+    <nav class="pub-nav">${K.logo('index.html')}<span class="small muted">Mock screens · Kit day</span></nav>
+    <header class="top" style="padding-top:8px"><div><p class="over">${S.reduce((a, g) => a + g[2].length, 0)} screens · pilot venues ${K.D.venues.map((v) => v.name).join(', ')}</p><h1>Every screen</h1></div></header>
+    <p class="soft mt8" style="max-width:60ch">Click any screen. Buttons work where they show a flow (paying, entering a code, reporting a problem). Venue details are placeholders in <b style="font-weight:500">js/data.js</b>. Phone and desktop use the same pages: make the window narrow to see the phone layout.</p>
+    ${S.map(([g, who, list]) => `<section class="grp"><h2>${g}</h2><p class="small soft mt4">${who}</p><div class="screens">${list.map(([h, t, m]) => `<a href="${h}"><span class="n">${String(++n).padStart(2, '0')}</span><span><b>${t}</b><span class="m">${m}</span></span></a>`).join('')}</div></section>`).join('')}`;
+</script>
+</body>
+</html>

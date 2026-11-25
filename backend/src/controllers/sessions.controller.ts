@@ -6,6 +6,7 @@ import { getPlatformSettings, type PlatformSettings } from "../services/settings
 import { initiateStkPush } from "../services/stk.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { notify } from "../services/notifications.service.js";
+import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
 
 const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status";
 const SESSION_SELECT = `*, venue:venues(${VENUE_COLUMNS}), organizer:users(name)`;
@@ -949,6 +950,10 @@ export async function removeParticipant(req: Request, res: Response) {
   const isSideCaptain = Boolean(caller?.is_captain) && caller?.side === target.side;
   if (!isSelf && !isHomeCaptain && !isSideCaptain) {
     return res.status(403).json({ error: "You don't have permission to remove this participant." });
+  }
+
+  if (target.paid && (await isGameLocked({ sessionId: session.id }))) {
+    return res.status(400).json({ error: LOCKED_GAME_ERROR });
   }
 
   let refundAmount = 0;

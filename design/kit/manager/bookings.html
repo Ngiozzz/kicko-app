@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bookings · Kicko for venues · manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<link rel="stylesheet" href="../css/board.css">
+</head>
+<body data-role="manager">
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script src="../js/board.js"></script>
+<script>
+  const ROLE = document.body.dataset.role || 'owner';
+  const meId = K.me(ROLE);
+  const v = ROLE === 'manager' ? K.venue(K.user(meId).venue) : K.D.venues.find((x) => x.owner === meId);
+  let day = 0, view = 'board';
+  const all = K.D.bookings.filter((b) => b.venue === v.id);
+  function draw() {
+    const el = document.getElementById('view');
+    if (view === 'board') return KB.board(el, v, day, { role: ROLE });
+    const list = all.filter((b) => b.day === day);
+    el.innerHTML = list.length ? `<div class="list">${list.sort((a, b) => a.at.localeCompare(b.at)).map((b) => { const [l, c] = b.walkIn ? ['Walk-in', 's-muted'] : K.codeLabel[b.codeState] || ['', ''];
+      return `<a class="item" href="#" onclick="KB.detail('${b.id}','${ROLE}');return false"><div class="when"><span class="d">${K.pitchOf(v, b.pitch).name}</span><span class="ko">${b.at}</span></div>
+      <div class="grow"><span class="t">${b.walkIn || K.name(b.by)}</span><span class="m">${b.hours} hr · ${b.type === 'solo' ? 'one payer' : b.type === 'split' ? 'squad split' : 'open game'} · ${b.id}</span><span class="status ${c} mt4">${l}</span></div>
+      <span class="fig fig-xs">${K.n(K.sub(b))}</span></a>`; }).join('')}</div>` : '<div class="card empty"><b>No bookings</b>Free all day</div>';
+  }
+  document.getElementById('app').innerHTML = `
+    ${K.topbar(ROLE, { over: v.name + ' · ' + v.pitches.length + ' pitches', title: 'Bookings' })}
+    <div class="row-flex between mt24 wrap-flex" style="gap:12px">
+      <div class="days" id="days">${[-1, 0, 1, 2, 3, 4, 5, 6].map((d) => `<button class="day${d === 0 ? ' on' : ''}" data-d="${d}"><span>${d === 0 ? 'Today' : K.dname(d)}</span><b>${K.dnum(d)}</b></button>`).join('')}</div>
+      <div class="row-flex"><div class="seg" id="vw"><button class="on" data-v="board">${K.icon('grid', 'sm')}Board</button><button data-v="list">${K.icon('list', 'sm')}List</button></div></div>
+    </div>
+    <div class="row-flex mt16"><button class="btn btn-dark btn-sm" onclick="KB.walkIn()">${K.icon('plus', 'sm')}Walk-in</button>${ROLE === 'owner' ? `<button class="btn btn-ghost btn-sm" onclick="KB.block()">${K.icon('lock', 'sm')}Block time</button>` : ''}<span class="grow"></span><span class="small soft">Tap a free slot to add a walk-in</span></div>
+    <div class="mt16" id="view"></div>`;
+  document.getElementById('days').addEventListener('click', (e) => { const d = e.target.closest('.day'); if (!d) return; document.querySelectorAll('.day').forEach((x) => x.classList.remove('on')); d.classList.add('on'); day = +d.dataset.d; draw(); });
+  document.getElementById('vw').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { view = b.dataset.v; setTimeout(draw); } });
+  draw();
+  K.dock(ROLE, 'bookings');
+</script>
+</body>
+</html>

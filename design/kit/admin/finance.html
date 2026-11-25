@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .split { display: flex; height: 16px; border-radius: 4px; overflow: hidden; gap: 2px; }
+  .split i:nth-child(1) { background: var(--text-2); } .split i:nth-child(2) { background: var(--accent); } .split i:nth-child(3) { background: var(--sunk); }
+  .weeks { display: flex; align-items: flex-end; gap: 16px; height: 220px; border-bottom: 1px solid var(--line); }
+  .weeks .c { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
+  .weeks .c i { width: 100%; max-width: 56px; border-radius: 6px 6px 0 0; background: var(--sunk); }
+  .weeks .c.now i { background: var(--accent); }
+  .weeks .c b { font: 600 15px/1 var(--cond); color: var(--text-2); }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const fees = [3100, 5600, 8200, 11500];
+  const gross = K.D.finance.byVenue.reduce((a, f) => a + f.gross, 0), paid = K.D.finance.byVenue.reduce((a, f) => a + f.paidOut, 0), held = K.D.finance.byVenue.reduce((a, f) => a + f.held, 0);
+  const feeTotal = fees[3];
+  document.getElementById('page').innerHTML = `
+  <div class="row-flex between"><div class="seg"><button>7 days</button><button class="on">30 days</button><button>This month</button><button>Custom</button></div><button class="btn btn-ghost btn-sm" data-toast="Statement downloading">${K.icon('file', 'sm')}Statement</button></div>
+  <div class="stats mt16"><div class="stat"><p class="k">Players paid, 30 days</p><p class="v">${K.n(gross + feeTotal)}</p><p class="c">KES</p></div><div class="stat"><p class="k">Kicko's service fees</p><p class="v" style="color:var(--accent-ink)">${K.n(feeTotal)}</p><p class="c">+${K.n(feeTotal - fees[2])} vs the 30 before</p></div><div class="stat"><p class="k">Paid to owners</p><p class="v">${K.n(paid)}</p></div><div class="stat"><p class="k">Refunded</p><p class="v">${K.n(9800)}</p><p class="c">KES · 7 refunds</p></div></div>
+  <div class="grid-2 g21 mt16">
+    <div class="card card-p"><div class="row-flex between"><h2>Service fees by month</h2><span class="small soft">KES · since launch</span></div>
+      <div class="weeks mt16">${fees.map((f, i) => `<div class="c${i === 3 ? ' now' : ''}"><b>${K.n(f)}</b><i style="height:${(f / fees[3]) * 170}px"></i></div>`).join('')}</div>
+      <div class="row-flex mt8" style="gap:16px">${[-90, -60, -30, 0].map((d) => `<span class="tiny muted" style="flex:1;text-align:center">${K.month(d).split(' ')[0]}</span>`).join('')}</div></div>
+    <div class="card card-p"><h2>Where the money went</h2><div class="split mt16"><i style="flex:${paid}"></i><i style="flex:${feeTotal}"></i><i style="flex:${held + 21300}"></i></div>
+      <div class="mt16"><div class="kv"><span class="k">Paid to owners</span><span class="v">${K.kes(paid)}</span></div><div class="kv"><span class="k">Kicko fees</span><span class="v">${K.kes(feeTotal)}</span></div><div class="kv"><span class="k">Still to pay out or held</span><span class="v">${K.kes(held + 21300)}</span></div><div class="kv"><span class="k">Paystack charges</span><span class="v">${K.kes(4900)}</span></div></div>
+      <p class="tiny muted mt8">Paystack charges are estimates until the monthly invoice</p></div>
+  </div>`;
+  K.admin('finance', { title: 'Finance' });
+</script>
+</body>
+</html>

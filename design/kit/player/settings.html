@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Profile · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .player-card { display: flex; gap: 20px; align-items: center; padding: 20px; }
+  .player-card .num-big { width: 88px; height: 100px; flex: none; border-radius: 14px; background: var(--accent); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .player-card .num-big b { font: 600 56px/1 var(--cond); }
+  .player-card .num-big span { font-size: 11px; opacity: 0.85; }
+  .toggle-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; } .toggle-row + .toggle-row { border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app" style="max-width:720px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const u = K.user(K.me('player'));
+  const tog = (t, s, on) => `<div class="toggle-row"><div class="grow"><p style="font-weight:500">${t}</p><p class="small soft">${s}</p></div><button class="switch${on ? ' on' : ''}" onclick="this.classList.toggle('on')" aria-label="${t}"></button></div>`;
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="home.html">${K.icon('chevL', 'sm')}Home</a>
+  <header class="top"><div><p class="over">Player</p><h1>Profile</h1></div></header>
+  <div class="card player-card mt24"><div class="num-big"><b>10</b><span>Shirt</span></div>
+    <div class="grow"><p style="font:600 30px/1 var(--cond)">${u.name}</p><p class="small soft mt4">Midfield · Syokimau Rangers · joined ${K.month(u.joined)}</p>
+      <div class="row-flex mt12" style="gap:20px"><span class="small"><b class="fig fig-xs">23</b> games</span><span class="small"><b class="fig fig-xs">4</b> venues</span><span class="small"><b class="fig fig-xs">2</b> teams</span></div></div></div>
+  <section class="sec"><h2>Details</h2><div class="card card-p mt12">
+    <div class="form-grid"><label class="field"><span class="label">Name</span><input class="input" value="${u.name}"></label><label class="field"><span class="label">Shirt number</span><input class="input num" value="10"></label>
+    <label class="field"><span class="label">M-Pesa number</span><span class="input-pre"><span>+254</span><input class="input num" value="${u.phone.replace(/^0/, '')}"></span><span class="hint">Payment prompts and refunds go to this number</span></label>
+    <label class="field"><span class="label">Email</span><input class="input" value="${u.email}"></label>
+    <label class="field"><span class="label">Position</span><select class="select"><option>Goalkeeper</option><option>Defence</option><option selected>Midfield</option><option>Attack</option></select></label>
+    <label class="field"><span class="label">Usual level</span><select class="select"><option>Casual</option><option selected>Competitive</option></select></label></div>
+    <button class="btn btn-dark mt16" data-toast="Saved">Save</button></div></section>
+  <section class="sec"><h2>Notifications</h2><div class="card mt12" style="padding:4px 20px">
+    ${tog('Match codes', 'When your code is ready, 15 minutes before kick-off', true)}${tog('Payments', 'When someone pays their share or still owes', true)}${tog('Open games near me', 'New games at Syokimau pitches', true)}${tog('SMS as well as in-app', 'Useful when you have no data', false)}</div></section>
+  <section class="sec"><h2>Account</h2><div class="list mt12">
+    <a class="item" href="#" data-toast="Reset link sent">${K.icon('lock')}<span class="grow">Change password</span>${K.icon('chevR', 'chev')}</a>
+    <a class="item" href="../public/terms.html">${K.icon('file')}<span class="grow">Terms and privacy</span>${K.icon('chevR', 'chev')}</a>
+    <a class="item" href="../public/index.html">${K.icon('logout')}<span class="grow">Sign out</span></a>
+    <a class="item" href="#" data-toast="We'll email you to confirm">${K.icon('trash')}<span class="grow" style="color:var(--bad)">Delete account</span></a></div></section>`;
+  K.dock('player', '');
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tournaments · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .tr { display: grid; grid-template-columns: 240px minmax(0, 1fr); overflow: hidden; }
+  .tr .pitch { border-radius: 0; height: 100%; min-height: 168px; }
+  @media (max-width: 640px) { .tr { grid-template-columns: minmax(0, 1fr); } .tr .pitch { height: 120px; min-height: 0; } }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app" style="max-width:860px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const card = (t) => { const v = K.venue(t.venue);
+    return `<a class="card tr" href="tournament.html?id=${t.id}"><div class="pitch">${K.pitch({ size: v.pitches[0].size })}<span class="badge">${t.status === 'open' ? 'Entries open' : 'In progress'}</span></div>
+      <div class="card-p"><p class="over">${v.name} · ${t.status === 'open' ? K.dmon(t.day) : 'Week 3 of 7'}</p><p class="mt4" style="font:600 28px/1 var(--cond)">${t.name}</p>
+        <p class="small soft mt8">${t.format}</p>
+        <div class="row-flex between mt16"><span class="small"><b class="fig fig-xs">${t.teams.length}/${t.max}</b> teams</span><span class="small soft">Entry <b class="fig fig-xs" style="color:var(--text)">${K.kes(t.fee)}</b> a team</span></div></div></a>`; };
+  document.getElementById('app').innerHTML = `
+    ${K.topbar('player', { over: 'Cups and leagues at Syokimau pitches', title: 'Tournaments', back: ['games.html', 'Games'] })}
+    <div class="chips mt24"><button class="chip on">All</button><button class="chip">Entries open</button><button class="chip">In progress</button><button class="chip">My teams</button></div>
+    <div class="stack mt16 enter">${K.D.tournaments.map(card).join('')}</div>`;
+  K.dock('player', 'games');
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ import {
 } from '../../../src/lib/sessionsApi';
 import { Payment } from '../../../src/lib/bookingsApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
+import { MatchCodeCard } from '../../../src/components/player/MatchCodeCard';
 import { getSportContent, SportContent } from '../../../src/content/sportContent';
 import { useCountdown } from '../../../src/lib/useCountdown';
 import { copyToClipboard } from '../../../src/lib/copyToClipboard';
@@ -707,7 +708,11 @@ export default function MatchSessionDetail() {
           amountCollected={amount_paid_so_far}
           onViewBookings={() => router.push('/player/bookings')}
         />
-      ) : isTerminal ? (
+      ) : null}
+
+      {session.phase === 'funded' && <MatchCodeCard sessionId={session.id} framed />}
+
+      {session.phase === 'funded' ? null : isTerminal ? (
         <View style={styles.terminalHero}>
           <View style={[styles.heroIconRing, styles.heroIconRingMuted]}>
             <Text style={styles.heroIconBig}>✕</Text>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logs · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>table.t td.msg { white-space: normal; min-width: 320px; } table.t td.ts { font: 13px/1 ui-monospace, monospace; color: var(--muted); }</style>
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const L = [
+    ['18:52:14', 'warn', 'payments', 'M-Pesa prompt failed for 0702 777 130: wrong PIN (KB-3141 share)'],
+    ['18:45:00', 'info', 'match-code', 'Code shown for KB-3141, KB-3143 at Twin Turf'],
+    ['17:33:02', 'info', 'payouts', 'Paystack transfer KES 3,000 to 0722 418 903 (KB-3142) · TRF_8x2kq1'],
+    ['17:03:41', 'info', 'match-code', 'Code entered for KB-3142 by Samuel Kariuki · hold until 17:33'],
+    ['16:12:09', 'info', 'bookings', 'KB-3143 confirmed · Collins Wekesa · Twin Turf Pitch B 19:00'],
+    ['14:20:55', 'warn', 'float', 'Paystack balance after today’s payouts: KES 98,700. Still above the 40,000 alert'],
+    ['11:02:30', 'error', 'sms', 'Africa’s Talking timeout sending reminder to 0729 551 006 · retried, sent 11:02:41'],
+    ['09:00:00', 'info', 'jobs', 'resolvePayouts ran 1,440 times in the last 24 h · 0 failures']
+  ];
+  const c = { info: 's-muted', warn: 's-warn', error: 's-bad' };
+  document.getElementById('page').innerHTML = `
+  <div class="row-flex between wrap-flex" style="gap:12px"><div class="chips"><button class="chip on">All</button><button class="chip">Errors</button><button class="chip">Payouts</button><button class="chip">Match codes</button><button class="chip">Payments</button></div><label class="input-pre search"><span>${K.icon('search', 'sm')}</span><input class="input" placeholder="Booking, phone, text"></label></div>
+  <div class="table-wrap mt16"><table class="t"><thead><tr><th>Time, today</th><th>Level</th><th>Area</th><th>What happened</th></tr></thead>
+    <tbody>${L.map(([t, l, a, m]) => `<tr><td class="ts">${t}</td><td><span class="status ${c[l]}">${l}</span></td><td>${a}</td><td class="msg">${m}</td></tr>`).join('')}</tbody></table></div>`;
+  K.admin('logs', { title: 'Logs' });
+</script>
+</body>
+</html>

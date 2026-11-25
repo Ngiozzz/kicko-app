@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refunds · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .tier { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; align-items: center; } .tier + .tier { margin-top: 8px; }
+  .ladder { display: flex; align-items: flex-end; gap: 6px; height: 160px; }
+  .ladder div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 6px; }
+  .ladder i { width: 100%; border-radius: 6px 6px 0 0; background: var(--sunk); } .ladder div:first-child i { background: var(--ink); }
+  .ladder b { font: 600 16px/1 var(--cond); } .ladder span { font-size: 11px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const R = K.D.settings.refundTiers;
+  document.getElementById('page').innerHTML = `
+  <div class="grid-2">
+    <div class="card card-p"><h2>Refund when a player cancels</h2><p class="small soft mt4">Share of the pitch price returned. The service fee is never refunded</p>
+      <div class="tier mt16 small muted"><span>Cancelled at least</span><span>Refund</span></div>
+      ${R.map((t) => `<div class="tier"><div class="input-pre"><input class="input num" value="${t.h}" style="padding-left:14px"><span style="padding-right:14px">hours before</span></div><div class="input-pre"><input class="input num" value="${t.pct}" style="padding-left:14px"><span style="padding-right:14px">%</span></div></div>`).join('')}
+      <div class="hr"></div>
+      <label class="field"><span class="label">Walk-ins cancelled by the venue</span><div class="input-pre" style="max-width:160px"><input class="input num" value="${K.D.settings.walkInRefund}" style="padding-left:14px"><span style="padding-right:14px">%</span></div></label>
+      <label class="field"><span class="label">Open game cancelled for not filling</span><p class="small soft">Always 100%, including the service fee</p></label>
+      <button class="btn btn-dark mt16" data-toast="Saved">Save</button></div>
+    <div class="card card-p"><h2>The ladder</h2><div class="ladder mt16">${R.map((t) => `<div><b>${t.pct}%</b><i style="height:${t.pct * 1.1}px"></i><span>${t.h ? t.h + 'h+' : 'Under 2h'}</span></div>`).join('')}</div>
+      <p class="small soft mt16">A Twin Turf peak hour cancelled 8 hours before returns ${K.kes(3000 * 0.8)} of ${K.kes(3000)}</p></div>
+  </div>`;
+  K.admin('refunds', { title: 'Refunds' });
+</script>
+</body>
+</html>

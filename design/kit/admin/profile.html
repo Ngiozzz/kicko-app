@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your account · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const u = K.user(K.me('admin'));
+  document.getElementById('page').innerHTML = `
+  <div class="grid-2">
+    <div class="card card-p"><h2>Details</h2><div class="form-grid mt16"><label class="field"><span class="label">Name</span><input class="input" value="${u.name}"></label><label class="field"><span class="label">Role</span><input class="input" value="CEO" disabled></label><label class="field span"><span class="label">Email</span><input class="input" value="${u.email}"></label></div>
+      <button class="btn btn-dark mt16" data-toast="Saved">Save</button></div>
+    <div class="card card-p"><h2>Other admins</h2><div class="list mt12" style="box-shadow:none"><div class="item" style="padding:12px 0;min-height:0"><span class="av">GN</span><span class="grow"><span class="t">${u.name}</span><span class="m">CEO · can't be removed</span></span></div></div>
+      <button class="btn btn-ghost btn-sm mt12" data-toast="Invite sent">${K.icon('plus', 'sm')}Invite an admin</button>
+      <div class="hr"></div><a class="btn btn-quiet btn-sm" href="../public/sign-in.html">${K.icon('logout', 'sm')}Sign out</a></div>
+  </div>`;
+  K.admin('profile', { title: 'Your account' });
+</script>
+</body>
+</html>

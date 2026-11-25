@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .main-chart { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+  .bars { display: flex; align-items: flex-end; gap: 12px; height: 240px; padding: 8px 0 0; border-bottom: 1px solid var(--line); background-image: linear-gradient(var(--line) 1px, transparent 1px); background-size: 100% 60px; background-position: 0 -1px; }
+  .bars .c { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 6px; }
+  .bars .c i { width: 100%; max-width: 48px; border-radius: 6px 6px 0 0; background: var(--sunk); position: relative; }
+  .bars .c i u { position: absolute; left: 0; right: 0; bottom: 0; background: var(--text-2); border-radius: 0 0 0 0; text-decoration: none; }
+  .bars .c.today i { background: rgba(214, 45, 32, 0.22); } .bars .c.today i u { background: var(--accent); }
+  .bars .c b { font: 600 14px/1 var(--cond); color: var(--text-2); font-variant-numeric: tabular-nums; }
+  .xl { display: flex; gap: 12px; } .xl span { flex: 1; text-align: center; font: 500 13px/1 var(--cond); color: var(--muted); margin-top: 8px; }
+  .wallet { border-radius: 16px; background: var(--ink); color: #fff; padding: 20px; }
+  .wallet .seg-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin-top: 16px; }
+  .wallet .seg-bar i:nth-child(1) { background: #fff; } .wallet .seg-bar i:nth-child(2) { background: rgba(255,255,255,0.5); } .wallet .seg-bar i:nth-child(3) { background: var(--accent); }
+  .wallet .lg { display: grid; gap: 8px; margin-top: 16px; font-size: 13px; }
+  .wallet .lg div { display: flex; align-items: center; gap: 8px; } .wallet .lg b { margin-left: auto; font: 600 18px/1 var(--cond); font-variant-numeric: tabular-nums; }
+  .wallet .lg i { width: 10px; height: 10px; border-radius: 3px; }
+  @media (max-width: 1100px) { .main-chart { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const F = K.D.finance, max = Math.max(...F.week.map((d) => d.gross));
+  const held = K.D.bookings.filter((b) => b.status === 'held');
+  document.getElementById('page').innerHTML = `
+  <div class="stats">
+    <div class="stat"><p class="k">Bookings today</p><p class="v">${K.D.bookings.filter((b) => b.day === 0).length}</p><p class="c">across 3 venues · +2 vs last ${K.dname(-7)}</p></div>
+    <div class="stat"><p class="k">Paid in today</p><p class="v">${K.n(F.week[6].gross)}</p><p class="c">KES from players</p></div>
+    <div class="stat"><p class="k">Service fees, this week</p><p class="v">${K.n(F.week.reduce((a, d) => a + d.fees, 0))}</p><p class="c">KES · Kicko's revenue</p></div>
+    <div class="stat"><p class="k">Payouts waiting on you</p><p class="v" style="color:var(--bad)">${held.length}</p><p class="c"><a class="link" href="payouts.html">Decide now</a></p></div>
+  </div>
+  <div class="main-chart">
+    <div class="card card-p"><div class="row-flex between"><h2>Money in, last 7 days</h2><span class="small soft">KES · darker part is pitch money, top is fees</span></div>
+      <div class="bars mt16">${F.week.map((d, i) => `<div class="c${i === 6 ? ' today' : ''}"><b>${(d.gross / 1000).toFixed(1)}k</b><i style="height:${(d.gross / max) * 200}px"><u style="height:${((d.gross - d.fees) / d.gross) * 100}%"></u></i></div>`).join('')}</div>
+      <div class="xl">${F.week.map((d, i) => `<span>${i === 6 ? 'Today' : K.dname(d.d) + ' ' + K.dnum(d.d)}</span>`).join('')}</div></div>
+    <div class="stack">
+      <div class="wallet"><p class="small" style="opacity:.75">Paystack balance</p><p class="fig fig-l mt8">${K.kes(F.balance)}</p>
+        <div class="seg-bar"><i style="flex:${F.float}"></i><i style="flex:${F.settling}"></i><i style="flex:${F.owedOwners}"></i></div>
+        <div class="lg"><div><i style="background:#fff"></i>Float you added<b>${K.n(F.float)}</b></div><div><i style="background:rgba(255,255,255,.5)"></i>Player money settling (T+2)<b>${K.n(F.settling)}</b></div><div><i style="background:var(--accent)"></i>Owed to owners today<b>${K.n(F.owedOwners)}</b></div></div>
+        <p class="tiny mt16" style="opacity:.7">Float covers about 4 days of payouts. Alert below KES 40,000</p></div>
+      <div class="card card-p"><h2>Needs you</h2><div class="mt8">
+        ${held.map((b) => `<a class="item" style="padding:10px 0;min-height:0" href="payouts.html">${K.icon(b.holdReason === 'reported' ? 'flag' : 'alert')}<span class="grow"><span class="t">${K.venue(b.venue).name} · ${K.dlabel(b.day)} ${b.at}</span><span class="m">${b.holdReason === 'reported' ? 'Player reported a problem' : 'No match code entered'} · ${K.kes(K.sub(b))}</span></span>${K.icon('chevR', 'chev')}</a>`).join('')}
+        <a class="item" style="padding:10px 0;min-height:0" href="venue.html?v=triple-7">${K.icon('image')}<span class="grow"><span class="t">Triple 7 asked for a photo visit</span><span class="m">${K.dlabel(-2)}</span></span>${K.icon('chevR', 'chev')}</a></div></div>
+    </div>
+  </div>
+  <section class="sec"><div class="sec-head"><h2>Venues today</h2><a href="venues.html">All venues</a></div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Venue</th><th>Owner</th><th class="n">Bookings today</th><th class="n">Codes entered</th><th class="n">Pitch money today</th><th>Status</th></tr></thead>
+    <tbody>${K.D.venues.map((v) => { const t = K.D.bookings.filter((b) => b.venue === v.id && b.day === 0); return `<tr><td><a href="venue.html?v=${v.id}" style="font-weight:500">${v.name}</a></td><td>${K.name(v.owner)}</td><td class="n">${t.length}</td><td class="n">${t.filter((b) => b.codeState === 'entered').length}/${t.length}</td><td class="n">${K.n(t.reduce((a, b) => a + K.sub(b), 0))}</td><td><span class="status s-good">Live</span></td></tr>`; }).join('')}</tbody></table></div></section>`;
+  K.admin('dashboard', { title: 'Dashboard' });
+</script>
+</body>
+</html>

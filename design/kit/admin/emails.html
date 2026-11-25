@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emails · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const E = [
+    ['Players', [['booking_confirmed', 'Booking confirmed', 'You’re booked: {{venue_name}}', 1], ['split_invite', 'Squad invite', '{{organiser}} wants you in at {{venue_name}}'], ['match_code_ready', 'Match code ready', 'Your code for {{venue_name}} is ready', 1], ['topup_owed', 'Top-up needed', 'A few players dropped out'], ['booking_cancelled', 'Booking cancelled', 'Booking cancelled: {{venue_name}}'], ['game_reminder', 'Game reminder', 'Kick-off in an hour'], ['review_request', 'How was it', 'How was {{venue_name}}?']]],
+    ['Venues', [['new_booking', 'New booking', 'New booking at {{venue_name}}'], ['payout_paid', 'Money sent', 'KES {{amount}} sent for {{venue_name}}'], ['code_missed', 'No code entered', 'Did {{player}}’s game happen?', 1], ['problem_reported', 'Problem reported', 'A player reported a problem at {{venue_name}}', 1], ['venue_verified', 'Venue live', '{{venue_name}} is live on Kicko']]]
+  ];
+  document.getElementById('page').innerHTML = `
+  <p class="soft">Emails Kicko sends. SMS goes out for the ones marked with a phone. New ones for the match code are marked</p>
+  ${E.map(([g, list]) => `<section class="sec"><h2>${g}</h2><div class="list mt12">${list.map(([k, t, s, n]) => `<a class="item" href="email.html?k=${k}">${K.icon('mail')}<span class="grow"><span class="t">${t} ${n ? '<span class="tag tag-red">New</span>' : ''}</span><span class="m">${s}</span></span><span class="tiny muted">${k === 'booking_confirmed' ? 'Edited ' + K.dmon(-6) : 'Default'}</span>${K.icon('chevR', 'chev')}</a>`).join('')}</div></section>`).join('')}`;
+  K.admin('emails', { title: 'Emails' });
+</script>
+</body>
+</html>

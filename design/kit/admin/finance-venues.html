@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance by venue · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const fv = K.D.finance.byVenue, max = Math.max(...fv.map((f) => f.gross));
+  document.getElementById('page').innerHTML = `
+  <div class="seg"><button>7 days</button><button class="on">30 days</button><button>This month</button></div>
+  <div class="table-wrap mt16"><table class="t"><thead><tr><th>Venue</th><th style="width:30%">Pitch money</th><th class="n">Bookings</th><th class="n">Paid out</th><th class="n">Held</th><th class="n">Fees earned</th><th class="n">Per booking</th></tr></thead>
+    <tbody>${fv.map((f) => { const v = K.venue(f.venue); return `<tr><td><a href="venue.html?v=${v.id}" style="font-weight:500">${v.name}</a></td><td><div class="row-flex"><div class="meter grow"><i style="width:${(f.gross / max) * 100}%"></i></div><span class="num" style="width:64px;text-align:right">${K.n(f.gross)}</span></div></td><td class="n">${f.bookings}</td><td class="n">${K.n(f.paidOut)}</td><td class="n"${f.held ? ' style="color:var(--bad)"' : ''}>${K.n(f.held)}</td><td class="n">${K.n(f.bookings * 92)}</td><td class="n">${K.n(f.gross / f.bookings)}</td></tr>`; }).join('')}
+    <tr><td style="font-weight:600">All venues</td><td></td><td class="n" style="font-weight:600">${fv.reduce((a, f) => a + f.bookings, 0)}</td><td class="n" style="font-weight:600">${K.n(fv.reduce((a, f) => a + f.paidOut, 0))}</td><td class="n" style="font-weight:600">${K.n(fv.reduce((a, f) => a + f.held, 0))}</td><td class="n" style="font-weight:600">${K.n(fv.reduce((a, f) => a + f.bookings * 92, 0))}</td><td></td></tr></tbody></table></div>
+  <p class="small soft mt12">Destiny earns the most per booking because 11-a-side games run 2 hours. Twin Turf has the most bookings</p>`;
+  K.admin('finance-venues', { title: 'Finance by venue' });
+</script>
+</body>
+</html>

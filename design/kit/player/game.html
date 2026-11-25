@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Game · Kicko</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .board { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 20px; }
+  .board .side-n { font: 600 64px/1 var(--cond); font-variant-numeric: tabular-nums; }
+  .board .lbl { font-size: 13px; color: var(--text-2); }
+  .phase { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .phase div { font-size: 12px; color: var(--muted); }
+  .phase div i { display: block; height: 4px; border-radius: 2px; background: var(--sunk); margin-bottom: 6px; }
+  .phase .done { color: var(--text-2); } .phase .done i { background: var(--ink); }
+  .phase .now { color: var(--text); font-weight: 500; } .phase .now i { background: var(--accent); }
+  .lineup .pitch { height: 240px; }
+  .sheets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .sheet-head.home { background: var(--accent); }
+  @media (max-width: 720px) { .sheets { grid-template-columns: minmax(0, 1fr); } .board .side-n { font-size: 48px; } .lineup .pitch { height: 180px; } }
+  @media (max-width: 860px) { .grid-2 > aside { order: -1; } }
+</style>
+</head>
+<body>
+<main class="wrap page" id="app"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const g = K.game(K.qs('id') || 'G-88'), v = K.venue(g.venue), p = K.pitchOf(v, g.pitch);
+  const me = K.me('player'), justPaid = K.qs('paid');
+  if (justPaid && g.paid && !g.paid.includes(me)) g.paid.push(me);
+  const share = K.gameShare(g), fee = K.fee(share), total = g.perSide * 2;
+  const inHome = g.home.includes(me), inAway = g.away.includes(me), inIt = inHome || inAway, isOrg = g.organizer === me;
+  const phases = ['joining', 'paying', 'funded', 'played'];
+  const pi = phases.indexOf(g.phase);
+  const deadline = g.phase === 'joining' ? `Joining closes ${K.dlow(g.day)} at ${K.endAt(g.at, -3)}` : g.phase === 'paying' ? `Everyone must pay within ${g.payBy} hours` : '';
+
+  const team = (side, list, cls) => `<div class="sheet"><div class="sheet-head ${cls}"><b>${side}</b><span>${list.length}/${g.perSide}</span></div>
+    ${Array.from({ length: g.perSide }, (_, i) => { const u = list[i];
+      if (!u) return `<div class="sheet-row"><span class="shirt open">${i + 1}</span><span class="grow muted">Open spot</span>${!inIt && g.phase === 'joining' && i === list.length ? `<button class="btn btn-dark btn-xs" onclick="join('${side}')">Take it</button>` : ''}</div>`;
+      const paid = (g.paid || []).includes(u);
+      return `<div class="sheet-row"><span class="shirt ${paid || g.phase === 'joining' ? cls : ''}">${i + 1}</span><span class="grow">${K.name(u)}${u === g.organizer ? ' <span class="muted small">· organiser</span>' : ''}${u === me ? ' <span class="muted small">· you</span>' : ''}</span>${g.phase === 'paying' ? (paid ? '<span class="status s-good">Paid</span>' : '<span class="status s-warn">To pay</span>') : ''}</div>`; }).join('')}</div>`;
+
+  const actionCard = () => {
+    if (g.phase === 'cancelled') return `<div class="note">${K.icon('info')}<span>Cancelled: ${g.reason}. Anyone who paid got a full refund</span></div>`;
+    if (g.phase === 'paying' && inIt && !(g.paid || []).includes(me)) return `<div class="card card-p float"><p class="over">Your place</p><p class="fig fig-l mt8">${K.kes(share + fee)}</p><p class="small soft mt8">${K.kes(share)} for your place + ${K.kes(fee)} service fee. Pay within ${g.payBy} hours or your spot opens to someone else</p><a class="btn btn-primary btn-block mt16" href="pay.html?game=${g.id}">Pay with M-Pesa</a><button class="btn btn-quiet btn-block mt8" data-toast="You left the game">Leave the game</button></div>`;
+    if (inIt) return `<div class="card card-p"><div class="row-flex">${K.icon('check')}<p class="grow" style="font-weight:500">You're in · ${inHome ? 'Reds' : 'Blacks'}</p>${(g.paid || []).includes(me) ? '<span class="status s-good">Paid</span>' : ''}</div><p class="small soft mt8">${g.phase === 'joining' ? `When both sides are full, everyone gets 2 hours to pay ${K.kes(share + fee)}` : 'Your match code shows here 15 minutes before kick-off'}</p>
+      <div class="row-flex mt16"><button class="btn btn-ghost btn-sm grow" data-toast="Link copied">${K.icon('share', 'sm')}Invite players</button>${isOrg ? '<button class="btn btn-ghost btn-sm" onclick="orgMenu()">Organiser</button>' : '<button class="btn btn-quiet btn-sm" data-toast="You left the game">Leave</button>'}</div></div>`;
+    return `<div class="card card-p float"><p class="over">One place</p><p class="fig fig-l mt8">${K.kes(share + fee)}</p><p class="small soft mt8">Pick a side. You only pay once both sides are full</p><div class="row-flex mt16"><button class="btn btn-primary grow" onclick="join('Reds')">Join Reds</button><button class="btn btn-dark grow" onclick="join('Blacks')">Join Blacks</button></div></div>`;
+  };
+
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="games.html">${K.icon('chevL', 'sm')}Games</a>
+  <header class="top"><div class="grow"><p class="over">${g.id} · ${g.level} · organised by ${K.short(g.organizer)}</p><h1>${g.title}</h1></div>
+    <button class="icon-btn" data-toast="Link copied" aria-label="Share">${K.icon('share')}</button></header>
+  <p class="soft mt8">${v.name} · ${p.name} · ${K.dlabel(g.day)} ${g.at}–${K.endAt(g.at, g.hours)}</p>
+  ${g.phase !== 'cancelled' ? `<div class="phase mt24">${['Joining', 'Paying', 'Booked', 'Played'].map((l, i) => `<div class="${i < pi ? 'done' : i === pi ? 'now' : ''}"><i></i>${l}</div>`).join('')}</div><p class="small ${g.phase === 'paying' ? 'warn' : 'soft'} mt8">${deadline}</p>` : ''}
+  <div class="grid-2 mt24">
+    <div>
+      <div class="card lineup" style="padding:6px"><div class="pitch">${K.pitch({ size: p.size, dots: K.lineup(g.home.length, g.away.length, g.perSide) })}<span class="badge">Reds</span><span class="badge r">Blacks</span></div>
+        <div class="board"><div><span class="side-n" style="color:var(--accent)">${g.home.length}</span><p class="lbl">Reds</p></div><div class="right muted small">of ${g.perSide}<br>a side</div><div class="right"><span class="side-n">${g.away.length}</span><p class="lbl">Blacks</p></div></div></div>
+      <div class="sheets mt16">${team('Reds', g.home, 'home')}${team('Blacks', g.away, 'away')}</div>
+    </div>
+    <aside class="stack">${actionCard()}
+      <div class="card card-p"><h2>The money</h2>
+        <div class="kv mt8"><span class="k">Pitch, ${g.hours} hr${g.hours > 1 ? 's' : ''}</span><span class="v">${K.kes(K.sub(g))}</span></div>
+        <div class="kv"><span class="k">Split ${total} ways</span><span class="v">${K.kes(share)}</span></div>
+        <div class="kv"><span class="k">Service fee</span><span class="v">${K.kes(fee)}</span></div>
+        <p class="tiny muted mt8">If players drop out after paying starts, their share is spread across everyone who stays. Cancelled games are refunded in full</p></div>
+      <a class="card card-pad row-flex" href="venue.html?v=${v.id}">${K.icon('pin')}<span class="grow"><b style="font-weight:500">${v.name}</b><span class="small soft" style="display:block">${v.address}</span></span>${K.icon('chevR', 'chev')}</a>
+    </aside>
+  </div>`;
+
+  window.join = (side) => K.modal(`<h2>Join ${side}?</h2><p class="small soft mt8">You're not paying yet. When both sides are full you get 2 hours to pay ${K.kes(share + fee)} on M-Pesa</p>
+    <div class="row-flex mt16"><button class="btn btn-primary grow" data-close data-toast="You're on ${side}">Join ${side}</button><button class="btn btn-ghost" data-close>Cancel</button></div>`);
+  window.orgMenu = () => K.modal(`<h2>Organiser</h2><div class="list mt16">
+    <a class="item" href="#" data-toast="Invite link copied">${K.icon('share')}<span class="grow">Invite players</span></a>
+    <a class="item" href="#" data-toast="Moved to paying">${K.icon('lock')}<span class="grow"><span class="t">Start paying now</span><span class="m">Close joining and ask everyone to pay</span></span></a>
+    <a class="item" href="#" data-toast="Game made private">${K.icon('eye')}<span class="grow">Make it invite-only</span></a>
+    <a class="item" href="#" data-toast="Game cancelled, everyone refunded">${K.icon('x')}<span class="grow" style="color:var(--bad)">Cancel the game</span></a></div>`);
+  K.dock('player', 'games');
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venue · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>.checks .kv .v .i { color: var(--good); } .checks .kv.no .v { color: var(--warn); }</style>
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const v = K.venue(K.qs('v') || 'twin-turf'), f = K.D.finance.byVenue.find((x) => x.venue === v.id), o = K.user(v.owner);
+  const recent = K.D.bookings.filter((b) => b.venue === v.id).slice(0, 8);
+  document.getElementById('page').innerHTML = `
+  <a class="back" href="venues.html" style="margin-top:0">${K.icon('chevL', 'sm')}Venues</a>
+  <div class="grid-2 mt16">
+    <div>
+      <div class="card" style="overflow:hidden"><div class="pitch" style="height:180px;border-radius:0">${K.pitch({ size: v.pitches[0].size })}<span class="badge">${K.icon('check', 'sm')}Live</span><div class="on-pitch"><b style="font:600 36px/1 var(--cond);display:block">${v.name}</b><span class="small">${v.address}</span></div></div>
+        <div class="card-p"><div class="stats s3"><div class="stat"><p class="k">Bookings, 30 days</p><p class="v">${f.bookings}</p></div><div class="stat"><p class="k">Paid out</p><p class="v">${K.n(f.paidOut)}</p></div><div class="stat"><p class="k">Held</p><p class="v"${f.held ? ' style="color:var(--bad)"' : ''}>${K.n(f.held)}</p></div></div></div></div>
+      <section class="sec"><h2>Recent bookings</h2><div class="table-wrap mt12"><table class="t"><thead><tr><th>Booking</th><th>When</th><th>Pitch</th><th>By</th><th>Code</th><th class="n">KES</th></tr></thead>
+        <tbody>${recent.map((b) => { const [l, c] = b.walkIn ? ['Walk-in', 's-muted'] : K.codeLabel[b.codeState] || ['—', 's-muted']; return `<tr><td class="muted">${b.id}</td><td>${K.dlabel(b.day)} ${b.at}</td><td>${K.pitchOf(v, b.pitch).name}</td><td>${b.walkIn || K.name(b.by)}</td><td><span class="status ${c}">${l}</span></td><td class="n">${K.n(K.sub(b))}</td></tr>`; }).join('')}</tbody></table></div></section>
+    </div>
+    <aside class="stack">
+      <div class="card card-p checks"><h2>Checks</h2><div class="mt8">
+        ${[['Owner phone confirmed', 1], ['Visited the pitch', 1], ['Prices match the gate', 1], ['Payout number confirmed with KES 1', 1], ['Real photos', v.id === 'twin-turf' ? 1 : 0]].map(([t, ok]) => `<div class="kv${ok ? '' : ' no'}"><span class="k">${t}</span><span class="v">${ok ? K.icon('check', 'sm') : 'Not yet'}</span></div>`).join('')}</div>
+        <div class="row-flex mt16"><button class="btn btn-danger btn-sm" onclick="suspend()">Suspend</button><button class="btn btn-ghost btn-sm" data-toast="Owner messaged">Message owner</button></div></div>
+      <div class="card card-p"><h2>Owner</h2><div class="mt8"><div class="kv"><span class="k">Name</span><span class="v">${o.name}</span></div><div class="kv"><span class="k">Phone</span><span class="v">${o.phone}</span></div><div class="kv"><span class="k">Email</span><span class="v">${o.email}</span></div><div class="kv"><span class="k">Managers</span><span class="v">${v.managers.map(K.name).join(', ') || 'None'}</span></div></div></div>
+      <div class="card card-p"><h2>Setup</h2><div class="mt8">${v.pitches.map((p) => `<div class="kv"><span class="k">${p.name}</span><span class="v">${p.size}</span></div>`).join('')}<div class="kv"><span class="k">Peak / off-peak</span><span class="v">${K.n(v.peak)} / ${K.n(v.offPeak)}</span></div><div class="kv"><span class="k">Hours</span><span class="v">${v.open}–${v.close}</span></div><div class="kv"><span class="k">Payouts</span><span class="v">${v.payout.type} ${v.payout.number}</span></div></div></div>
+    </aside>
+  </div>`;
+  window.suspend = () => K.modal(`<h2>Suspend ${v.name}?</h2><p class="small soft mt4">Players can't book it. Confirmed bookings stay, unless you cancel them</p><label class="field mt16"><span class="label">Reason, sent to the owner</span><textarea class="textarea"></textarea></label><div class="row-flex mt16"><button class="btn btn-danger grow" data-close data-toast="Suspended">Suspend</button><button class="btn btn-ghost" data-close>Cancel</button></div>`);
+  K.admin('venues', { title: v.name });
+</script>
+</body>
+</html>

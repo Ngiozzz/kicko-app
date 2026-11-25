@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M-Pesa reliability · Kicko admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+<style>
+  .line-wrap { position: relative; height: 260px; }
+  .line-wrap svg { width: 100%; height: 100%; display: block; }
+  .reason { display: grid; grid-template-columns: minmax(0, 1fr) 120px 40px; gap: 12px; align-items: center; padding: 10px 0; font-size: 14px; }
+  .reason + .reason { border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<div id="page"></div>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const days = [96, 95, 92, 97, 94, 93, 95, 96, 91, 94, 95, 97, 93, 94];
+  const W = 800, H = 240, x = (i) => 40 + (i * (W - 60)) / (days.length - 1), y = (p) => 20 + ((100 - p) / 15) * (H - 50);
+  const path = days.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p).toFixed(1)}`).join(' ');
+  const reasons = [['Wrong PIN', 38], ['Player cancelled the prompt', 27], ['No answer within 60 seconds', 21], ['Not enough money on M-Pesa', 10], ['Safaricom error', 4]];
+  document.getElementById('page').innerHTML = `
+  <div class="stats"><div class="stat"><p class="k">Prompts that worked, 14 days</p><p class="v">94.4%</p><p class="c">+1.2 points vs the 14 before</p></div><div class="stat"><p class="k">Prompts sent</p><p class="v">612</p></div><div class="stat"><p class="k">Time to pay, typical</p><p class="v">18s</p></div><div class="stat"><p class="k">Paid on the second try</p><p class="v">71%</p><p class="c">of failed first prompts</p></div></div>
+  <div class="grid-2 g21 mt16">
+    <div class="card card-p"><div class="row-flex between"><h2>Prompts that worked, per day</h2><span class="small soft">%</span></div>
+      <div class="line-wrap mt12"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        ${[85, 90, 95, 100].map((p) => `<line x1="40" x2="${W - 20}" y1="${y(p)}" y2="${y(p)}" stroke="rgba(20,20,20,.08)"/><text x="0" y="${y(p) + 4}" font-size="12" fill="#6e6e6b" font-family="Barlow Condensed">${p}</text>`).join('')}
+        <path d="${path}" fill="none" stroke="#d62d20" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        ${days.map((p, i) => `<circle cx="${x(i)}" cy="${y(p)}" r="${i === days.length - 1 ? 5 : 3}" fill="${i === days.length - 1 ? '#d62d20' : '#fff'}" stroke="#d62d20" stroke-width="2"/>`).join('')}
+      </svg></div>
+      <div class="row-flex between tiny muted mt8"><span>${K.dmon(-13)}</span><span>Today</span></div></div>
+    <div class="card card-p"><h2>Why prompts failed</h2><p class="small soft mt4">34 failures, 14 days</p><div class="mt8">${reasons.map(([r, p]) => `<div class="reason"><span>${r}</span><div class="meter"><i style="width:${p * 2.4}%"></i></div><span class="num right muted">${p}%</span></div>`).join('')}</div></div>
+  </div>
+  <div class="note mt16">${K.icon('info')}<span>Most failures are on the player's side. When a prompt fails, the pay screen offers “Send again” and a card option</span></div>`;
+  K.admin('reliability', { title: 'M-Pesa reliability' });
+</script>
+</body>
+</html>

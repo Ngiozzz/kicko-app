@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>New tournament · Kicko for venues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/kit.css">
+</head>
+<body>
+<main class="wrap page" id="app" style="max-width:720px"></main>
+<script src="../js/data.js"></script>
+<script src="../js/kit.js"></script>
+<script>
+  const me = K.me('owner'), v = K.D.venues.find((x) => x.owner === me);
+  document.getElementById('app').innerHTML = `
+  <a class="back" href="tournaments.html">${K.icon('chevL', 'sm')}Tournaments</a>
+  <header class="top"><div><p class="over">${v.name}</p><h1>New tournament</h1></div></header>
+  <form class="card card-p mt24" onsubmit="return false">
+    <label class="field"><span class="label">Name</span><input class="input" placeholder="Syokimau 7s Cup"></label>
+    <div class="field"><span class="label">Format</span><div class="seg block"><button type="button" class="on">Cup: groups, then knockout</button><button type="button">League: everyone plays everyone</button></div></div>
+    <div class="form-grid mt16">
+      <label class="field"><span class="label">Players a side</span><select class="select"><option>5</option><option selected>7</option><option>11</option></select></label>
+      <label class="field"><span class="label">Teams</span><select class="select"><option>4</option><option selected>8</option><option>12</option><option>16</option></select></label>
+      <label class="field"><span class="label">Starts</span><input class="input" value="${K.dmon(18)}"></label>
+      <label class="field"><span class="label">Days</span><select class="select"><option>1</option><option selected>2</option><option>Weekly</option></select></label>
+      <label class="field"><span class="label">Entry per team</span><span class="input-pre"><span>KES</span><input class="input num" value="7,000"></span></label>
+      <label class="field"><span class="label">Entries close</span><input class="input" value="${K.dmon(14)}"></label>
+      <label class="field span"><span class="label">Prize</span><input class="input" placeholder="KES 30,000 and the trophy"></label>
+      <label class="field span"><span class="label">Rules and notes</span><textarea class="textarea" placeholder="Match length, squad size, what to bring"></textarea></label>
+    </div>
+    <div class="note mt16">${K.icon('info')}<span>Both pitches are blocked for players on those days. Entry money is held by Kicko and paid to you after the final, minus refunds if the tournament is cancelled</span></div>
+    <div class="row-flex mt16"><a class="btn btn-primary" href="tournaments.html">Publish</a><button class="btn btn-ghost" data-toast="Draft saved">Save draft</button></div>
+  </form>`;
+  K.dock('owner', 'home');
+</script>
+</body>
+</html>

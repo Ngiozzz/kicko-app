@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kicko · Player on a phone</title>
+<style>
+  body{margin:0;background:#e6e0d6;font:13px/1.4 system-ui,sans-serif;color:#7b7266}
+  .stage{display:flex;flex-wrap:wrap;justify-content:center;gap:40px;padding:40px 16px}
+  .shot{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .device{width:414px;height:868px;padding:12px;border-radius:60px;background:#1b1a18;box-shadow:0 24px 48px rgba(0,0,0,.18)}
+  .screen{position:relative;width:390px;height:844px;border-radius:48px;overflow:hidden;background:#f7f4ee}
+  .screen iframe{position:absolute;inset:47px 0 0;width:100%;height:calc(100% - 47px);border:0}
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:124px;height:36px;border-radius:20px;background:#000;z-index:2}
+  .bar{position:absolute;top:0;left:0;right:0;height:47px;background:#f7f4ee;display:flex;align-items:center;padding:4px 32px 0 40px;font:600 16px system-ui;color:#1f1b16}
+</style></head><body><div class="stage">
+<div class="shot"><div class="device"><div class="screen"><div class="island"></div><div class="bar">9:41</div><iframe src="player-unslop.html?theme=light#home" title="Home"></iframe></div></div><span>Home</span></div>
+<div class="shot"><div class="device"><div class="screen"><div class="island"></div><div class="bar">9:41</div><iframe src="player-unslop.html?theme=light#explore" title="Explore"></iframe></div></div><span>Explore</span></div>
+<div class="shot"><div class="device"><div class="screen"><div class="island"></div><div class="bar">9:41</div><iframe src="player-unslop.html?theme=light#venue" title="Venue"></iframe></div></div><span>Venue and booking</span></div>
+<div class="shot"><div class="device"><div class="screen"><div class="island"></div><div class="bar">9:41</div><iframe src="player-unslop.html?theme=light#games" title="Games"></iframe></div></div><span>My games</span></div>
+</div></body></html>
