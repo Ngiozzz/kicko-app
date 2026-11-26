@@ -13,28 +13,35 @@ Seen 2026-11-25 in Chrome's mobile view (dark theme).
 
 | # | What we see | Status |
 |---|---|---|
-| 1.1 | The top area is crowded: three rows (logo; the For players / For owners / For managers tabs; Browse venues + Sign in + Create your account) take about a third of the first screen before any content | open |
-| 1.2 | The "Create your account" button in the header touches the right edge of the screen, with no space on its right, so it looks cut off | open |
-| 1.3 | The circle of brass icons shown on desktop is hidden on mobile, so the hero is text and buttons only | open |
+| 1.1 | The top area is crowded: three rows (logo; the For players / For owners / For managers tabs; Browse venues + Sign in + Create your account) take about a third of the first screen before any content | done |
+| 1.2 | The "Create your account" button in the header touches the right edge of the screen, with no space on its right, so it looks cut off | done |
+| 1.3 | The circle of brass icons shown on desktop is hidden on mobile, so the hero is text and buttons only | done |
 | 1.4 | The hero works: Fraunces headline, brass "Zero spreadsheets", two buttons big enough to tap | keep |
-| 1.5 | Small labels in capitals with wide letter spacing ("NOW ONBOARDING EARLY VENUES", "QUESTIONS, OWNERS ASK MOST") are hard to read on a phone | open |
+| 1.5 | Small labels in capitals with wide letter spacing ("NOW ONBOARDING EARLY VENUES", "QUESTIONS, OWNERS ASK MOST") are hard to read on a phone | done |
 
 Rest of the page, scrolled on mobile:
 
 | # | What we see | Status |
 |---|---|---|
-| 1.6 | The three-row header stays stuck to the top while scrolling, so it covers about a fifth of the screen the whole time. Content slides under it (the "QUESTIONS, OWNERS ASK MOST" label gets cut off behind it) | open |
-| 1.7 | The page is short: hero, 4 questions, footer. Nothing shows how it works for an owner (match code, getting paid), and nothing shows the venues or what a booking looks like | open |
-| 1.8 | The FAQ opens and closes cleanly. The first question is open by default; the answers are very short (e.g. "Listing is free while Kicko is in early access.") | open |
-| 1.9 | There's a large empty gap between the last question and the footer | open |
-| 1.10 | Footer tagline says "Multi-sport venue booking, one dashboard", while the pilot is football pitches in Syokimau | open |
-| 1.11 | Footer has Instagram, X and Facebook icons. To check: do they link to real Kicko accounts? | open |
-| 1.12 | Footer column labels "PRODUCT" and "LEGAL" are in capitals (same as 1.5) | open |
-| 1.13 | A small grey dot sits at the bottom right of the footer, next to the copyright. It's a hidden link to /admin (the admin sign-in) | open |
+| 1.6 | The three-row header stays stuck to the top while scrolling, so it covers about a fifth of the screen the whole time. Content slides under it (the "QUESTIONS, OWNERS ASK MOST" label gets cut off behind it) | done |
+| 1.7 | The page is short: hero, 4 questions, footer. Nothing shows how it works for an owner (match code, getting paid), and nothing shows the venues or what a booking looks like | done |
+| 1.8 | The FAQ opens and closes cleanly. The first question is open by default; the answers are very short (e.g. "Listing is free while Kicko is in early access.") | done |
+| 1.9 | There's a large empty gap between the last question and the footer | done |
+| 1.10 | Footer tagline says "Multi-sport venue booking, one dashboard", while the pilot is football pitches in Syokimau | done |
+| 1.11 | Footer has Instagram, X and Facebook icons. To check: do they link to real Kicko accounts? | done |
+| 1.12 | Footer column labels "PRODUCT" and "LEGAL" are in capitals (same as 1.5) | done |
+| 1.13 | A small grey dot sits at the bottom right of the footer, next to the copyright. It's a hidden link to /admin (the admin sign-in) | done |
 | 1.14 | Footer layout is tidy: logo, tagline, icons, two link columns, copyright | keep |
 
-Decisions:
-- (none yet)
+Decisions (2026-11-26):
+- Header: one short row on tablet and phone (logo, Sign in, menu); role tabs move into the hero. Laptop keeps the full row.
+- Icon circle shown on every size, scaled down on tablet and phone.
+- New "How it works" section, 3 steps per role tab.
+- Owner FAQ rewritten (free listing, full slot price, match code, M-Pesa payouts; the old answer wrongly said Paystack).
+- Footer tagline stays multi-sport. Social icons removed (no accounts yet). Hidden /admin dot removed.
+- Small labels: normal case, no wide letter spacing.
+- Browse venues is the headline button (header + hero). "Create your account" removed from the landing page so visitors can look around freely; sign-up is only asked for when they go to book a slot. Owners keep "List your venue". Sign in is in the menu on phone/tablet, top right on laptop.
+- Hooks per tab: players → Browse venues; owners → "See the owner dashboard" (/demo: the real owner screens on a sample venue, Greenfield Turf, nothing saved, banner with List your venue / Exit demo); managers → Manager sign in + "Send Kicko to your owner" (WhatsApp message linking to /?for=owners).
 
 ---
 
@@ -42,31 +49,37 @@ Decisions:
 
 | # | What we see | Status |
 |---|---|---|
-| 1b.1 | The page opens on the For owners tab by default. Players, the biggest group, have to switch tabs | open |
-| 1b.2 | Headline "Find a court. Pick a slot. Get playing." and label "MULTI-SPORT VENUE BOOKING" talk about courts and every sport; the pilot is football pitches in Syokimau | open |
-| 1b.3 | The first answer says "Kicko is in early development … booking features are rolling out next". That will be wrong once the pilot launches | open |
+| 1b.1 | The page opens on the For owners tab by default. Players, the biggest group, have to switch tabs | done |
+| 1b.2 | Headline "Find a court. Pick a slot. Get playing." and label "MULTI-SPORT VENUE BOOKING" talk about courts and every sport; the pilot is football pitches in Syokimau | done |
+| 1b.3 | The first answer says "Kicko is in early development … booking features are rolling out next". That will be wrong once the pilot launches | done |
 | 1b.4 | FAQ: Is Kicko live yet? / What sports does Kicko support? / How will I book a court? / Can I list my own venue instead? | info |
+
+Done 2026-11-26: page now opens on For players; headline "Find a venue. Pick a slot. Get playing." (multi-sport kept); FAQ rewritten (browse without an account, M-Pesa, splitting, match code, cancelling, sports).
 
 ## 1c. Landing page, For managers tab
 
 | # | What we see | Status |
 |---|---|---|
-| 1c.1 | Headline "Run the day-to-day. Without owning the account." breaks badly on a phone: "day-to-" on one line, "day." on the next | open |
-| 1c.2 | Label "ADDED BY YOUR VENUE OWNER, NOT SIGNED UP DIRECTLY" is long and wraps to two lines in capitals | open |
-| 1c.3 | The header shows both "Sign in" and "Manager sign in", which do nearly the same thing | open |
+| 1c.1 | Headline "Run the day-to-day. Without owning the account." breaks badly on a phone: "day-to-" on one line, "day." on the next | done |
+| 1c.2 | Label "ADDED BY YOUR VENUE OWNER, NOT SIGNED UP DIRECTLY" is long and wraps to two lines in capitals | done |
+| 1c.3 | The header shows both "Sign in" and "Manager sign in", which do nearly the same thing | done |
 | 1c.4 | Buttons: Manager sign in, Help your owner get started. FAQ explains managers can't sign up themselves | info |
+
+Done 2026-11-26: headline "Run match day. Check games in. No paperwork."; label shortened to "Added by your venue owner"; second button is now "Send Kicko to your owner" (WhatsApp); FAQ rewritten (phone sign-in, check-in with match code, what the owner keeps). 1c.3: Sign in is only in the menu on phones now, so it no longer sits next to "Manager sign in".
 
 ## 2. Browse venues (/venues)
 
 | # | What we see | Status |
 |---|---|---|
-| 2.1 | Header here is different from the landing page: logo, Browse venues, Sign in (no role tabs, no Create account). Simpler, and it fits on one row | open |
+| 2.1 | Header here is different from the landing page: logo, Browse venues, Sign in (no role tabs, no Create account). Simpler, and it fits on one row | done |
 | 2.2 | The 5 venues are test ones: Kicko Padel Courts, Kicko Tennis Club, Kicko Rugby Grounds, Kicko Arena Basketball, Test Turf. Anyone can see them. The Syokimau pilot venues aren't listed yet | open |
-| 2.3 | Venue cards use a brass gradient with an icon instead of a photo. Basketball has a stock stadium photo ("ACE ARENA") | open |
-| 2.4 | The same amenity is written two ways: "Floodlights" on most cards, "Floodlit" on Test Turf | open |
-| 2.5 | Sport filter (All, Padel, Tennis, Rugby, Basketball, Football) wraps onto two lines on a phone | open |
-| 2.6 | Search placeholder says 'Search by area, e.g. "Kilimani"' (a Nairobi area, not Syokimau) | open |
+| 2.3 | Venue cards use a brass gradient with an icon instead of a photo. Basketball has a stock stadium photo ("ACE ARENA") | done |
+| 2.4 | The same amenity is written two ways: "Floodlights" on most cards, "Floodlit" on Test Turf | done |
+| 2.5 | Sport filter (All, Padel, Tennis, Rugby, Basketball, Football) wraps onto two lines on a phone | done |
+| 2.6 | Search placeholder says 'Search by area, e.g. "Kilimani"' (a Nairobi area, not Syokimau) | done |
 | 2.7 | Price, Amenities, Date & time filters and the sort menu are there; cards show sport, area, "From KES …/hr" and View venue | info |
+
+Rebuilt 2026-11-26: same header as the landing page; day strip (Today, Tomorrow, …) leads the page; every card shows that day's free times (evening first), tapping one opens the venue on that day; "No more times today → See tomorrow" late in the day; sports in one scrolling row with the new icons; one Filters button (sort, price, amenities; a bottom sheet on phones); cards show off-peak–peak price, rating, top 2 amenities (names merged: Floodlit = Floodlights). 2.2 (test venues public) still open: user's call.
 
 ## 3. Venue page (Test Turf)
 
@@ -95,7 +108,7 @@ Decisions:
 
 | # | What we see | Status |
 |---|---|---|
-| 5.1 | Bug: the Kicko logo sits on top of "← Back to Kicko"; the two overlap at the top of the page on a phone | open |
+| 5.1 | Bug: the Kicko logo sits on top of "← Back to Kicko"; the two overlap at the top of the page on a phone | done |
 | 5.2 | Phone is marked "optional", but players pay with M-Pesa and owners get paid to M-Pesa | open |
 | 5.3 | Player sign-up says "Find courts, join games…" (courts again, see 1b.2) | open |
 | 5.4 | /sign-up?role=manager quietly shows the owner sign-up form instead of saying managers are added by their owner | open |

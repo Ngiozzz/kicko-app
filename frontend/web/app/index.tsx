@@ -1,15 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, ScrollView, Pressable, useWindowDimensions } from 'react-native';
-import { Link } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
 import { colors, fonts, radius } from '@kicko/shared';
-import { WebNav } from '../src/components/WebNav';
+import { WebNav, RoleSwitch, NAV_COMPACT } from '../src/components/WebNav';
 import { Footer } from '../src/components/Footer';
 import { FaqAccordion } from '../src/components/FaqAccordion';
 import { SportIcon, Sport } from '../src/components/SportIcon';
 import { Role, roleContent } from '../src/content/roleContent';
 import { useFade } from '../src/lib/useFade';
 import { withRole } from '../src/lib/withRole';
+import { exitDemo } from '../src/lib/demo';
 
 const NARROW = 900;
 
@@ -26,11 +27,25 @@ const COLLAGE: { sport: Sport; size: number; top: number; left: number; rotate: 
   { sport: 'rugby', size: 48, top: 100, left: 220, rotate: '20deg' },
 ];
 
-function IconCollage() {
+const COLLAGE_W = 360;
+const COLLAGE_H = 330;
+
+// Same collage at any size: drawn at its full 360x330 and scaled down, so
+// the icons keep their positions relative to each other on phones.
+function IconCollage({ scale = 1 }: { scale?: number }) {
+  if (scale !== 1) {
+    return (
+      <View style={{ width: COLLAGE_W * scale, height: COLLAGE_H * scale, alignSelf: 'center' }}>
+        <View style={{ width: COLLAGE_W, height: COLLAGE_H, transformOrigin: 'top left', transform: [{ scale }] } as any}>
+          <IconCollage />
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={styles.collage}>
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
-        <Circle cx={180} cy={165} r={168} fill="none" stroke="rgba(192,138,62,0.16)" strokeWidth={2} />
+        <Circle cx={180} cy={165} r={162} fill="none" stroke="rgba(192,138,62,0.16)" strokeWidth={2} />
         <Circle cx={180} cy={165} r={130} fill="none" stroke="rgba(30,33,38,0.06)" strokeWidth={1} />
       </Svg>
       {COLLAGE.map(({ sport, size, top, left, rotate }) => (
@@ -42,8 +57,29 @@ function IconCollage() {
   );
 }
 
+function HowItWorks({ role, narrow }: { role: Role; narrow: boolean }) {
+  const { stepsTitle, steps } = roleContent[role];
+  return (
+    <View style={styles.stepsWrap}>
+      <Text style={styles.sectionTitle}>{stepsTitle}</Text>
+      <View style={[styles.steps, narrow && styles.stepsNarrow]}>
+        {steps.map((step, i) => (
+          <View key={step.title} style={[styles.step, !narrow && styles.stepWide]}>
+            <View style={styles.stepNumber}>
+              <Text style={styles.stepNumberText}>{i + 1}</Text>
+            </View>
+            <Text style={styles.stepTitle}>{step.title}</Text>
+            <Text style={styles.stepBody}>{step.body}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function CtaButton({ role, kind }: { role: Role; kind: 'primary' | 'secondary' }) {
   const cta = roleContent[role][kind];
+  if (!cta) return null;
   const solid = kind === 'primary';
 
   if ('comingSoon' in cta) {
@@ -51,6 +87,16 @@ function CtaButton({ role, kind }: { role: Role; kind: 'primary' | 'secondary' }
       <View style={[styles.btnBase, solid ? styles.comingSoonSolid : styles.comingSoonGhost]}>
         <Text style={solid ? styles.comingSoonSolidText : styles.comingSoonGhostText}>{cta.text}</Text>
       </View>
+    );
+  }
+
+  if ('external' in cta) {
+    return (
+      <Link href={cta.external as any} target="_blank" asChild>
+        <Pressable style={StyleSheet.flatten([styles.btnBase, solid ? styles.primaryBtn : styles.secondaryBtn])}>
+          <Text style={solid ? styles.primaryBtnText : styles.secondaryBtnText}>{cta.text}</Text>
+        </Pressable>
+      </Link>
     );
   }
 
@@ -71,10 +117,17 @@ function CtaButton({ role, kind }: { role: Role; kind: 'primary' | 'secondary' }
 export default function Landing() {
   const { width } = useWindowDimensions();
   const narrow = width < NARROW;
-  const [activeRole, setActiveRole] = useState<Role>('owner');
+  const compactNav = width < NAV_COMPACT;
+  const phone = width < 600;
+  const { for: forParam } = useLocalSearchParams<{ for?: string }>();
+  const startRole = ({ players: 'player', owners: 'owner', managers: 'manager' } as const)[forParam as 'players'] ?? 'player';
+  const [activeRole, setActiveRole] = useState<Role>(startRole);
   const scrollRef = useRef<ScrollView>(null);
   const data = roleContent[activeRole];
   const fade = useFade(activeRole);
+
+  // Coming home ends the owner demo (see src/lib/demo.ts).
+  useEffect(() => exitDemo(), []);
 
   function handleSelectRole(role: Role) {
     setActiveRole(role);
@@ -89,7 +142,14 @@ export default function Landing() {
           scrolling to a different section — same interaction Thurfa's
           role switcher uses, rebuilt in Kicko's own design language. */}
       <View style={[styles.hero, narrow && styles.heroNarrow]}>
-        <View style={[styles.heroCopy, narrow && styles.heroCopyNarrow, fade]}>
+        <View style={[styles.heroCopy, narrow && styles.heroCopyNarrow]}>
+          {/* On tablets and phones the nav is too narrow for the role tabs, so they sit here */}
+          {compactNav && (
+            <View style={styles.heroRoleSwitch}>
+              <RoleSwitch activeRole={activeRole} onSelectRole={handleSelectRole} fill={phone} />
+            </View>
+          )}
+          <View style={fade}>
           <Text style={styles.eyebrow}>{data.eyebrow}</Text>
           <Text style={[styles.heroTitle, narrow && styles.heroTitleNarrow]}>
             {data.headlineLines[0]}
@@ -101,16 +161,22 @@ export default function Landing() {
           <Text style={styles.heroSubtitle}>{data.sub}</Text>
           <View style={styles.heroActions}>
             <CtaButton role={activeRole} kind="primary" />
-            <CtaButton role={activeRole} kind="secondary" />
+            {/* Phones get one clear button per tab; the second one lives in the header menu there. */}
+            {!phone && <CtaButton role={activeRole} kind="secondary" />}
+          </View>
           </View>
         </View>
-        {!narrow && <IconCollage />}
+        <IconCollage scale={phone ? 0.6 : narrow ? 0.8 : 1} />
+      </View>
+
+      <View style={fade}>
+        <HowItWorks role={activeRole} narrow={narrow} />
       </View>
 
       {/* FAQ: kicker + intro swap per role, heading stays put */}
       <View style={[styles.faqWrap, fade]}>
         <Text style={styles.faqKicker}>{data.faqKicker}</Text>
-        <Text style={styles.faqTitle}>What people ask</Text>
+        <Text style={styles.sectionTitle}>What people ask</Text>
         <Text style={styles.faqSubtitle}>{data.faqIntro}</Text>
         <FaqAccordion faqs={data.faqs} />
       </View>
@@ -136,17 +202,11 @@ const styles = StyleSheet.create({
     paddingBottom: 72,
     gap: 40,
   },
-  heroNarrow: { flexDirection: 'column' },
+  heroNarrow: { flexDirection: 'column', alignItems: 'stretch', paddingTop: 28, paddingBottom: 48, gap: 32 },
+  heroRoleSwitch: { alignItems: 'flex-start', marginBottom: 28 },
   heroCopy: { flex: 1, maxWidth: 520 },
   heroCopyNarrow: { maxWidth: '100%' },
-  eyebrow: {
-    fontFamily: fonts.sansBold,
-    fontSize: 12,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-    color: colors.accent,
-    marginBottom: 14,
-  },
+  eyebrow: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.accent, marginBottom: 12 },
   heroTitle: { fontFamily: fonts.serif, fontSize: 52, lineHeight: 57, color: colors.text, marginBottom: 16 },
   heroTitleNarrow: { fontSize: 38, lineHeight: 43 },
   heroTitleAccent: { color: colors.accent },
@@ -166,15 +226,26 @@ const styles = StyleSheet.create({
   comingSoonGhost: { borderWidth: 1.5, borderColor: colors.border },
   comingSoonGhostText: { fontFamily: fonts.sansBold, fontSize: 14.5, color: colors.text },
 
-  faqWrap: { maxWidth: 880, alignSelf: 'center', width: '100%', paddingHorizontal: 24, paddingBottom: 72 },
-  faqKicker: {
-    fontFamily: fonts.sansBold,
-    fontSize: 12,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    color: colors.accent,
-    marginBottom: 10,
+  stepsWrap: { maxWidth: 1160, alignSelf: 'center', width: '100%', paddingHorizontal: 24, paddingBottom: 64 },
+  sectionTitle: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 33, color: colors.text, marginBottom: 8 },
+  steps: { flexDirection: 'row', gap: 16, marginTop: 16 },
+  stepsNarrow: { flexDirection: 'column', gap: 12 },
+  step: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 22 },
+  stepWide: { flex: 1 },
+  stepNumber: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
   },
-  faqTitle: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 33, color: colors.text, marginBottom: 8 },
+  stepNumberText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.accent },
+  stepTitle: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.text, marginBottom: 6 },
+  stepBody: { fontFamily: fonts.sans, fontSize: 14.5, lineHeight: 22, color: colors.textSoft },
+
+  faqWrap: { maxWidth: 880, alignSelf: 'center', width: '100%', paddingHorizontal: 24, paddingBottom: 56 },
+  faqKicker: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.accent, marginBottom: 8 },
   faqSubtitle: { fontFamily: fonts.sans, fontSize: 14.5, lineHeight: 22, color: colors.textSoft, marginBottom: 12 },
 });

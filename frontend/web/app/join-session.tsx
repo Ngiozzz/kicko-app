@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 import { apiFetch, colors, fonts, supabase } from '@kicko/shared';
 import { Button, Card, Field } from '../src/components/ui';
 import { LogoMark } from '../src/components/Logo';
@@ -163,7 +163,11 @@ export default function JoinSession() {
     return (
       <View style={styles.center}>
         <Card>
-          <LogoMark size={28} />
+          <Link href="/" asChild>
+          <Pressable style={styles.homeLogo} accessibilityLabel="Kicko home">
+            <LogoMark size={28} />
+          </Pressable>
+        </Link>
           <Text style={styles.title}>You're in!</Text>
           <Text style={styles.body}>
             You joined the {joinedSide === 'home' ? getSportContent(info?.venue.sport).sideNames.home : getSportContent(info?.venue.sport).sideNames.away} side of the
@@ -201,7 +205,11 @@ export default function JoinSession() {
   return (
     <View style={styles.center}>
       <Card>
-        <LogoMark size={28} />
+        <Link href="/" asChild>
+          <Pressable style={styles.homeLogo} accessibilityLabel="Kicko home">
+            <LogoMark size={28} />
+          </Pressable>
+        </Link>
         <Text style={styles.title}>You've been invited to play</Text>
         <Text style={styles.body}>
           <Text style={styles.strong}>{info.organizer_name}</Text> invited you to {info.venue.name} —{' '}
@@ -257,6 +265,7 @@ export default function JoinSession() {
 }
 
 const styles = StyleSheet.create({
+  homeLogo: { alignSelf: 'flex-start' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, padding: 20 },
   honeypot: { position: 'absolute', left: -9999, top: -9999, height: 1, width: 1, overflow: 'hidden' },
   title: { fontFamily: fonts.serif, fontSize: 22, color: colors.text, marginTop: 14, marginBottom: 10 },

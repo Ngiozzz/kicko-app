@@ -11,6 +11,8 @@ import { useIsMobile } from '../../lib/useIsMobile';
 import { MobileTabBar, MOBILE_TAB_BAR_HEIGHT } from '../MobileTabBar';
 import { MobileAccountMenu } from '../MobileAccountMenu';
 import { Avatar } from '../Avatar';
+import { isDemo, exitDemo } from '../../lib/demo';
+import { DemoBanner } from '../DemoBanner';
 
 type NavItem = { label: string; href: string; icon: (p: { size?: number; color: string }) => ReactElement };
 
@@ -134,7 +136,14 @@ function OwnerShellInner({
   const settingsActive = isActive(pathname, '/owner/settings');
   const isMobile = useIsMobile();
 
+  const demo = isDemo();
+
   async function handleSignOut() {
+    if (demo) {
+      exitDemo();
+      router.replace('/');
+      return;
+    }
     await supabase.auth.signOut();
     router.replace('/sign-in?role=owner');
   }
@@ -250,6 +259,7 @@ function OwnerShellInner({
           style={styles.content}
           contentContainerStyle={isMobile ? [styles.contentInner, styles.contentInnerMobile] : styles.contentInner}
         >
+          {demo && <DemoBanner />}
           {children}
         </ScrollView>
       </View>

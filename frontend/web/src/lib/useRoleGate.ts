@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { apiFetch, supabase } from '@kicko/shared';
 import { resolveHomeRoute } from './roleRoute';
 import { isSessionStale, markActivity } from './sessionActivity';
+import { isDemo, DEMO_OWNER_NAME } from './demo';
 
 type Role = 'player' | 'owner' | 'manager' | 'admin' | 'ceo';
 
@@ -46,6 +47,13 @@ export function useRoleGate(expectedRole: Role | Role[]) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Public owner demo (see demo.ts): no account, sample data only.
+      if (isDemo() && allowedRoles.includes('owner')) {
+        setName(DEMO_OWNER_NAME);
+        setRole('owner');
+        setStatus('ready');
+        return;
+      }
       if (isSessionStale()) {
         await supabase.auth.signOut();
         if (!cancelled) router.replace(signInHref);

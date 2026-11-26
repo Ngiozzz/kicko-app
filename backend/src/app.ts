@@ -78,6 +78,12 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 const PORT = process.env.PORT || 4001;
 app.listen(PORT, () => {
   console.log(`🟢 Kicko backend running on http://localhost:${PORT}`);
+  // Local previews share the live database, so the jobs (payouts,
+  // reminders, expiries) can be switched off with DISABLE_JOBS=true.
+  if (process.env.DISABLE_JOBS === "true") {
+    console.log("⏸  Background jobs disabled (DISABLE_JOBS=true)");
+    return;
+  }
   startMatchSessionExpiryJob();
   startSplitBookingExpiryJob();
   startResolvePayoutsJob();

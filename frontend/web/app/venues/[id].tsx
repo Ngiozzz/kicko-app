@@ -9,7 +9,7 @@ import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { StarRating } from '../../src/components/StarRating';
 import { ReviewCard, ReviewListPanel, LoadMoreButton } from '../../src/components/ReviewList';
 import { dateOptions, hourSlots, slotRange, overlaps } from '../../src/lib/slots';
-import { PublicVenuesNav } from '../../src/components/PublicVenuesNav';
+import { WebNav } from '../../src/components/WebNav';
 import { withRole } from '../../src/lib/withRole';
 
 // Public (no login) venue page — see app/player/explore/[id].tsx for the
@@ -19,12 +19,12 @@ import { withRole } from '../../src/lib/withRole';
 // is "sign in to book" instead. Fed from /api/public/venues*, which never
 // returns owner_id/payout_* (see backend/src/controllers/public.controller.ts).
 export default function PublicVenueDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, date: dateParam } = useLocalSearchParams<{ id: string; date?: string }>();
 
   const [venue, setVenue] = useState<PublicVenue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dates] = useState(dateOptions);
-  const [selectedDate, setSelectedDate] = useState(dates[0].date);
+  const [selectedDate, setSelectedDate] = useState(() => dates.find((d) => d.date === dateParam)?.date ?? dates[0].date);
   const [booked, setBooked] = useState<BookedSlot[] | null>(null);
 
   const { reviews, average, count, hasMore, loading: reviewsLoading, loaded: reviewsLoaded, loadMore } = usePublicVenueReviews(id);
@@ -57,7 +57,7 @@ export default function PublicVenueDetail() {
   if (error) {
     return (
       <ScrollView style={styles.root}>
-        <PublicVenuesNav next={bookingNext} />
+        <WebNav next={bookingNext} />
         <View style={styles.center}>
           <Text style={styles.error}>{error}</Text>
         </View>
@@ -68,7 +68,7 @@ export default function PublicVenueDetail() {
   if (!venue) {
     return (
       <ScrollView style={styles.root}>
-        <PublicVenuesNav next={bookingNext} />
+        <WebNav next={bookingNext} />
         <View style={styles.center}>
           <ActivityIndicator color={colors.accent} />
         </View>
@@ -85,7 +85,7 @@ export default function PublicVenueDetail() {
         <title>{title}</title>
         <meta name="description" content={description} />
       </Head>
-      <PublicVenuesNav next={bookingNext} />
+      <WebNav next={bookingNext} />
 
       <View style={styles.page}>
         <View style={styles.layout}>

@@ -1,8 +1,9 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Link } from 'expo-router';
 import { colors, fonts } from '@kicko/shared';
 import { LogoMark } from './Logo';
+import { exitDemo } from '../lib/demo';
 import { Sport, SportIcon } from './SportIcon';
 
 const NARROW_BREAKPOINT = 880;
@@ -80,19 +81,24 @@ export function AuthLayout({
   const { width } = useWindowDimensions();
   const narrow = width < NARROW_BREAKPOINT;
 
+  // Signing in or up always leaves the owner demo (see lib/demo.ts).
+  useEffect(() => exitDemo(), []);
+
   return (
     <View style={[styles.root, narrow && styles.rootNarrow]}>
       {!narrow && <BrandPanel headline={headline} subhead={subhead} bullets={bullets} />}
       <View style={styles.formPanel}>
-        {narrow && (
-          <View style={styles.narrowLogoRow}>
-            <LogoMark size={22} />
-            <Text style={styles.narrowWordmark}>
-              Kick<Text style={{ color: colors.accent }}>o</Text>
-            </Text>
-          </View>
-        )}
         <View style={styles.formInner}>
+          {narrow && (
+            <Link href="/" asChild>
+              <Pressable style={styles.narrowLogoRow} accessibilityLabel="Kicko home">
+                <LogoMark size={22} />
+                <Text style={styles.narrowWordmark}>
+                  Kick<Text style={{ color: colors.accent }}>o</Text>
+                </Text>
+              </Pressable>
+            </Link>
+          )}
           <Link href="/" style={styles.backLink}>
             ← Back to Kicko
           </Link>
@@ -167,13 +173,6 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
 
-  narrowLogoRow: {
-    position: 'absolute',
-    top: 28,
-    left: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
+  narrowLogoRow: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', marginBottom: 20 },
   narrowWordmark: { fontFamily: fonts.serif, fontSize: 18, color: colors.text, letterSpacing: -0.5 },
 });

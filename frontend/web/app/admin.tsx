@@ -131,12 +131,14 @@ export default function AdminSignIn() {
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.wrap}>
         <View style={styles.brandBlock}>
-          <View style={styles.logoRow}>
-            <AdminLogoMark size={26} />
-            <Text style={styles.wordmark}>
-              Kick<Text style={{ color: dark.accent }}>o</Text>
-            </Text>
-          </View>
+          <Link href="/" asChild>
+            <Pressable style={styles.logoRow} accessibilityLabel="Kicko home">
+              <AdminLogoMark size={26} />
+              <Text style={styles.wordmark}>
+                Kick<Text style={{ color: dark.accent }}>o</Text>
+              </Text>
+            </Pressable>
+          </Link>
           <Text style={styles.roleTag}>Admin access</Text>
         </View>
 

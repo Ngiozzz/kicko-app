@@ -1,11 +1,17 @@
 import { BookedSlot } from './venuesApi';
 
+// Local calendar date as YYYY-MM-DD (toISOString is UTC, which in Kenya
+// (UTC+3) rolls "today" back to yesterday between midnight and 03:00).
+export function localDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function dateOptions(): { date: string; label: string }[] {
   const out = [];
   for (let i = 0; i < 7; i++) {
     const d = new Date();
     d.setDate(d.getDate() + i);
-    const date = d.toISOString().slice(0, 10);
+    const date = localDate(d);
     const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short' });
     out.push({ date, label });
   }
@@ -34,6 +40,15 @@ export function overlaps(start: Date, end: Date, booked: BookedSlot[]) {
 export function hasOpenSlot(openingTime: string, closingTime: string, date: string, booked: BookedSlot[]): boolean {
   const now = Date.now();
   return hourSlots(openingTime, closingTime).some((hour) => {
+    const { start, end } = slotRange(date, hour);
+    return start.getTime() >= now && !overlaps(start, end, booked);
+  });
+}
+
+/** The hours (e.g. 18 for 18:00) still bookable at a venue on a date: inside opening hours, not taken, not already started. */
+export function freeHours(openingTime: string, closingTime: string, date: string, booked: BookedSlot[]): number[] {
+  const now = Date.now();
+  return hourSlots(openingTime, closingTime).filter((hour) => {
     const { start, end } = slotRange(date, hour);
     return start.getTime() >= now && !overlaps(start, end, booked);
   });
