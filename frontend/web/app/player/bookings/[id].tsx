@@ -183,15 +183,15 @@ export default function BookingDetail() {
         </View>
         <Text style={styles.subtitle}>{booking.venue.location}</Text>
         <Text style={styles.subtitle}>
-          {new Date(booking.start_at).toLocaleString('en-KE', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })} –{' '}
-          {new Date(booking.end_at).toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit' })}
+          {new Date(booking.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })} –{' '}
+          {new Date(booking.end_at).toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: 'numeric', minute: '2-digit' })}
         </Text>
 
         {booking.status === 'cancelled' && (
           <View style={styles.reasonBox}>
             <Text style={styles.reasonLabel}>Cancelled</Text>
             <Text style={styles.reasonText}>
-              {booking.cancelled_at && new Date(booking.cancelled_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+              {booking.cancelled_at && new Date(booking.cancelled_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
               {booking.refund_amount != null && booking.refund_amount > 0
                 ? ` — KES ${booking.refund_amount.toLocaleString()} refunded (${booking.refund_pct}% of the venue rate, per the cancellation policy).`
                 : ' — no refund was due at the time of cancellation.'}

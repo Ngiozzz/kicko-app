@@ -119,8 +119,8 @@ export default function TournamentDetail() {
           {tournament.venue.name} · {tournament.venue.location}
         </Text>
         <Text style={styles.subtitle}>
-          {new Date(tournament.start_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} –{' '}
-          {new Date(tournament.end_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+          {new Date(tournament.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} –{' '}
+          {new Date(tournament.end_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
         </Text>
         {tournament.description && <Text style={styles.description}>{tournament.description}</Text>}
 
@@ -138,7 +138,7 @@ export default function TournamentDetail() {
                   {f.home_score} – {f.away_score}
                 </Text>
               ) : f.scheduled_at ? (
-                <Text style={styles.fixtureMeta}>{new Date(f.scheduled_at).toLocaleString('en-KE', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
+                <Text style={styles.fixtureMeta}>{new Date(f.scheduled_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
               ) : (
                 <Text style={styles.fixtureMeta}>Not yet scheduled</Text>
               )}

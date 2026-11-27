@@ -135,7 +135,7 @@ export default function OpenSessions() {
                   <Text style={styles.kindTag}>{r.kindLabel}</Text>
                 </View>
                 <Text style={styles.rowMeta}>
-                  {new Date(r.startAt).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                  {new Date(r.startAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                   {' · '}
                   {r.location}
                 </Text>

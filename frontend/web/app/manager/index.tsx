@@ -132,7 +132,7 @@ export default function ManagerHome() {
               <View>
                 <Text style={styles.listRowTitle}>{b.player?.name ?? 'Player'}</Text>
                 <Text style={styles.listRowMeta}>
-                  {new Date(b.start_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                  {new Date(b.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                 </Text>
               </View>
               <View style={styles.rowRight}>

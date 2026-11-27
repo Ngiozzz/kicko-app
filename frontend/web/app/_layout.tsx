@@ -58,9 +58,13 @@ export default function RootLayout() {
   // one stays mounted for the whole app, so once that page unmounts —
   // navigating to sign-up, sign-in, etc. — the tab title falls back to
   // this instead of getting stuck on whatever the previous page set.
+  // darkreader-lock: Kicko has its own light/dark theme, so tell the Dark
+  // Reader extension not to recolour it on top — it was turning the nav's
+  // menu icon dark brown on the dark header, making it invisible.
   const defaultHead = (
     <Head>
       <title>Kicko</title>
+      <meta name="darkreader-lock" />
     </Head>
   );
 

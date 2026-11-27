@@ -4,7 +4,7 @@ import { colors, fonts, radius } from '@kicko/shared';
 import { checkinApi, HeldPayout } from '../../lib/checkinApi';
 
 function when(iso: string): string {
-  return new Date(iso).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  return new Date(iso).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
 /**

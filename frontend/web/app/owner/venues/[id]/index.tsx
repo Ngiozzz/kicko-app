@@ -74,7 +74,7 @@ export default function VenueOverview() {
         </View>
       </View>
       <Text style={styles.subtitle}>
-        {venue.sport} · {venue.location} · Added {new Date(venue.created_at).toLocaleDateString()}
+        {venue.sport} · {venue.location} · Added {new Date(venue.created_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}
       </Text>
 
       <View style={styles.statsRow}>

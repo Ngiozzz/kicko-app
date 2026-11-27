@@ -27,7 +27,7 @@ export function ReviewCard({ review, actions }: { review: ReviewCardData; action
       </View>
       {review.comment && <Text style={styles.comment}>{review.comment}</Text>}
       {review.flagged_at && review.flag_reason && <Text style={styles.flagReason}>Flag reason: {review.flag_reason}</Text>}
-      <Text style={styles.date}>{new Date(review.created_at).toLocaleDateString()}</Text>
+      <Text style={styles.date}>{new Date(review.created_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
     </View>
   );
 }

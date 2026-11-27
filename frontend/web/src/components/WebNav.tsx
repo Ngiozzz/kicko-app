@@ -104,21 +104,25 @@ function MenuButton({ open, onPress }: { open: boolean; onPress: () => void }) {
 // short row (logo, Sign in, menu) so it doesn't eat the screen while
 // scrolling, and the role tabs move into the hero instead.
 // Also the header of the public venue pages: there it gets no
-// onSelectRole (so no role tabs) and a `next` path, so signing in returns
-// the visitor to the venue they were looking at.
+// onSelectRole (so no role tabs), a `next` path so signing in returns the
+// visitor to the venue they were looking at, and `menuOnly` — logo + menu
+// at every width, so browsing never shows a "Sign in" prompt up front
+// (sign-in lives inside the menu, under "Already on Kicko?").
 export function WebNav({
   activeRole = 'player',
   onSelectRole,
   next,
+  menuOnly = false,
 }: {
   activeRole?: Role;
   onSelectRole?: (role: Role) => void;
   next?: string;
+  menuOnly?: boolean;
 }) {
   // No point offering "Browse venues" on the venue list itself.
   const showCta = usePathname() !== '/venues';
   const { width } = useWindowDimensions();
-  const compact = width < NAV_COMPACT;
+  const compact = menuOnly || width < NAV_COMPACT;
   const phone = width < NAV_PHONE;
   const [menuOpen, setMenuOpen] = useState(false);
   const [barHeight, setBarHeight] = useState(64);

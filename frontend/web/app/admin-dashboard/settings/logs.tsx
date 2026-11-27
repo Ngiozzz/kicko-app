@@ -21,7 +21,7 @@ const LEVEL_STYLE: Record<LogLevel, { bg: string; color: string; label: string }
 };
 
 function formatTime(iso: string): string {
-  return new Date(iso).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return new Date(iso).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 function LogRow({ log, expanded, onToggle }: { log: ServerLog; expanded: boolean; onToggle: () => void }) {

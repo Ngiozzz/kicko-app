@@ -30,11 +30,11 @@ function SessionDetailDrawer({ session, onClose }: { session: AdminSession | nul
   return (
     <Drawer visible={Boolean(session)} onClose={onClose} title={session.venue?.name ?? 'Session'}>
       <View style={styles.detailFieldGrid}>
-        <DetailField label="Date" value={new Date(session.start_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} />
+        <DetailField label="Date" value={new Date(session.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} />
         <DetailField label="Host" value={session.organizer?.name ?? '—'} />
         <DetailField label="Filled" value={`${session.filled}/${session.capacity}`} />
         <DetailField label="Status" value={PHASE_LABEL[session.phase]} />
-        <DetailField label="Created" value={new Date(session.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })} />
+        <DetailField label="Created" value={new Date(session.created_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })} />
         <DetailField label="Session ID" value={session.id} />
       </View>
 
@@ -123,7 +123,7 @@ export default function AdminMatchSessions() {
         {sessions?.map((s) => (
           <View key={s.id} style={styles.tableRow}>
             <Text style={styles.cell}>{s.venue?.name ?? '—'}</Text>
-            <Text style={styles.cell}>{new Date(s.start_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })}</Text>
+            <Text style={styles.cell}>{new Date(s.start_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short' })}</Text>
             <Text style={styles.cell}>{s.organizer?.name ?? '—'}</Text>
             <Text style={styles.cell}>
               {s.filled}/{s.capacity}

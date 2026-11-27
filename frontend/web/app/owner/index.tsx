@@ -196,7 +196,7 @@ export default function OwnerHome() {
               <View>
                 <Text style={styles.listRowTitle}>{b.venue.name}</Text>
                 <Text style={styles.listRowMetaText}>
-                  {b.player?.name ?? 'Player'} · {new Date(b.start_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })}
+                  {b.player?.name ?? 'Player'} · {new Date(b.start_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short' })}
                 </Text>
               </View>
               <Text style={styles.listRowAmount}>KES {b.total_amount.toLocaleString()}</Text>

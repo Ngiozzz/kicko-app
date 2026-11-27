@@ -96,7 +96,7 @@ export default function ManagerBookings() {
             <View>
               <Text style={styles.rowTitle}>{b.player?.name ?? 'Player'}</Text>
               <Text style={styles.rowMeta}>
-                {new Date(b.start_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                {new Date(b.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
               </Text>
             </View>
           </View>

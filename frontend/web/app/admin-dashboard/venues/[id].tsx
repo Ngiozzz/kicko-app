@@ -231,7 +231,7 @@ export default function AdminVenueDetail() {
       {venue.photo_assist_requested_at && (
         <View style={styles.photoAssistBanner}>
           <Text style={styles.photoAssistBannerText}>
-            📷 Owner paid KES 500 for admin to add photos, on {new Date(venue.photo_assist_requested_at).toLocaleDateString()}.
+            📷 Owner paid KES 500 for admin to add photos, on {new Date(venue.photo_assist_requested_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}.
           </Text>
         </View>
       )}
@@ -270,7 +270,7 @@ export default function AdminVenueDetail() {
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statLabel}>Submitted</Text>
-          <Text style={styles.statValueSm}>{new Date(venue.created_at).toLocaleDateString()}</Text>
+          <Text style={styles.statValueSm}>{new Date(venue.created_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
         </View>
       </View>
 

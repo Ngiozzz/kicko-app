@@ -305,7 +305,7 @@ function UserDetailDrawer({
         </View>
         <View style={styles.detailField}>
           <Text style={styles.detailFieldLabel}>Joined</Text>
-          <Text style={styles.detailFieldValue}>{new Date(user.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
+          <Text style={styles.detailFieldValue}>{new Date(user.created_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'long', year: 'numeric' })}</Text>
         </View>
         <View style={styles.detailField}>
           <Text style={styles.detailFieldLabel}>User ID</Text>
@@ -352,7 +352,7 @@ function UserDetailDrawer({
                     {b.booking_type === 'split' && <Text style={styles.activityRowTag}>· Split</Text>}
                   </Text>
                   <Text style={styles.activityRowMeta}>
-                    {new Date(b.start_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })} · KES {b.total_amount.toLocaleString()}
+                    {new Date(b.start_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short' })} · KES {b.total_amount.toLocaleString()}
                   </Text>
                 </View>
                 <Text style={styles.activityRowBadge}>{bookingBadgeLabel(b)}</Text>
@@ -618,7 +618,7 @@ export default function AdminUsers() {
                 <View style={styles.cardFoot}>
                   <View>
                     <Text style={styles.joinedLabel}>Joined</Text>
-                    <Text style={styles.joinedText}>{new Date(user.created_at).toLocaleDateString()}</Text>
+                    <Text style={styles.joinedText}>{new Date(user.created_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
                   </View>
                   <UserActions
                     user={user}
@@ -691,7 +691,7 @@ export default function AdminUsers() {
                     </Text>
                   </View>
                 </View>
-                <Text style={[styles.joinedText, styles.colJoined]}>{new Date(user.created_at).toLocaleDateString()}</Text>
+                <Text style={[styles.joinedText, styles.colJoined]}>{new Date(user.created_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
                 <View style={styles.colAction}>
                   <UserActions
                     user={user}

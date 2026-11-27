@@ -94,7 +94,7 @@ export default function AdminTransactions() {
           return (
             <View key={b.id} style={styles.tableRow}>
               <Text style={styles.cell}>{b.venue.name}</Text>
-              <Text style={styles.cell}>{new Date(b.start_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })}</Text>
+              <Text style={styles.cell}>{new Date(b.start_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short' })}</Text>
               <Text style={styles.cell}>{b.player?.name ?? '—'}</Text>
               <Text style={styles.cell}>KES {b.total_amount.toLocaleString()}</Text>
               <Text style={styles.cell}>KES {b.service_fee.toLocaleString()}</Text>

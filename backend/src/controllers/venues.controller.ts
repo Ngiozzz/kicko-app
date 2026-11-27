@@ -96,8 +96,8 @@ export async function listExploreAvailability(req: Request, res: Response) {
   const date = typeof req.query.date === "string" ? req.query.date : "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "date must be YYYY-MM-DD." });
 
-  const dayStart = new Date(`${date}T00:00:00.000Z`);
-  const dayEnd = new Date(`${date}T23:59:59.999Z`);
+  const dayStart = new Date(`${date}T00:00:00.000+03:00`);
+  const dayEnd = new Date(`${date}T23:59:59.999+03:00`);
 
   const { data, error } = await supabase
     .from("bookings")
@@ -116,8 +116,8 @@ export async function getExploreVenueAvailability(req: Request, res: Response) {
   const date = typeof req.query.date === "string" ? req.query.date : "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "date must be YYYY-MM-DD." });
 
-  const dayStart = new Date(`${date}T00:00:00.000Z`);
-  const dayEnd = new Date(`${date}T23:59:59.999Z`);
+  const dayStart = new Date(`${date}T00:00:00.000+03:00`);
+  const dayEnd = new Date(`${date}T23:59:59.999+03:00`);
 
   const { data, error } = await supabase
     .from("bookings")

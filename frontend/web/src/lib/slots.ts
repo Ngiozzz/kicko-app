@@ -1,18 +1,46 @@
 import { BookedSlot } from './venuesApi';
 
-// Local calendar date as YYYY-MM-DD (toISOString is UTC, which in Kenya
-// (UTC+3) rolls "today" back to yesterday between midnight and 03:00).
+// Every venue is in Kenya, so every slot, date and "today" is Kenya time
+// (EAT, UTC+3, no daylight saving) — never the visitor's phone clock. A
+// player in London booking 11:00 for a friend in Syokimau must get 11:00
+// Nairobi, not 11:00 London. Dates are passed around as "YYYY-MM-DD"
+// strings meaning a Nairobi calendar day.
+export const KENYA_TZ = 'Africa/Nairobi';
+const KENYA_OFFSET = '+03:00';
+const KENYA_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+/** The Nairobi calendar date (YYYY-MM-DD) that the instant `d` falls on. */
 export function localDate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return new Date(d.getTime() + KENYA_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** Today's date in Nairobi. */
+export function kenyaToday(): string {
+  return localDate(new Date());
+}
+
+/** `date` plus `n` calendar days (pure date arithmetic, no time zone involved). */
+export function addDays(date: string, n: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Midday on a Nairobi date — a safe instant for formatting that date's labels. */
+export function kenyaNoon(date: string): Date {
+  return new Date(`${date}T12:00:00${KENYA_OFFSET}`);
+}
+
+/** Formats a Nairobi date with toLocaleDateString options, always in Kenya time. */
+export function formatKenyaDate(date: string, opts: Intl.DateTimeFormatOptions): string {
+  return kenyaNoon(date).toLocaleDateString('en-KE', { ...opts, timeZone: KENYA_TZ });
 }
 
 export function dateOptions(): { date: string; label: string }[] {
+  const today = kenyaToday();
   const out = [];
   for (let i = 0; i < 7; i++) {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    const date = localDate(d);
-    const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-KE', { weekday: 'short', day: 'numeric', month: 'short' });
+    const date = addDays(today, i);
+    const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatKenyaDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
     out.push({ date, label });
   }
   return out;
@@ -26,8 +54,9 @@ export function hourSlots(openingTime: string, closingTime: string): number[] {
   return hours;
 }
 
+/** The one-hour block starting at `hour`:00 Nairobi time on `date`. */
 export function slotRange(date: string, hour: number) {
-  const start = new Date(`${date}T${String(hour).padStart(2, '0')}:00:00`);
+  const start = new Date(`${date}T${String(hour).padStart(2, '0')}:00:00${KENYA_OFFSET}`);
   const end = new Date(start.getTime() + 60 * 60 * 1000);
   return { start, end };
 }

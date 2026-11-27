@@ -373,7 +373,7 @@ export default function PublicVenues() {
         <title>Browse sports venues in Kenya | Kicko</title>
         <meta name="description" content="See free slots and book football, rugby, basketball, tennis, padel and volleyball venues near you on Kicko." />
       </Head>
-      <WebNav />
+      <WebNav menuOnly />
 
       <View style={[styles.page, phone && styles.pagePhone]}>
         <Text style={[styles.title, phone && styles.titlePhone]}>Find a place to play</Text>

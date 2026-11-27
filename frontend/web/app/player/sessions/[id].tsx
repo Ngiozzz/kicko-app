@@ -299,7 +299,7 @@ function MatchSuccessHero({
   amountCollected: number;
   onViewBookings: () => void;
 }) {
-  const when = new Date(startAt).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const when = new Date(startAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const sportContent = getSportContent(sport);
 
   return (
@@ -686,7 +686,7 @@ export default function MatchSessionDetail() {
             )}
           </View>
           <Text style={styles.subtitle}>
-            {new Date(session.start_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+            {new Date(session.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
             {' · '}
             {session.venue.location}
           </Text>
@@ -733,7 +733,7 @@ export default function MatchSessionDetail() {
             <View style={styles.heroDetail}>
               <Text style={styles.heroDetailLabel}>When</Text>
               <Text style={styles.heroDetailValue}>
-                {new Date(session.start_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                {new Date(session.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
               </Text>
             </View>
             <View style={styles.heroDetail}>

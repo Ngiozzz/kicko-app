@@ -12,7 +12,8 @@ import { getSportContent } from '../../../src/content/sportContent';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { StarRating, StarRatingInput } from '../../../src/components/StarRating';
 import { ReviewCard, ReviewListPanel, LoadMoreButton } from '../../../src/components/ReviewList';
-import { dateOptions, hourSlots, slotRange, overlaps } from '../../../src/lib/slots';
+import { hourSlots, localDate, slotRange, overlaps } from '../../../src/lib/slots';
+import { DatePicker, isPickableDate, shortDateLabel } from '../../../src/components/DatePicker';
 
 // Admin-editable via /admin-dashboard/settings — this is only a preview
 // before submitting; the server recomputes and is the source of truth for
@@ -33,13 +34,15 @@ type BookingMode = 'solo' | 'split';
 const MAX_BOOKING_HOURS = 12;
 
 export default function ExploreVenueDetail() {
-  const { id, open } = useLocalSearchParams<{ id: string; open?: string }>();
+  // date/hour arrive from the public venue page's "Sign in to book 18:00"
+  // handoff (via ?next=) so the slot the visitor picked is still picked.
+  const { id, open, date: dateParam, hour: hourParam, hours: hoursParam } = useLocalSearchParams<{ id: string; open?: string; date?: string; hour?: string; hours?: string }>();
   const router = useRouter();
 
   const [venue, setVenue] = useState<Venue | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [dates] = useState(dateOptions);
-  const [selectedDate, setSelectedDate] = useState(dates[0].date);
+  const [selectedDate, setSelectedDate] = useState(() => (isPickableDate(dateParam) ? dateParam : localDate(new Date())));
+  const [pendingHour, setPendingHour] = useState(() => (hourParam !== undefined && /^\d{1,2}$/.test(hourParam) ? Number(hourParam) : null));
   const [booked, setBooked] = useState<BookedSlot[] | null>(null);
   // Contiguous hours only, kept sorted ascending — see handleSlotPress for
   // how clicks extend/shrink the range. Matches MAX_BOOKING_HOURS on the
@@ -142,6 +145,21 @@ export default function ExploreVenueDetail() {
 
   const slots = useMemo(() => (venue ? hourSlots(venue.opening_time, venue.closing_time) : []), [venue]);
   const now = Date.now();
+
+  // One-shot: preselect the handed-off range (hour + hours) once
+  // availability is in, and only if every hour in it is still bookable
+  // (open, not taken, not already started).
+  useEffect(() => {
+    if (pendingHour === null || booked === null || !venue) return;
+    const n = hoursParam && /^\d{1,2}$/.test(hoursParam) ? Math.min(Math.max(Number(hoursParam), 1), MAX_BOOKING_HOURS) : 1;
+    const range = Array.from({ length: n }, (_, i) => pendingHour + i);
+    const ok = range.every((h) => {
+      const { start, end } = slotRange(selectedDate, h);
+      return slots.includes(h) && start.getTime() >= Date.now() && !overlaps(start, end, booked);
+    });
+    if (ok) setSelectedHours(range);
+    setPendingHour(null);
+  }, [pendingHour, hoursParam, booked, venue, slots, selectedDate]);
 
   const sortedHours = useMemo(() => [...selectedHours].sort((a, b) => a - b), [selectedHours]);
   const hours = sortedHours.length;
@@ -320,13 +338,7 @@ export default function ExploreVenueDetail() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Pick a date</Text>
-          <View style={styles.dateRow}>
-            {dates.map((d) => (
-              <Pressable key={d.date} onPress={() => setSelectedDate(d.date)} style={[styles.dateChip, selectedDate === d.date && styles.dateChipActive]}>
-                <Text style={[styles.dateChipText, selectedDate === d.date && styles.dateChipTextActive]}>{d.label}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <DatePicker value={selectedDate} onChange={setSelectedDate} />
         </View>
 
         <View style={styles.section}>
@@ -341,7 +353,7 @@ export default function ExploreVenueDetail() {
                 const past = start.getTime() < now;
                 const disabled = taken || past;
                 const selected = sortedHours.includes(hour);
-                const label = start.toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit' });
+                const label = start.toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: 'numeric', minute: '2-digit' });
                 return (
                   <Pressable
                     key={hour}
@@ -425,7 +437,7 @@ export default function ExploreVenueDetail() {
               <Text style={styles.fieldValueText}>
                 {!selectionRange
                   ? 'Pick one or more slots on the left'
-                  : `${dates.find((d) => d.date === selectedDate)?.label}, ${selectionRange.start.toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit' })} – ${selectionRange.end.toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit' })} (${hours} hr${hours === 1 ? '' : 's'})`}
+                  : `${shortDateLabel(selectedDate)}, ${selectionRange.start.toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: 'numeric', minute: '2-digit' })} – ${selectionRange.end.toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: 'numeric', minute: '2-digit' })} (${hours} hr${hours === 1 ? '' : 's'})`}
               </Text>
             </View>
 
@@ -640,7 +652,7 @@ export default function ExploreVenueDetail() {
             <Text style={styles.stkTitle}>Booking confirmed</Text>
             <Text style={styles.stkBody}>
               KES {booking.total_amount.toLocaleString()} paid via M-Pesa. {venue.name},{' '}
-              {new Date(booking.start_at).toLocaleString('en-KE', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.
+              {new Date(booking.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', hour: 'numeric', minute: '2-digit' })}.
             </Text>
             <Pressable style={styles.btn} onPress={() => router.push('/player/bookings')}>
               <Text style={styles.btnText}>View my bookings</Text>

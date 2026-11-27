@@ -78,7 +78,7 @@ export default function OwnerTournaments() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.rowTitle}>{t.name}</Text>
                 <Text style={styles.rowMeta}>
-                  {t.venue.name} · {new Date(t.start_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  {t.venue.name} · {new Date(t.start_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}
                 </Text>
               </View>
             </View>

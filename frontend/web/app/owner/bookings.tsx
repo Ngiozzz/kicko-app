@@ -94,7 +94,7 @@ export default function OwnerBookings() {
               <Text style={styles.rowTitle}>{b.venue.name}</Text>
               <Text style={styles.rowMeta}>
                 {b.player?.name ?? 'Player'} ·{' '}
-                {new Date(b.start_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                {new Date(b.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
               </Text>
             </View>
           </View>

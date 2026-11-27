@@ -47,7 +47,7 @@ function FixtureRow({ fixture, onSave, onDelete }: { fixture: Fixture; onSave: (
           {fixture.home_team.name} vs {fixture.away_team.name}
         </Text>
         {fixture.scheduled_at && (
-          <Text style={styles.fixtureMeta}>{new Date(fixture.scheduled_at).toLocaleString('en-KE', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
+          <Text style={styles.fixtureMeta}>{new Date(fixture.scheduled_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
         )}
         {fixture.status === 'completed' && (
           <Text style={styles.fixtureResult}>
@@ -190,8 +190,8 @@ export default function ManageTournament() {
           {tournament.venue.name} · {tournament.venue.location}
         </Text>
         <Text style={styles.subtitle}>
-          {new Date(tournament.start_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} –{' '}
-          {new Date(tournament.end_at).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+          {new Date(tournament.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} –{' '}
+          {new Date(tournament.end_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
         </Text>
         {tournament.description && <Text style={styles.description}>{tournament.description}</Text>}
 
