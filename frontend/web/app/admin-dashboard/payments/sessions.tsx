@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, AdminSession } from '../../../src/lib/adminApi';
 import { Drawer } from '../../../src/components/owner/Drawer';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 const PHASE_LABEL: Record<AdminSession['phase'], string> = {
   joining: 'Joining',
@@ -111,7 +112,7 @@ export default function AdminMatchSessions() {
 
         {sessions === null && !error && (
           <View style={styles.loadingRow}>
-            <ActivityIndicator color={colors.accent} />
+            <KickoLoader inline />
           </View>
         )}
         {sessions && sessions.length === 0 && (

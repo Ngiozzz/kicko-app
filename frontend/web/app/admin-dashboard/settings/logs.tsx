@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, LogLevel, ServerLog } from '../../../src/lib/adminApi';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 const AUTO_REFRESH_MS = 20_000;
 
@@ -112,7 +113,7 @@ export default function AdminServerLogs() {
       {error && <Text style={styles.error}>{error}</Text>}
       {logs === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {logs && visible.length === 0 && <Text style={styles.emptyNote}>No log entries yet — activity will appear here as requests come in.</Text>}

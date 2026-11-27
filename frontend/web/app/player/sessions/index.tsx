@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { sessionsApi, OpenSessionSummary } from '../../../src/lib/sessionsApi';
 import { bookingsApi, OpenBookingSummary } from '../../../src/lib/bookingsApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { getSportContent } from '../../../src/content/sportContent';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 function RowThumb({ photo, sport }: { photo: string | null; sport: string }) {
   return (
@@ -105,7 +106,7 @@ export default function OpenSessions() {
 
       {rows === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}

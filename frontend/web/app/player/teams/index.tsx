@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { teamsApi, Team } from '../../../src/lib/teamsApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 const SPORTS: { sport: Sport; label: string }[] = [
   { sport: 'football', label: 'Football' },
@@ -99,7 +100,7 @@ export default function PlayerTeams() {
 
       {teams === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}

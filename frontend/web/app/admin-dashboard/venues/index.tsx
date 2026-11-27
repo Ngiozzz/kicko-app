@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, AdminVenue } from '../../../src/lib/adminApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 type Filter = 'all' | 'pending' | 'verified' | 'suspended' | 'photo_assist';
 const TABS: { key: Filter; label: string }[] = [
@@ -100,7 +101,7 @@ export default function AdminVenues() {
       {error && <Text style={styles.error}>{error}</Text>}
       {venues === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {venues && visible.length === 0 && <Text style={styles.emptyNote}>No venues match this filter.</Text>}

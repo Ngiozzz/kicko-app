@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, FinanceOverview } from '../../../src/lib/adminApi';
 import { useAdminRole } from '../../../src/lib/adminRoleContext';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 function StatCard({ label, value, sub, priority }: { label: string; value: string; sub?: string; priority?: boolean }) {
   return (
@@ -76,7 +77,7 @@ export default function AdminFinance() {
       {error && <Text style={styles.error}>{error}</Text>}
       {!finance && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
 

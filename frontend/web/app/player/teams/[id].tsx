@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { teamsApi, Team, TeamMember } from '../../../src/lib/teamsApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 export default function TeamDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -94,7 +95,7 @@ export default function TeamDetail() {
   if (!team) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }

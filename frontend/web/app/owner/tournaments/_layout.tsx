@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '@kicko/shared';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 // Tournaments is hidden from production while it's still an MVP (see
 // backend/src/routes/tournaments.routes.ts's TOURNAMENTS_ENABLED gate) —
@@ -15,7 +16,7 @@ export default function OwnerTournamentsLayout() {
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <ActivityIndicator color={colors.accent} />
+      <KickoLoader inline />
     </View>
   );
 }

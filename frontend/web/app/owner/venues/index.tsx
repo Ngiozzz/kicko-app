@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { venuesApi, Venue } from '../../../src/lib/venuesApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 const STATUS_LABEL: Record<Venue['status'], string> = {
   pending: 'Pending review',
@@ -99,7 +100,7 @@ export default function OwnerVenues() {
 
       {venues === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}

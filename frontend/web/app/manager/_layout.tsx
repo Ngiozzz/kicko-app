@@ -1,8 +1,9 @@
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { Slot } from 'expo-router';
 import { colors } from '@kicko/shared';
 import { useRoleGate } from '../../src/lib/useRoleGate';
 import { ManagerShell } from '../../src/components/manager/ManagerShell';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 // Auth/role gate for every /manager/* screen — see useRoleGate for the
 // shared checks (auth, role, session-inactivity timeout). Managers never
@@ -14,7 +15,7 @@ export default function ManagerLayout() {
   if (status === 'checking') {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader />
       </View>
     );
   }

@@ -11,6 +11,7 @@ import { useIsMobile } from '../../lib/useIsMobile';
 import { MobileTabBar, MOBILE_TAB_BAR_HEIGHT } from '../MobileTabBar';
 import { MobileAccountMenu } from '../MobileAccountMenu';
 import { Avatar } from '../Avatar';
+import { RouteTransition } from '../RouteTransition';
 
 type NavItem = { label: string; href: string; icon: (p: { size?: number; color: string }) => ReactElement };
 
@@ -270,12 +271,15 @@ function PlayerShellInner({
           </View>
         </View>
 
-        <ScrollView
-          style={styles.content}
-          contentContainerStyle={isMobile ? [styles.contentInner, styles.contentInnerMobile] : styles.contentInner}
-        >
-          {children}
-        </ScrollView>
+        <RouteTransition>
+          <ScrollView
+            style={styles.content}
+            contentContainerStyle={isMobile ? [styles.contentInner, styles.contentInnerMobile] : styles.contentInner}
+          >
+            {children}
+          </ScrollView>
+
+        </RouteTransition>
       </View>
 
       {isMobile && (

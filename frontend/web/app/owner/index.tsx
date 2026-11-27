@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { venuesApi, Venue } from '../../src/lib/venuesApi';
@@ -7,6 +7,7 @@ import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
 import { managersApi, Manager } from '../../src/lib/managersApi';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { useIsMobile } from '../../src/lib/useIsMobile';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 function StatCard({
   label,
@@ -139,7 +140,7 @@ export default function OwnerHome() {
 
           {venues === null && !error && (
             <View style={styles.loading}>
-              <ActivityIndicator color={colors.accent} />
+              <KickoLoader inline />
             </View>
           )}
           {error && <Text style={styles.error}>{error}</Text>}
@@ -235,7 +236,7 @@ export default function OwnerHome() {
 
           <View style={styles.sideCard}>
             <Text style={styles.sideCardTitle}>My managers</Text>
-            {managers === null && <ActivityIndicator color={colors.accent} />}
+            {managers === null && <KickoLoader inline />}
             {managers && managers.length === 0 && <Text style={styles.emptyText}>No managers yet.</Text>}
             {managers?.map((m, i) => (
               <View key={m.id} style={[styles.managerRow, i === managers.length - 1 && styles.managerRowLast]}>

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { View, ActivityIndicator, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import Head from 'expo-router/head';
 import * as SplashScreen from 'expo-splash-screen';
@@ -9,6 +9,7 @@ import { colors } from '@kicko/shared';
 import { injectThemeVars } from '../src/lib/theme';
 import { markActivity } from '../src/lib/sessionActivity';
 import { initAnalytics, trackRoute } from '../src/lib/analytics';
+import { KickoLoader } from '../src/components/KickoLoader';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -73,7 +74,7 @@ export default function RootLayout() {
       <>
         {defaultHead}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader />
         </View>
       </>
     );

@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi } from '../../../src/lib/adminApi';
 import { Booking } from '../../../src/lib/bookingsApi';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 // Mirrors owner/payments.tsx's table exactly, just platform-wide via
 // adminApi.listTransactions() instead of one owner's bookingsApi.venue().
@@ -78,7 +79,7 @@ export default function AdminTransactions() {
 
         {bookings === null && !error && (
           <View style={styles.loadingRow}>
-            <ActivityIndicator color={colors.accent} />
+            <KickoLoader inline />
           </View>
         )}
         {error && <Text style={styles.error}>{error}</Text>}

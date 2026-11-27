@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { apiFetch, colors, fonts, radius } from '@kicko/shared';
 import { exploreApi, VenueBookedSlot } from '../../src/lib/venuesApi';
@@ -8,6 +8,7 @@ import { SportIcon, Sport } from '../../src/components/SportIcon';
 import type { Venue } from '../../src/lib/venuesApi';
 import { formatKenyaDate, freeHours, kenyaToday, localDate } from '../../src/lib/slots';
 import { hhmm, useNow } from '../../src/components/TimePicker';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 // Player Home, built around "what's my next game?" (review P1):
 //   1. a greeting (no second "Home" title under the top bar)
@@ -161,7 +162,7 @@ export default function PlayerHome() {
 
       {loading ? (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       ) : (
         <>

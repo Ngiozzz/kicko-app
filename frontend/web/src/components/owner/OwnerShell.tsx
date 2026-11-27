@@ -13,6 +13,7 @@ import { MobileAccountMenu } from '../MobileAccountMenu';
 import { Avatar } from '../Avatar';
 import { isDemo, exitDemo } from '../../lib/demo';
 import { DemoBanner } from '../DemoBanner';
+import { RouteTransition } from '../RouteTransition';
 
 type NavItem = { label: string; href: string; icon: (p: { size?: number; color: string }) => ReactElement };
 
@@ -255,13 +256,16 @@ function OwnerShellInner({
           </View>
         </View>
 
-        <ScrollView
-          style={styles.content}
-          contentContainerStyle={isMobile ? [styles.contentInner, styles.contentInnerMobile] : styles.contentInner}
-        >
-          {demo && <DemoBanner />}
-          {children}
-        </ScrollView>
+        <RouteTransition>
+          <ScrollView
+            style={styles.content}
+            contentContainerStyle={isMobile ? [styles.contentInner, styles.contentInnerMobile] : styles.contentInner}
+          >
+            {demo && <DemoBanner />}
+            {children}
+          </ScrollView>
+
+        </RouteTransition>
       </View>
 
       {isMobile && <MobileTabBar items={OVERVIEW_ITEMS} isActive={(href) => isActive(pathname, href)} />}

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { emailTemplatesApi, EMAIL_TEMPLATE_LABELS, EmailTemplate } from '../../../../src/lib/emailTemplatesApi';
+import { KickoLoader } from '../../../../src/components/KickoLoader';
 
 export default function AdminEmailTemplates() {
   const [templates, setTemplates] = useState<EmailTemplate[] | null>(null);
@@ -35,7 +36,7 @@ export default function AdminEmailTemplates() {
       {error ? (
         <Text style={styles.error}>{error}</Text>
       ) : !templates ? (
-        <ActivityIndicator color={colors.accent} style={{ marginTop: 20 }} />
+        <KickoLoader inline />
       ) : (
         <View style={styles.list}>
           {templates.map((t) => (

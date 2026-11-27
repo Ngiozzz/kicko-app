@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, AdminVenue } from '../../../src/lib/adminApi';
@@ -9,6 +9,7 @@ import { StarRating } from '../../../src/components/StarRating';
 import { ReviewCard, ReviewListPanel, LoadMoreButton } from '../../../src/components/ReviewList';
 import { VenuePhotoGallery } from '../../../src/components/owner/VenuePhotoGallery';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 const STATUS_LABEL: Record<AdminVenue['status'], string> = {
   pending: 'Pending review',
@@ -134,7 +135,7 @@ export default function AdminVenueDetail() {
   if (!venue) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }
@@ -314,7 +315,7 @@ export default function AdminVenueDetail() {
         )}
       </View>
       {!reviewsLoaded ? (
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       ) : reviews.length === 0 ? (
         <Text style={styles.emptyText}>No reviews yet.</Text>
       ) : (

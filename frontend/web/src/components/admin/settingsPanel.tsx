@@ -1,7 +1,8 @@
 import { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
 import { Button } from '../ui';
+import { KickoLoader } from '../KickoLoader';
 
 export function refundColor(pct: number): string {
   if (pct >= 90) return colors.good;
@@ -35,7 +36,7 @@ export function PanelLoading({ title }: { title: string }) {
   return (
     <View style={styles.card}>
       <Text style={styles.title}>{title}</Text>
-      <ActivityIndicator color={colors.accent} />
+      <KickoLoader inline />
     </View>
   );
 }

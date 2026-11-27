@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { CheckInControl } from '../../src/components/owner/CheckInControl';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 type Filter = 'all' | 'pending_payment' | 'confirmed' | 'completed' | 'cancelled';
 const TABS: { key: Filter; label: string }[] = [
@@ -80,7 +81,7 @@ export default function OwnerBookings() {
 
       {bookings === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}

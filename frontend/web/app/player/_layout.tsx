@@ -1,8 +1,9 @@
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { Slot } from 'expo-router';
 import { colors } from '@kicko/shared';
 import { useRoleGate } from '../../src/lib/useRoleGate';
 import { PlayerShell } from '../../src/components/player/PlayerShell';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 // Auth/role gate for every /player/* screen — see useRoleGate for the
 // shared checks (auth, role, session-inactivity timeout).
@@ -12,7 +13,7 @@ export default function PlayerLayout() {
   if (status === 'checking') {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader />
       </View>
     );
   }

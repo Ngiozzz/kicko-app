@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { VenueForm, VenueFormValue, venueInputFromForm } from '../../../../src/components/owner/VenueForm';
@@ -8,6 +8,7 @@ import { PhotoAssistCard } from '../../../../src/components/owner/PhotoAssistCar
 import { venuesApi, Venue, VenueStatus } from '../../../../src/lib/venuesApi';
 import { Sport } from '../../../../src/components/SportIcon';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
+import { KickoLoader } from '../../../../src/components/KickoLoader';
 
 const STATUS: Record<VenueStatus, { label: string; tone: PreviewStatusTone }> = {
   pending: { label: 'Pending review', tone: 'pending' },
@@ -102,7 +103,7 @@ export default function VenueEdit() {
   if (!venue || !preview) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }

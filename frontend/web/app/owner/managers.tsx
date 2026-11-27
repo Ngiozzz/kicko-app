@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { venuesApi, Venue } from '../../src/lib/venuesApi';
@@ -7,6 +7,7 @@ import { managersApi, Manager } from '../../src/lib/managersApi';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { Drawer } from '../../src/components/owner/Drawer';
 import { Field } from '../../src/components/ui';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 // Managers are invited by phone + a temp password the owner sets and
 // relays themselves — many managers don't have an email, so unlike every
@@ -169,7 +170,7 @@ export default function OwnerManagers() {
       <View style={styles.tablePanel}>
         {managers === null && (
           <View style={styles.loading}>
-            <ActivityIndicator color={colors.accent} />
+            <KickoLoader inline />
           </View>
         )}
         {managers && managers.length === 0 && <Text style={styles.emptyText}>No managers added yet.</Text>}

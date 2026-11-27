@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { apiFetch, colors, fonts, supabase } from '@kicko/shared';
 import { Button, Card, Field } from '../src/components/ui';
 import { LogoMark } from '../src/components/Logo';
 import { sessionsApi, JoinInfo } from '../src/lib/sessionsApi';
 import { getSportContent } from '../src/content/sportContent';
+import { KickoLoader } from '../src/components/KickoLoader';
 
 // Lives outside /player/* on purpose — that layout redirects to sign-in
 // unconditionally, but an invite link has to be previewable (and, for a
@@ -143,7 +144,7 @@ export default function JoinSession() {
   if (stage === 'loading' || checkingAuth) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }

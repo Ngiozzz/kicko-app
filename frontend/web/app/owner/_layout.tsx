@@ -1,8 +1,9 @@
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { Slot } from 'expo-router';
 import { colors } from '@kicko/shared';
 import { useRoleGate } from '../../src/lib/useRoleGate';
 import { OwnerShell } from '../../src/components/owner/OwnerShell';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 // Auth/role gate for every /owner/* screen, done once here instead of
 // per-page — see useRoleGate for the shared checks (auth, role, and
@@ -13,7 +14,7 @@ export default function OwnerLayout() {
   if (status === 'checking') {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader />
       </View>
     );
   }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Link, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 import Head from 'expo-router/head';
@@ -15,6 +15,7 @@ import { DatePicker, isPickableDate, shortDateLabel } from '../../src/components
 import { WebNav } from '../../src/components/WebNav';
 import { VenuePhotos } from '../../src/components/VenuePhotos';
 import { withRole } from '../../src/lib/withRole';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 // Public (no login) venue page — see app/player/explore/[id].tsx for the
 // logged-in equivalent this was adapted from. Same venue info/availability/
@@ -105,7 +106,7 @@ export default function PublicVenueDetail() {
       <ScrollView style={styles.root}>
         <WebNav next={bookingNext} menuOnly />
         <View style={styles.center}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       </ScrollView>
     );
@@ -201,7 +202,7 @@ export default function PublicVenueDetail() {
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>Pick a time</Text>
               {booked === null ? (
-                <ActivityIndicator color={colors.accent} />
+                <KickoLoader inline />
               ) : slots.length === 0 ? (
                 <Text style={styles.emptyText}>This venue hasn't set its opening hours.</Text>
               ) : (
@@ -256,7 +257,7 @@ export default function PublicVenueDetail() {
               {reviewsOpen && count > 0 && (
                 <View style={styles.reviewsBody}>
                   {!reviewsLoaded ? (
-                    <ActivityIndicator color={colors.accent} />
+                    <KickoLoader inline />
                   ) : (
                     <>
                       <ReviewListPanel>

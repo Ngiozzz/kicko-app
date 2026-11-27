@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, VenueFinance } from '../../../src/lib/adminApi';
 import { useAdminRole } from '../../../src/lib/adminRoleContext';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 function kes(amount: number): string {
   return `KES ${amount.toLocaleString('en-KE', { maximumFractionDigits: 0 })}`;
@@ -55,7 +56,7 @@ export default function FinanceByVenue() {
 
         {venues === null && !error && (
           <View style={styles.loadingRow}>
-            <ActivityIndicator color={colors.accent} />
+            <KickoLoader inline />
           </View>
         )}
         {error && <Text style={styles.error}>{error}</Text>}

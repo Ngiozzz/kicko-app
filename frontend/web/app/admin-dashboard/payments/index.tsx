@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Link, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, PaymentsOverview } from '../../../src/lib/adminApi';
 import { HeldPayouts } from '../../../src/components/admin/HeldPayouts';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 function StatCard({ label, value, sub, href, priority }: { label: string; value: string; sub?: string; href?: string; priority?: boolean }) {
   const content = (
@@ -62,7 +63,7 @@ export default function AdminPayments() {
       {error && <Text style={styles.error}>{error}</Text>}
       {!overview && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
 

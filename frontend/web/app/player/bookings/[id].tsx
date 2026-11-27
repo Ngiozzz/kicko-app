@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { bookingsApi, paymentsApi, Booking, BookingParticipant, Payment } from '../../../src/lib/bookingsApi';
@@ -7,6 +7,7 @@ import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { getSportContent } from '../../../src/content/sportContent';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { MatchCodeCard } from '../../../src/components/player/MatchCodeCard';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 function statusBadge(b: Booking): { label: string; tone: 'good' | 'warn' | 'bad' } {
   if (b.status === 'cancelled') return { label: `Cancelled${b.refund_pct ? ` · ${b.refund_pct}% refunded` : ''}`, tone: 'bad' };
@@ -158,7 +159,7 @@ export default function BookingDetail() {
   if (!booking) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }

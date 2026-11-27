@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { colors } from '@kicko/shared';
 import { startDemo } from '../src/lib/demo';
+import { KickoLoader } from '../src/components/KickoLoader';
 
 // Entry point for the public owner demo ("See the owner dashboard" on the
 // landing page): switches this tab into demo mode, then opens the real
@@ -15,7 +16,7 @@ export default function DemoEntry() {
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
-      <ActivityIndicator color={colors.accent} />
+      <KickoLoader inline />
     </View>
   );
 }

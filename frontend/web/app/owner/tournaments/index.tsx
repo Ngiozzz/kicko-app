@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { tournamentsApi, Tournament, TournamentStatus } from '../../../src/lib/tournamentsApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 const STATUS_LABEL: Record<TournamentStatus, string> = {
   draft: 'Draft',
@@ -54,7 +55,7 @@ export default function OwnerTournaments() {
 
       {tournaments === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}

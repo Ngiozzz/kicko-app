@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
@@ -19,6 +19,7 @@ import { useCountdown } from '../../../src/lib/useCountdown';
 import { copyToClipboard } from '../../../src/lib/copyToClipboard';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { settingsApi } from '../../../src/lib/settingsApi';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 const ACTIVE_PHASES: MatchSession['phase'][] = ['joining', 'paying', 'awaiting_decision'];
 const POLL_MS = 6000;
@@ -644,7 +645,7 @@ export default function MatchSessionDetail() {
   if (!detail) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }

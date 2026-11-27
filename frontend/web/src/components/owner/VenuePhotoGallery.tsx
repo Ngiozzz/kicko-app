@@ -1,6 +1,7 @@
 import { CSSProperties, useState } from 'react';
-import { ActivityIndicator, Text, View, StyleSheet } from 'react-native';
+import { Text, View, StyleSheet } from 'react-native';
 import { colors, fonts, radius, supabase } from '@kicko/shared';
+import { KickoLoader } from '../KickoLoader';
 
 const MAX_PHOTOS = 5;
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -100,7 +101,7 @@ export function VenuePhotoGallery({
           if (uploading && isNextEmpty) {
             return (
               <div key={i} style={cellStyle}>
-                <ActivityIndicator color={colors.accent} />
+                <KickoLoader inline />
               </div>
             );
           }

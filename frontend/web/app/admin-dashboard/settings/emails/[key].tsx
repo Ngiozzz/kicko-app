@@ -1,10 +1,11 @@
 import { CSSProperties, ReactElement, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { colors, fonts, radius, supabase } from '@kicko/shared';
 import { Field } from '../../../../src/components/ui';
 import { emailTemplatesApi, EMAIL_TEMPLATE_LABELS, EmailTemplate, EmailTemplateKey } from '../../../../src/lib/emailTemplatesApi';
+import { KickoLoader } from '../../../../src/components/KickoLoader';
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const PREVIEW_DEBOUNCE_MS = 500;
@@ -368,7 +369,7 @@ export default function AdminEmailTemplateEditor() {
     );
   }
   if (!template) {
-    return <ActivityIndicator color={colors.accent} style={{ marginTop: 20 }} />;
+    return <KickoLoader inline />;
   }
 
   return (
@@ -460,7 +461,7 @@ export default function AdminEmailTemplateEditor() {
               // markup without the two bleeding into each other.
               <iframe srcDoc={previewHtml} style={iframeStyle} sandbox="" title="Email preview" />
             ) : (
-              <ActivityIndicator color={colors.accent} style={{ marginTop: 40 }} />
+              <KickoLoader inline />
             )}
           </View>
           <ActionButton icon={ExternalLinkIcon} label="Open in new tab" onPress={openPreviewInNewTab} disabled={!previewHtml} />

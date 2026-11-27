@@ -25,6 +25,7 @@ import { MobileAccountMenu } from '../MobileAccountMenu';
 import { Avatar } from '../Avatar';
 import { useAdminRole } from '../../lib/adminRoleContext';
 import { adminApi, AdminStats } from '../../lib/adminApi';
+import { RouteTransition } from '../RouteTransition';
 
 type NavItem = { label: string; href: string; icon: (p: { size?: number; color: string }) => ReactElement };
 
@@ -343,12 +344,15 @@ function AdminShellInner({
           </View>
         </View>
 
-        <ScrollView
-          style={styles.content}
-          contentContainerStyle={isMobile ? [styles.contentInner, styles.contentInnerMobile] : styles.contentInner}
-        >
-          {children}
-        </ScrollView>
+        <RouteTransition>
+          <ScrollView
+            style={styles.content}
+            contentContainerStyle={isMobile ? [styles.contentInner, styles.contentInnerMobile] : styles.contentInner}
+          >
+            {children}
+          </ScrollView>
+
+        </RouteTransition>
       </View>
 
       {isMobile && (

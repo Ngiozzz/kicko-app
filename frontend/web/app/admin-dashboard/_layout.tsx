@@ -1,9 +1,10 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Slot, router } from 'expo-router';
 import { colors, fonts, radius, supabase } from '@kicko/shared';
 import { useRoleGate } from '../../src/lib/useRoleGate';
 import { AdminShell } from '../../src/components/admin/AdminShell';
 import { AdminRoleProvider } from '../../src/lib/adminRoleContext';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 // Shown instead of the dashboard for an admin account a ceo hasn't
 // approved yet (see admin.controller.ts#createAdmin/approveAdmin) — they
@@ -43,7 +44,7 @@ export default function AdminLayout() {
   if (status === 'checking') {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader />
       </View>
     );
   }

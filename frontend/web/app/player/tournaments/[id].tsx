@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { tournamentsApi, Tournament, TournamentTeam, Fixture } from '../../../src/lib/tournamentsApi';
@@ -7,6 +7,7 @@ import { teamsApi, Team } from '../../../src/lib/teamsApi';
 import { Payment } from '../../../src/lib/bookingsApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 export default function TournamentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -98,7 +99,7 @@ export default function TournamentDetail() {
   if (!tournament) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }

@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { exploreApi, Venue } from '../../../src/lib/venuesApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { getSportContent } from '../../../src/content/sportContent';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 // Quick-start picker for the Open Sessions tab's "+ Session" button — only
 // squad sports (football/basketball/rugby) have a session to start here;
@@ -39,7 +40,7 @@ export default function NewOpenSession() {
 
       {venues === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}

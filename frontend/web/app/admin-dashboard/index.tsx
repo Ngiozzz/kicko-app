@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, AdminStats, AdminVenue } from '../../src/lib/adminApi';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { useIsMobile } from '../../src/lib/useIsMobile';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -66,7 +67,7 @@ export default function AdminDashboard() {
       {error && <Text style={styles.error}>{error}</Text>}
       {!stats && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
 

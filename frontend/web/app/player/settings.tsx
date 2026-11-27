@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { apiFetch, colors, fonts, radius } from '@kicko/shared';
 import { Button, Field } from '../../src/components/ui';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { getSportContent } from '../../src/content/sportContent';
 import { isDarkMode, setDarkMode } from '../../src/lib/theme';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 type Account = { name: string; email: string; phone: string | null; sport: string | null; position: string | null };
 
@@ -135,7 +136,7 @@ export default function PlayerSettings() {
 
       <SettingsCard title="Profile">
         {account === null && !error ? (
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         ) : (
           <>
             <Field label="Full name" value={name} onChangeText={setName} />

@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { tournamentsApi, Tournament, TournamentTeam, Fixture, TournamentStatus } from '../../../src/lib/tournamentsApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { DateTimeField } from '../../../src/components/owner/WebInput';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 const STATUS_FLOW: { key: TournamentStatus; label: string }[] = [
   { key: 'draft', label: 'Draft' },
@@ -174,7 +175,7 @@ export default function ManageTournament() {
   if (!tournament) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }

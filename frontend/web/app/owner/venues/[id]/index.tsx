@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { venuesApi, Venue, VenueStats } from '../../../../src/lib/venuesApi';
 import { useVenueReviews } from '../../../../src/lib/useVenueReviews';
 import { StarRating } from '../../../../src/components/StarRating';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
+import { KickoLoader } from '../../../../src/components/KickoLoader';
 
 const STATUS_LABEL: Record<Venue['status'], string> = {
   pending: 'Pending review',
@@ -52,7 +53,7 @@ export default function VenueOverview() {
   if (!venue) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }

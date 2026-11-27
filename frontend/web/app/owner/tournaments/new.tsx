@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { venuesApi, Venue } from '../../../src/lib/venuesApi';
 import { tournamentsApi } from '../../../src/lib/tournamentsApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { NumberField, DateTimeField } from '../../../src/components/owner/WebInput';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 export default function NewTournament() {
   const router = useRouter();
@@ -70,7 +71,7 @@ export default function NewTournament() {
   if (venues === null && !error) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }

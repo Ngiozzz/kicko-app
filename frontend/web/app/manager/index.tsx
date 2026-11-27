@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { apiFetch, colors, fonts, radius } from '@kicko/shared';
 import { venuesApi, Venue, VenueStats } from '../../src/lib/venuesApi';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 function fmtTime(t: string) {
   const [h, m] = t.split(':').map(Number);
@@ -77,7 +78,7 @@ export default function ManagerHome() {
       {error && <Text style={styles.error}>{error}</Text>}
       {!venue && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
 

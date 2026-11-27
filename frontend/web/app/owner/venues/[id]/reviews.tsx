@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { reviewsApi } from '../../../../src/lib/reviewsApi';
@@ -8,6 +8,7 @@ import { venuesApi } from '../../../../src/lib/venuesApi';
 import { ReviewCard, ReviewListPanel, LoadMoreButton } from '../../../../src/components/ReviewList';
 import { StarRating } from '../../../../src/components/StarRating';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
+import { KickoLoader } from '../../../../src/components/KickoLoader';
 
 function FlagAction({ reviewId, flagged, onFlagged }: { reviewId: string; flagged: boolean; onFlagged: (reviewId: string, reason: string) => void }) {
   const [flagging, setFlagging] = useState(false);
@@ -100,7 +101,7 @@ export default function VenueReviews() {
       )}
 
       {!loaded ? (
-        <ActivityIndicator color={colors.accent} style={{ marginTop: 20 }} />
+        <KickoLoader inline />
       ) : reviews.length === 0 ? (
         <Text style={styles.emptyText}>No reviews yet.</Text>
       ) : (

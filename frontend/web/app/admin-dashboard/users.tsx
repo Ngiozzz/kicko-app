@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { apiFetch, colors, fonts, radius } from '@kicko/shared';
 import { adminApi, AdminUser, AdminUserActivity } from '../../src/lib/adminApi';
 import { Drawer } from '../../src/components/owner/Drawer';
 import { Button, Field } from '../../src/components/ui';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 type Filter = 'all' | 'player' | 'owner' | 'manager' | 'admin' | 'ceo';
 const TABS: { key: Filter; label: string }[] = [
@@ -317,7 +318,7 @@ function UserDetailDrawer({
 
       {loading && (
         <View style={styles.detailLoading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}
@@ -558,7 +559,7 @@ export default function AdminUsers() {
       {error && <Text style={styles.error}>{error}</Text>}
       {users === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {users && visible.length === 0 && <Text style={styles.emptyNote}>No users match this filter.</Text>}

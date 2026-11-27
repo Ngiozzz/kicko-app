@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { CheckInControl } from '../../src/components/owner/CheckInControl';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 // Mirrors owner/bookings.tsx — same bookingsApi.venue() call, which the
 // backend already scopes to just this manager's one assigned venue (see
@@ -83,7 +84,7 @@ export default function ManagerBookings() {
 
       {bookings === null && !error && (
         <View style={styles.loading}>
-          <ActivityIndicator color={colors.accent} />
+          <KickoLoader inline />
         </View>
       )}
       {error && <Text style={styles.error}>{error}</Text>}
