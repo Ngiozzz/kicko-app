@@ -5,6 +5,7 @@ import { colors, fonts, apiFetch, supabase } from '@kicko/shared';
 import { AuthLayout } from '../../src/components/AuthLayout';
 import { resolveNext } from '../../src/lib/roleRoute';
 import { readAndClearOAuthIntent } from '../../src/lib/oauthIntent';
+import { KickoLoader } from '../../src/components/KickoLoader';
 
 const BULLETS = [
   'Real-time bookings across every court you manage',
@@ -13,6 +14,26 @@ const BULLETS = [
 ];
 
 const TIMEOUT_MS = 7000;
+// The loader stays up at least this long, even when sign-in is instant,
+// so the hop back from Google reads as a deliberate moment, not a flicker.
+const MIN_LOADER_MS = 2000;
+
+// Slideshow under the loader: what's actually happening first, then a few
+// sporty lines for longer waits. Cycles until the next page is ready.
+function loaderLines(role: string | null | undefined, next: string | null | undefined): string[] {
+  const hour = next?.startsWith('/player/explore/') ? new URL(next, 'http://kicko.local').searchParams.get('hour') : null;
+  const held = hour && /^\d{1,2}$/.test(hour) ? `Holding your ${hour.padStart(2, '0')}:00 game…` : null;
+  return [
+    'Checking in with Google…',
+    'Finding your Kicko account…',
+    ...(held ? [held] : []),
+    ...(role === 'owner' ? ['Opening your venues…'] : role === 'admin' ? ['Opening the admin dashboard…'] : ['Getting your games ready…']),
+    'Lacing up your boots…',
+    'Marking the pitch lines…',
+    'Pumping up the ball…',
+    'Warming up…',
+  ];
+}
 
 function parseHashOrQueryParam(name: string): string | null {
   const fromQuery = new URLSearchParams(window.location.search).get(name);
@@ -35,10 +56,24 @@ function parseHashOrQueryParam(name: string): string | null {
 export default function AuthCallback() {
   const [error, setError] = useState<string | null>(null);
   const [backHref, setBackHref] = useState<'/sign-in' | '/admin'>('/sign-in');
+  const [lines, setLines] = useState<string[]>(() => loaderLines(undefined, undefined));
   const handledRef = useRef(false);
+  const startedAt = useRef(Date.now());
 
   useEffect(() => {
+    // Dev-only: /auth/callback?preview=1 just shows the loader (with a
+    // held 11:00 game) and touches nothing — no session, no redirects.
+    if (__DEV__ && new URLSearchParams(window.location.search).get('preview') === '1') {
+      setLines(loaderLines('player', '/player/explore/x?date=2026-01-01&hour=11&hours=2'));
+      return;
+    }
     const { role, next } = readAndClearOAuthIntent();
+    setLines(loaderLines(role, next));
+    // Every exit from the loader goes through here so it's on screen for at least MIN_LOADER_MS.
+    const go = (path: string) => {
+      const wait = Math.max(0, MIN_LOADER_MS - (Date.now() - startedAt.current));
+      setTimeout(() => router.replace(path as any), wait);
+    };
     const isAdminFlow = role === 'admin';
     const fallback = isAdminFlow ? '/admin' : '/sign-in';
     setBackHref(fallback);
@@ -50,7 +85,7 @@ export default function AuthCallback() {
     }
 
     const timeout = setTimeout(() => {
-      if (!handledRef.current) router.replace(fallback);
+      if (!handledRef.current) go(fallback);
     }, TIMEOUT_MS);
 
     const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
@@ -64,7 +99,7 @@ export default function AuthCallback() {
         if (event === 'INITIAL_SESSION') {
           handledRef.current = true;
           clearTimeout(timeout);
-          router.replace(fallback);
+          go(fallback);
         }
         return;
       }
@@ -77,7 +112,7 @@ export default function AuthCallback() {
           const { user } = await apiFetch<{ user: { role: string } }>('/api/account/me');
           if (user.role === 'admin' || user.role === 'ceo') {
             apiFetch('/api/account/device-event', { method: 'POST', body: JSON.stringify({ event: 'signin' }) }).catch(() => {});
-            router.replace('/admin-dashboard');
+            go('/admin-dashboard');
             return;
           }
           // Refused server-side for anything but a fresh Zoho-only account.
@@ -106,9 +141,9 @@ export default function AuthCallback() {
 
       try {
         const { user } = await apiFetch<{ user: { role: string } }>('/api/account/me');
-        router.replace(resolveNext(next, user.role));
+        go(resolveNext(next, user.role));
       } catch {
-        router.replace('/');
+        go('/');
       }
     });
 
@@ -118,22 +153,15 @@ export default function AuthCallback() {
     };
   }, []);
 
+  if (!error) return <KickoLoader lines={lines} />;
+
   return (
     <AuthLayout headline="Good to have you back." subhead="Everything you need to run your venues, in one place." bullets={BULLETS}>
-      {error ? (
-        <>
-          <Text style={styles.title}>Sign-in didn't go through</Text>
-          <Text style={styles.subtitle}>{error}</Text>
-          <Link href={backHref} style={styles.link}>
-            Back to sign in
-          </Link>
-        </>
-      ) : (
-        <>
-          <Text style={styles.title}>Signing you in…</Text>
-          <Text style={styles.subtitle}>One moment while we finish connecting your account.</Text>
-        </>
-      )}
+      <Text style={styles.title}>Sign-in didn't go through</Text>
+      <Text style={styles.subtitle}>{error}</Text>
+      <Link href={backHref} style={styles.link}>
+        Back to sign in
+      </Link>
     </AuthLayout>
   );
 }
