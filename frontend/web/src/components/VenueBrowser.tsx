@@ -1,6 +1,6 @@
 import { getSportContent } from '../content/sportContent';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import Head from 'expo-router/head';
 import Svg, { Path } from 'react-native-svg';
@@ -245,6 +245,7 @@ function FiltersPanel({
           <NumberField label="Max" placeholder="Any" value={priceMax} onChangeText={setPriceMax} />
         </View>
       </View>
+      {priceMin !== '' && priceMax !== '' && Number(priceMin) > Number(priceMax) && <Text style={styles.panelWarn}>The minimum is higher than the maximum, so nothing matches.</Text>}
 
       {amenitiesList.length > 0 && (
         <>
@@ -279,11 +280,17 @@ function FiltersPanel({
   );
 
   if (!phone) return body;
+  // A Modal, not a fixed View: the sheet is rendered at the top of the page,
+  // so it stays pinned to the screen and above the tab bar. Inside the
+  // scrolling content it moved with the scroll and slid under the tab bar,
+  // because that scroll container has a transform.
   return (
-    <View style={styles.sheetOverlay}>
-      <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel="Close filters" />
-      {body}
-    </View>
+    <Modal transparent visible animationType="slide" onRequestClose={onClose}>
+      <View style={styles.sheetOverlay}>
+        <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel="Close filters" />
+        {body}
+      </View>
+    </Modal>
   );
 }
 
@@ -581,8 +588,11 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
     paddingBottom: 28,
+    maxHeight: '88%',
+    overflowY: 'auto',
   } as any,
-  sheetOverlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60 } as any,
+  sheetOverlay: { flex: 1 },
+  panelWarn: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.danger, marginTop: 6 },
   sheetBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheetHandle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border, marginBottom: 14 },
   panelHeading: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft, marginTop: 6, marginBottom: 10 },
