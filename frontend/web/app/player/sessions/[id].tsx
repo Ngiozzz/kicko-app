@@ -1,5 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
@@ -20,6 +20,7 @@ import { copyToClipboard } from '../../../src/lib/copyToClipboard';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { settingsApi } from '../../../src/lib/settingsApi';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { formatKenyaDate, kenyaToday, localDate } from '../../../src/lib/slots';
 
 const ACTIVE_PHASES: MatchSession['phase'][] = ['joining', 'paying', 'awaiting_decision'];
 const POLL_MS = 6000;
@@ -154,8 +155,8 @@ function phaseLabel(session: MatchSession): string {
 // The breadcrumb's last segment — states the outcome outright once there
 // is one, rather than the generic "Match session" label active phases use.
 function sessionCrumbLabel(phase: MatchSession['phase']): string {
-  if (phase === 'funded') return 'Match Success';
-  if (phase === 'cancelled') return 'Match Failure';
+  if (phase === 'funded') return 'Match confirmed';
+  if (phase === 'cancelled') return 'Match cancelled';
   return 'Match session';
 }
 
@@ -260,128 +261,6 @@ function SideRosterCard({
           return <ParticipantRow key={p.id} p={p} canManage={canRemove} removing={removingId === p.id} onRemove={() => onRemove(p.id)} />;
         })
       )}
-    </View>
-  );
-}
-
-function TicketStat({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return (
-    <View style={styles.ticketStat}>
-      <View style={styles.ticketStatIcon}>{icon}</View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.ticketStatLabel}>{label}</Text>
-        <Text style={styles.ticketStatValue} numberOfLines={1}>
-          {value}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-// The funded outcome — the one moment in this whole flow worth making a
-// spectacle of. Fixed dark "floodlit" panel (see the comment above the
-// keyframe constants) with a bursting confetti layer, a pulsing checkmark
-// badge, and a printed-ticket-style stub for the details, instead of the
-// plain label/value grid every other terminal state uses.
-function MatchSuccessHero({
-  venueName,
-  sport,
-  startAt,
-  location,
-  playersJoined,
-  amountCollected,
-  onViewBookings,
-}: {
-  venueName: string;
-  sport: Sport;
-  startAt: string;
-  location: string;
-  playersJoined: number;
-  amountCollected: number;
-  onViewBookings: () => void;
-}) {
-  const when = new Date(startAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  const sportContent = getSportContent(sport);
-
-  return (
-    <View style={styles.successHero}>
-      <View style={styles.confettiLayer} pointerEvents="none">
-        {CONFETTI_PIECES.map((c, i) => (
-          <View
-            key={i}
-            style={[
-              styles.confettiPiece,
-              {
-                left: c.left,
-                width: c.size,
-                height: c.size,
-                backgroundColor: c.color,
-                borderRadius: c.square ? 1.5 : c.size / 2,
-                animationKeyframes: confettiFallKeyframes,
-                animationDuration: `${c.duration}s`,
-                animationDelay: `${c.delay}s`,
-                animationIterationCount: 'infinite',
-                animationTimingFunction: 'ease-in',
-              } as any,
-            ]}
-          />
-        ))}
-      </View>
-
-      <View style={styles.successContent}>
-        <View style={[styles.successKicker, { animationKeyframes: fadeUpKeyframes, animationDuration: '0.5s', animationDelay: '0.05s', animationFillMode: 'both' } as any]}>
-          <View style={styles.successKickerDot} />
-          <Text style={styles.successKickerText}>Match confirmed</Text>
-        </View>
-
-        <View style={styles.successBadgeWrap}>
-          <View
-            style={[
-              styles.successPulseRing,
-              { animationKeyframes: pulseRingKeyframes, animationDuration: '2.2s', animationDelay: '0s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-out' } as any,
-            ]}
-          />
-          <View
-            style={[
-              styles.successPulseRing,
-              { animationKeyframes: pulseRingKeyframes, animationDuration: '2.2s', animationDelay: '1.1s', animationIterationCount: 'infinite', animationTimingFunction: 'ease-out' } as any,
-            ]}
-          />
-          <View style={[styles.successBadge, { animationKeyframes: popInKeyframes, animationDuration: '0.6s', animationTimingFunction: 'cubic-bezier(0.34, 1.56, 0.64, 1)', animationFillMode: 'both' } as any]}>
-            <CheckIcon size={34} color="#0F1210" />
-          </View>
-        </View>
-
-        <Text style={[styles.successTitle, { animationKeyframes: fadeUpKeyframes, animationDuration: '0.5s', animationDelay: '0.15s', animationFillMode: 'both' } as any]}>
-          Game <Text style={styles.successTitleAccent}>on.</Text>
-        </Text>
-        <Text style={[styles.successSubtitle, { animationKeyframes: fadeUpKeyframes, animationDuration: '0.5s', animationDelay: '0.22s', animationFillMode: 'both' } as any]}>
-          Everyone's paid their share — see you on the {sportContent.venueWord}.
-        </Text>
-
-        <View style={[styles.ticket, { animationKeyframes: fadeUpKeyframes, animationDuration: '0.55s', animationDelay: '0.3s', animationFillMode: 'both' } as any]}>
-          <View style={styles.ticketStub}>
-            <View style={styles.ticketSportBadge}>
-              <SportIcon sport={sport} size={24} />
-            </View>
-            <Text style={styles.ticketKicker}>Venue</Text>
-            <Text style={styles.ticketVenue}>{venueName}</Text>
-            <Text style={styles.ticketDate}>{when}</Text>
-          </View>
-          <View style={styles.ticketDivider} />
-          <View style={styles.ticketStats}>
-            <TicketStat icon={<PinIcon size={14} color="#C08A3E" />} label="Location" value={location} />
-            <TicketStat icon={<UsersIcon size={14} color="#C08A3E" />} label="Squad" value={`${playersJoined} players`} />
-            <TicketStat icon={<WalletIcon size={14} color="#C08A3E" />} label="Collected" value={`KES ${amountCollected.toLocaleString()}`} />
-          </View>
-        </View>
-
-        <View style={[styles.successActions, { animationKeyframes: fadeUpKeyframes, animationDuration: '0.5s', animationDelay: '0.42s', animationFillMode: 'both' } as any]}>
-          <Pressable style={styles.successBtn} onPress={onViewBookings}>
-            <Text style={styles.successBtnText}>View my bookings →</Text>
-          </Pressable>
-        </View>
-      </View>
     </View>
   );
 }
@@ -675,309 +554,341 @@ export default function MatchSessionDetail() {
   const awayCount = isRedacted(away) ? away.count : away.length;
   const sportContent = getSportContent(session.venue.sport);
 
-  return (
-    <View>
-      <View style={styles.headRow}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <View style={styles.titleRow}>
-            <SportIcon sport={session.venue.sport as Sport} size={20} />
-            <Text style={styles.title}>{session.venue.name}</Text>
-            {session.format && (
-              <Text style={styles.formatTag}>{sportContent.sessionFormats.find((f) => f.key === session.format)?.label ?? session.format}</Text>
-            )}
-          </View>
-          <Text style={styles.subtitle}>
-            {new Date(session.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-            {' · '}
-            {session.venue.location}
-          </Text>
-        </View>
-        {session.phase === 'awaiting_decision' && is_organizer && (
-          <Pressable style={styles.cancelBtn} onPress={() => setShowCancelModal(true)}>
-            <Text style={styles.cancelBtnText}>Cancel session</Text>
+  const KTZ = 'Africa/Nairobi';
+  const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-KE', { timeZone: KTZ, hour: '2-digit', minute: '2-digit', hour12: false });
+  const dayOf = (iso: string) => {
+    const d = localDate(new Date(iso));
+    if (d === kenyaToday()) return 'Today';
+    if (d === localDate(new Date(Date.now() + 86400000))) return 'Tomorrow';
+    return formatKenyaDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
+  };
+  const played = session.phase === 'funded' && new Date(session.end_at).getTime() < Date.now();
+  const formatLabel = session.format ? sportContent.sessionFormats.find((f) => f.key === session.format)?.label ?? session.format : null;
+  const stepIndex = session.phase === 'joining' ? 0 : session.phase === 'paying' || session.phase === 'awaiting_decision' ? 1 : 2;
+  // The timer: label + big mm:ss + a bar that empties as the window runs out.
+  const clockLabel =
+    session.phase === 'joining' ? 'Roster closes in' : session.phase === 'paying' ? 'Everyone pays within' : session.phase === 'awaiting_decision' ? 'Decide within' : null;
+  const clockNote =
+    countdown.secondsLeft > 0
+      ? session.phase === 'awaiting_decision'
+        ? 'If you do nothing, the game is cancelled and everyone is refunded.'
+        : null
+      : session.phase === 'joining'
+        ? "Time's up. The game is moving on to payment."
+        : session.phase === 'paying'
+          ? "Time's up. Checking who has paid."
+          : 'Time is up.';
+  const windowSecs = phaseWindowSeconds(session.phase, windows);
+  const clockPct = windowSecs > 0 ? Math.max(0, Math.min(100, (countdown.secondsLeft / windowSecs) * 100)) : 0;
+  const urgent = countdown.secondsLeft <= 120;
+  const paidPct = total_target > 0 ? Math.min(100, (amount_paid_so_far / total_target) * 100) : 0;
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${session.venue.name}, ${session.venue.location}`)}`;
+  const shareText = (token: string) => `Join my ${session.venue.sport} game at ${session.venue.name}, ${dayOf(session.start_at).toLowerCase()} ${timeOf(session.start_at)}: ${inviteLinkUrl(token)}`;
+
+  const payPanel = (title: string, amount: number, onPay: () => void) =>
+    !pendingPayment ? (
+      <>
+        <Text style={s2.stepTitle}>{title}</Text>
+        <Text style={s2.amount}>KES {amount.toLocaleString()}</Text>
+        <Text style={s2.fieldLabel}>M-Pesa number</Text>
+        <TextInput value={phone} onChangeText={setPhone} placeholder="0712 345 678" placeholderTextColor={colors.textSoft} keyboardType="phone-pad" inputMode="tel" style={s2.input} />
+        <Pressable disabled={submitting} onPress={onPay} style={[s2.btn, submitting && s2.btnDisabled]}>
+          <Text style={s2.btnText}>{submitting ? 'Sending the prompt…' : `Pay KES ${amount.toLocaleString()} with M-Pesa`}</Text>
+        </Pressable>
+      </>
+    ) : (
+      <View style={s2.centerCol}>
+        <Text style={s2.eyebrow}>Check your phone</Text>
+        <Text style={s2.stepTitle}>Enter your M-Pesa PIN</Text>
+        <Text style={s2.help}>
+          We sent a prompt to <Text style={s2.strong}>{pendingPayment.phone_number}</Text> for <Text style={s2.strong}>KES {pendingPayment.amount.toLocaleString()}</Text>.
+        </Text>
+        <Pressable onPress={simulateConfirm} disabled={submitting}>
+          <Text style={s2.link}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'}</Text>
+        </Pressable>
+      </View>
+    );
+
+  // The one thing this player should do next, given the phase and their role.
+  let nextStep: ReactNode = null;
+  if (session.phase === 'joining' && iHaveInvite) {
+    nextStep = (
+      <>
+        <Text style={s2.stepTitle}>You're invited to play</Text>
+        <Text style={s2.help}>Accept to take your spot. You'll pay your share once the roster is set.</Text>
+        <View style={s2.row}>
+          <Pressable disabled={submitting} onPress={() => respond(true)} style={[s2.btn, s2.flex1]}>
+            <Text style={s2.btnText}>Accept</Text>
           </Pressable>
+          <Pressable disabled={submitting} onPress={() => respond(false)} style={[s2.btnGhost, s2.flex1]}>
+            <Text style={s2.btnGhostText}>Decline</Text>
+          </Pressable>
+        </View>
+      </>
+    );
+  } else if (iCanPayShare) {
+    nextStep = payPanel('Pay your share', per_person_share, payShare);
+  } else if (topup && topup.owed > 0) {
+    nextStep = payPanel(topup.purpose === 'session_remainder' ? 'Cover the gap' : 'Your top-up after the re-split', topup.owed, payTopUp);
+  } else if (session.phase === 'awaiting_decision' && is_organizer) {
+    nextStep = (
+      <>
+        <Text style={s2.stepTitle}>Not everyone paid. Your call.</Text>
+        <Text style={s2.help}>
+          KES {amount_paid_so_far.toLocaleString()} of KES {total_target.toLocaleString()} paid. Re-split the cost among the players who paid, or cancel and refund everyone.
+        </Text>
+        <View style={s2.row}>
+          {!session.resplit_active && (
+            <Pressable disabled={submitting} onPress={resplit} style={[s2.btn, s2.flex1]}>
+              <Text style={s2.btnText}>Re-split</Text>
+            </Pressable>
+          )}
+          <Pressable disabled={submitting} onPress={() => setShowCancelModal(true)} style={[s2.btnGhost, s2.flex1]}>
+            <Text style={s2.btnGhostText}>Cancel and refund</Text>
+          </Pressable>
+        </View>
+      </>
+    );
+  } else if (session.phase === 'joining' && is_captain) {
+    nextStep = (
+      <>
+        <Text style={s2.stepTitle}>Get your players in</Text>
+        <Text style={s2.help}>Send a link in your group chat, or add someone by phone.</Text>
+        {home_join_link && <InviteLink label={`${sportContent.sideNames.home} link`} token={home_join_link} share={shareText(home_join_link)} />}
+        {away_join_link && (
+          <InviteLink
+            label={away_join_link === session.away_invite_token && detail.caller_side === 'away' ? 'Your team link' : `${sportContent.sideNames.away} captain link`}
+            token={away_join_link}
+            share={shareText(away_join_link)}
+          />
         )}
+        <Text style={s2.fieldLabel}>Add a player by phone</Text>
+        <View style={s2.row}>
+          <TextInput value={invitePhone} onChangeText={setInvitePhone} placeholder="0712 345 678" placeholderTextColor={colors.textSoft} keyboardType="phone-pad" inputMode="tel" style={[s2.input, s2.flex1]} />
+          <Pressable disabled={inviting} onPress={submitInvite} style={[s2.btnSmall, inviting && s2.btnDisabled]}>
+            <Text style={s2.btnText}>{inviting ? 'Sending…' : 'Invite'}</Text>
+          </Pressable>
+        </View>
+        {inviteError && <Text style={s2.error}>{inviteError}</Text>}
+        <Pressable disabled={submitting} onPress={completeRoster} style={s2.linkRow}>
+          <Text style={s2.link}>My side is complete, close invites</Text>
+        </Pressable>
+      </>
+    );
+  } else if (can_join_open) {
+    nextStep = (
+      <>
+        <Text style={s2.stepTitle}>Open game. Pick a side.</Text>
+        <View style={s2.row}>
+          <Pressable disabled={submitting || home_full} onPress={() => joinOpen('home')} style={[s2.btn, s2.flex1, (submitting || home_full) && s2.btnDisabled]}>
+            <Text style={s2.btnText}>{home_full ? `${sportContent.sideNames.home} is full` : `Join ${sportContent.sideNames.home}`}</Text>
+          </Pressable>
+          <Pressable disabled={submitting || away_full} onPress={() => joinOpen('away')} style={[s2.btnGhost, s2.flex1, (submitting || away_full) && s2.btnDisabled]}>
+            <Text style={s2.btnGhostText}>{away_full ? `${sportContent.sideNames.away} is full` : `Join ${sportContent.sideNames.away}`}</Text>
+          </Pressable>
+        </View>
+      </>
+    );
+  } else if (session.phase === 'joining') {
+    nextStep = (
+      <>
+        <Text style={s2.stepTitle}>You're in</Text>
+        <Text style={s2.help}>Waiting for the captains to finish their sides. You'll pay your share once the roster is set.</Text>
+      </>
+    );
+  } else if (session.phase === 'paying') {
+    nextStep = (
+      <>
+        <Text style={s2.stepTitle}>Your share is paid</Text>
+        <Text style={s2.help}>Waiting for the rest of the players to pay.</Text>
+      </>
+    );
+  }
+
+  return (
+    <View style={s2.page}>
+      {/* Matchday header */}
+      <View style={s2.hero}>
+        <View style={s2.heroBanner}>
+          {session.venue.photos?.[0] ? (
+            <Image source={{ uri: session.venue.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          ) : (
+            <View style={s2.heroEmpty}>
+              <SportIcon sport={session.venue.sport as Sport} size={40} />
+            </View>
+          )}
+          <View style={s2.scrim} />
+          <View style={s2.heroTags}>
+            <Text style={s2.tag}>Match session</Text>
+            {formatLabel && <Text style={s2.tag}>{formatLabel}</Text>}
+          </View>
+        </View>
+        <View style={s2.heroBody}>
+          <Text style={s2.venue}>{session.venue.name}</Text>
+          <Text style={s2.when}>
+            {dayOf(session.start_at)} · {timeOf(session.start_at)}–{timeOf(session.end_at)}
+          </Text>
+          <View style={s2.heroFoot}>
+            <Text style={s2.where}>{session.venue.location}</Text>
+            <Pressable onPress={() => Linking.openURL(mapsUrl)} accessibilityRole="link">
+              <Text style={s2.link}>Directions</Text>
+            </Pressable>
+          </View>
+        </View>
       </View>
 
-      {session.phase === 'funded' ? (
-        <MatchSuccessHero
-          venueName={session.venue.name}
-          sport={session.venue.sport as Sport}
-          startAt={session.start_at}
-          location={session.venue.location}
-          playersJoined={homeCount + awayCount}
-          amountCollected={amount_paid_so_far}
-          onViewBookings={() => router.push('/player/bookings')}
-        />
-      ) : null}
-
-      {session.phase === 'funded' && <MatchCodeCard sessionId={session.id} framed />}
-
-      {session.phase === 'funded' ? null : isTerminal ? (
-        <View style={styles.terminalHero}>
-          <View style={[styles.heroIconRing, styles.heroIconRingMuted]}>
-            <Text style={styles.heroIconBig}>✕</Text>
-          </View>
-          <Text style={styles.heroTitle}>Session cancelled</Text>
-          <Text style={styles.heroBody}>This session didn't get fully funded in time and was cancelled.</Text>
-
-          <View style={styles.heroReasonBox}>
-            <Text style={styles.heroReasonLabel}>Why</Text>
-            <Text style={styles.heroReasonText}>{session.cancellation_reason ?? 'This session was cancelled.'}</Text>
-          </View>
-
-          <View style={styles.heroDetails}>
-            <View style={styles.heroDetail}>
-              <Text style={styles.heroDetailLabel}>Venue</Text>
-              <Text style={styles.heroDetailValue}>{session.venue.name}</Text>
-            </View>
-            <View style={styles.heroDetail}>
-              <Text style={styles.heroDetailLabel}>When</Text>
-              <Text style={styles.heroDetailValue}>
-                {new Date(session.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-              </Text>
-            </View>
-            <View style={styles.heroDetail}>
-              <Text style={styles.heroDetailLabel}>Players joined</Text>
-              <Text style={styles.heroDetailValue}>{homeCount + awayCount}</Text>
-            </View>
-          </View>
-
-          <View style={styles.heroActions}>
-            <Pressable style={styles.btn} onPress={() => router.push(`/player/explore/${session.venue.id}`)}>
-              <Text style={styles.btnText}>Book {session.venue.name} again</Text>
+      {session.phase === 'cancelled' ? (
+        <View style={s2.card}>
+          <Text style={s2.eyebrowMuted}>Cancelled</Text>
+          <Text style={s2.stepTitle}>This game didn't go ahead</Text>
+          <Text style={s2.help}>{session.cancellation_reason ?? 'The session was cancelled.'} Anyone who paid is refunded under the cancellation policy.</Text>
+          <View style={s2.row}>
+            <Pressable style={[s2.btn, s2.flex1]} onPress={() => router.push(`/player/explore/${session.venue.id}`)}>
+              <Text style={s2.btnText}>Book again</Text>
             </Pressable>
-            <Pressable style={[styles.btn, styles.btnOutline]} onPress={() => router.push('/player/bookings')}>
-              <Text style={styles.btnOutlineText}>Back to bookings</Text>
+            <Pressable style={[s2.btnGhost, s2.flex1]} onPress={() => router.push('/player/bookings')}>
+              <Text style={s2.btnGhostText}>Your bookings</Text>
             </Pressable>
           </View>
         </View>
       ) : (
-        <View style={styles.banner}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.bannerLabel}>{phaseLabel(session)}</Text>
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  urgentCountdown && styles.progressFillUrgent,
-                  { width: `${Math.min(100, (countdown.secondsLeft / phaseWindowSeconds(session.phase, windows)) * 100)}%` },
-                ]}
-              />
+        <>
+          {/* Where the game is in its life: three steps, the clock on the current one */}
+          <View style={s2.steps}>
+            {['Build the roster', 'Everyone pays', played ? 'Played' : 'Game on'].map((label, i) => {
+              const done = i < stepIndex || session.phase === 'funded';
+              const current = i === stepIndex && session.phase !== 'funded';
+              return (
+                <View key={label} style={s2.step}>
+                  <View style={[s2.stepDot, done && s2.stepDotDone, current && s2.stepDotCurrent]}>
+                    {done ? <Text style={s2.stepTick}>✓</Text> : <Text style={[s2.stepNum, current && s2.stepNumCurrent]}>{i + 1}</Text>}
+                  </View>
+                  <Text style={[s2.stepLabel, (done || current) && s2.stepLabelOn]}>{label}</Text>
+                </View>
+              );
+            })}
+          </View>
+          {clockLabel && (
+            <View style={[s2.timer, urgent && s2.timerUrgent]} accessibilityLiveRegion="polite">
+              <View style={s2.timerTop}>
+                <Text style={[s2.timerLabel, urgent && s2.timerLabelUrgent]}>{clockLabel}</Text>
+                <Text style={[s2.timerTime, urgent && s2.timerTimeUrgent]}>{countdown.label}</Text>
+              </View>
+              <View style={s2.timerTrack}>
+                <View style={[s2.timerFill, urgent && s2.timerFillUrgent, { width: `${clockPct}%` }]} />
+              </View>
+              {clockNote && <Text style={s2.timerNote}>{clockNote}</Text>}
             </View>
-          </View>
-          <View style={[styles.clockBox, urgentCountdown && styles.clockBoxUrgent]}>
-            <Text style={[styles.clockLabel, urgentCountdown && styles.clockLabelUrgent]}>
-              {session.phase === 'awaiting_decision' ? 'AUTO-CANCEL IN' : session.phase === 'paying' ? 'PAY BY' : 'ROSTER CLOSES'}
-            </Text>
-            <Text style={[styles.clockTime, urgentCountdown && styles.clockTimeUrgent]}>{countdown.label}</Text>
-          </View>
-        </View>
-      )}
-
-      {actionError && <Text style={styles.error}>{actionError}</Text>}
-
-      {session.phase === 'joining' && (home_join_link || away_join_link) && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Invite links</Text>
-          {home_join_link && <CopyLinkRow label={`${sportContent.sideNames.home} side`} token={home_join_link} />}
-          {away_join_link && (
-            <CopyLinkRow
-              label={away_join_link === session.away_invite_token && detail.caller_side === 'away' ? 'Your team' : `${sportContent.sideNames.away} captain`}
-              token={away_join_link}
-            />
           )}
-        </View>
-      )}
 
-      {session.phase === 'joining' && is_captain && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Invite a player by phone</Text>
-          <View style={styles.inviteRow}>
-            <TextInput
-              value={invitePhone}
-              onChangeText={setInvitePhone}
-              placeholder="+254 7XX XXX XXX"
-              placeholderTextColor={colors.textSoft}
-              style={styles.inviteInput}
-            />
-            <Pressable disabled={inviting} onPress={submitInvite} style={[styles.btn, styles.inviteBtn, inviting && styles.btnDisabled]}>
-              <Text style={styles.btnText}>{inviting ? 'Sending…' : 'Invite'}</Text>
-            </Pressable>
-          </View>
-          {inviteError && <Text style={styles.error}>{inviteError}</Text>}
-          <Pressable disabled={submitting} onPress={completeRoster}>
-            <Text style={styles.linkAction}>Close my side's invites now →</Text>
-          </Pressable>
-        </View>
-      )}
-
-      {session.phase === 'joining' && iHaveInvite && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>You've been invited to this session</Text>
-          <View style={styles.inviteRow}>
-            <Pressable disabled={submitting} onPress={() => respond(true)} style={styles.btn}>
-              <Text style={styles.btnText}>Accept</Text>
-            </Pressable>
-            <Pressable disabled={submitting} onPress={() => respond(false)} style={[styles.btn, styles.btnOutline]}>
-              <Text style={styles.btnOutlineText}>Decline</Text>
-            </Pressable>
-          </View>
-        </View>
-      )}
-
-      {iCanPayShare && (
-        <View style={styles.card}>
-          {!pendingPayment ? (
-            <>
-              <Text style={styles.cardTitle}>Pay your share</Text>
-              <Text style={styles.priceLine}>KES {per_person_share.toLocaleString()}</Text>
-              <TextInput
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="+254 7XX XXX XXX"
-                placeholderTextColor={colors.textSoft}
-                style={styles.phoneInput}
-              />
-              <Pressable disabled={submitting} onPress={payShare} style={[styles.btn, submitting && styles.btnDisabled]}>
-                <Text style={styles.btnText}>{submitting ? 'Starting…' : 'Continue to pay with M-Pesa'}</Text>
-              </Pressable>
-            </>
-          ) : (
-            <View style={styles.stkPanel}>
-              <Text style={styles.stkIcon}>📱</Text>
-              <Text style={styles.stkTitle}>STK push sent</Text>
-              <Text style={styles.stkBody}>
-                Check <Text style={styles.stkStrong}>{pendingPayment.phone_number}</Text> and enter your M-Pesa PIN to pay{' '}
-                <Text style={styles.stkStrong}>KES {pendingPayment.amount.toLocaleString()}</Text>.
+          {session.phase === 'funded' && (
+            <View style={s2.card}>
+              <Text style={s2.eyebrow}>{played ? 'Played' : 'Confirmed'}</Text>
+              <Text style={s2.stepTitle}>{played ? 'Hope it was a good game' : "Everyone's paid. Game on."}</Text>
+              <Text style={s2.help}>
+                {homeCount + awayCount} players · pitch paid in full (KES {total_target.toLocaleString()}).
               </Text>
-              <Pressable onPress={simulateConfirm} disabled={submitting}>
-                <Text style={styles.confirmLink}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
-              </Pressable>
+              {played && (
+                <Pressable style={[s2.btn, s2.mt12]} onPress={() => router.push(`/player/explore/${session.venue.id}`)}>
+                  <Text style={s2.btnText}>Book again</Text>
+                </Pressable>
+              )}
             </View>
           )}
-        </View>
+          {session.phase === 'funded' && !played && <MatchCodeCard sessionId={session.id} framed />}
+
+          {nextStep && <View style={[s2.card, s2.cardAccent]}>{nextStep}</View>}
+          {actionError && <Text style={s2.error}>{actionError}</Text>}
+
+          {/* Money, in plain words (P5.6) */}
+          {session.phase !== 'funded' && (
+            <View style={s2.money}>
+              <View style={s2.moneyRow}>
+                <Text style={s2.moneyLabel}>Each player pays</Text>
+                <Text style={s2.moneyValue}>KES {per_person_share.toLocaleString()}</Text>
+              </View>
+              <View style={s2.bar}>
+                <View style={[s2.barFill, { width: `${paidPct}%` }]} />
+              </View>
+              <Text style={s2.moneyNote}>
+                KES {amount_paid_so_far.toLocaleString()} of {total_target.toLocaleString()} paid so far
+              </Text>
+            </View>
+          )}
+        </>
       )}
+
+      {/* Lineup */}
+      <Text style={s2.sectionTitle}>Lineup</Text>
+      <View style={s2.lineup}>
+        {(['home', 'away'] as SessionSide[]).map((side) => {
+          const rows = side === 'home' ? home : away;
+          const count = side === 'home' ? homeCount : awayCount;
+          return (
+            <View key={side} style={s2.side}>
+              <View style={s2.sideHead}>
+                <Text style={[s2.sideBadge, side === 'away' && s2.sideBadgeAway]}>{side === 'home' ? sportContent.sideInitials.home : sportContent.sideInitials.away}</Text>
+                <Text style={s2.sideName}>{side === 'home' ? sportContent.sideNames.home : sportContent.sideNames.away}</Text>
+                <Text style={s2.sideCount}>{count}</Text>
+              </View>
+              {isRedacted(rows) ? (
+                <View style={s2.hidden}>
+                  <LockIcon />
+                  <Text style={s2.hiddenText}>
+                    {rows.count} {rows.count === 1 ? 'player has' : 'players have'} joined. You'll see their names once you're on this side.
+                  </Text>
+                </View>
+              ) : rows.length === 0 ? (
+                <Text style={s2.emptySide}>No players yet</Text>
+              ) : (
+                rows.map((p) => {
+                  const canManage = is_organizer || (is_captain && detail.caller_side === side) || p.user?.id === my_participant?.user?.id;
+                  const canRemove = canManage && !(side === 'home' && p.user?.id === session.organizer_id) && session.phase === 'joining';
+                  const isMe = p.user?.id && p.user.id === my_participant?.user?.id;
+                  const state = p.status === 'invited' ? 'Invited' : p.paid ? 'Paid' : 'Joined';
+                  return (
+                    <View key={p.id} style={s2.player}>
+                      <Text style={s2.avatar}>{(p.user?.name ?? p.display_name ?? '?').charAt(0).toUpperCase()}</Text>
+                      <View style={s2.flex1}>
+                        <Text style={s2.playerName} numberOfLines={1}>
+                          {p.user?.name ?? p.display_name ?? 'Open spot'}
+                          {isMe ? ' (you)' : ''}
+                        </Text>
+                        {p.is_captain && <Text style={s2.captain}>Captain</Text>}
+                      </View>
+                      <Text style={[s2.pState, state === 'Paid' && s2.pStatePaid, state === 'Invited' && s2.pStateInvited]}>{state}</Text>
+                      {canRemove && (
+                        <Pressable disabled={removingId === p.id} onPress={() => removeParticipant(p.id)} accessibilityLabel={`Remove ${p.user?.name ?? 'player'}`}>
+                          <Text style={s2.remove}>{removingId === p.id ? '…' : 'Remove'}</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  );
+                })
+              )}
+            </View>
+          );
+        })}
+      </View>
 
       {session.phase === 'awaiting_decision' && is_organizer && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Funding stalled — pick one</Text>
-          <Text style={styles.stkBody}>
-            KES {amount_paid_so_far.toLocaleString()} collected of KES {total_target.toLocaleString()} needed.
-          </Text>
-          <View style={styles.inviteRow}>
-            {!session.resplit_active && (
-              <Pressable disabled={submitting} onPress={resplit} style={[styles.btn, styles.btnOutline]}>
-                <Text style={styles.btnOutlineText}>Resplit among who's paid</Text>
-              </Pressable>
-            )}
-            <Pressable disabled={submitting} onPress={() => setShowCancelModal(true)} style={[styles.btn, styles.btnOutline]}>
-              <Text style={styles.btnOutlineText}>Cancel &amp; refund</Text>
-            </Pressable>
-          </View>
-        </View>
+        <Pressable onPress={() => setShowCancelModal(true)} style={s2.linkRow}>
+          <Text style={s2.danger}>Cancel this session</Text>
+        </Pressable>
       )}
-
-      {topup && topup.owed > 0 && (
-        <View style={styles.card}>
-          {!pendingPayment ? (
-            <>
-              <Text style={styles.cardTitle}>{topup.purpose === 'session_remainder' ? 'Pay the remaining gap' : 'Your resplit top-up'}</Text>
-              <Text style={styles.priceLine}>KES {topup.owed.toLocaleString()}</Text>
-              <TextInput
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="+254 7XX XXX XXX"
-                placeholderTextColor={colors.textSoft}
-                style={styles.phoneInput}
-              />
-              <Pressable disabled={submitting} onPress={payTopUp} style={[styles.btn, submitting && styles.btnDisabled]}>
-                <Text style={styles.btnText}>{submitting ? 'Starting…' : 'Continue to pay with M-Pesa'}</Text>
-              </Pressable>
-            </>
-          ) : (
-            <View style={styles.stkPanel}>
-              <Text style={styles.stkIcon}>📱</Text>
-              <Text style={styles.stkTitle}>STK push sent</Text>
-              <Text style={styles.stkBody}>
-                Check <Text style={styles.stkStrong}>{pendingPayment.phone_number}</Text> and enter your M-Pesa PIN to pay{' '}
-                <Text style={styles.stkStrong}>KES {pendingPayment.amount.toLocaleString()}</Text>.
-              </Text>
-              <Pressable onPress={simulateConfirm} disabled={submitting}>
-                <Text style={styles.confirmLink}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
-      )}
-
-      {can_join_open && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>This session is open — anyone can join</Text>
-          {actionError && <Text style={styles.error}>{actionError}</Text>}
-          <View style={styles.inviteRow}>
-            <Pressable
-              disabled={submitting || home_full}
-              onPress={() => joinOpen('home')}
-              style={[styles.btn, styles.joinOpenBtn, (submitting || home_full) && styles.btnDisabled]}
-            >
-              <Text style={styles.btnText}>{home_full ? `${sportContent.sideNames.home} full` : `Join ${sportContent.sideNames.home}`}</Text>
-            </Pressable>
-            <Pressable
-              disabled={submitting || away_full}
-              onPress={() => joinOpen('away')}
-              style={[styles.btn, styles.btnOutline, styles.joinOpenBtn, (submitting || away_full) && styles.btnDisabled]}
-            >
-              <Text style={styles.btnOutlineText}>{away_full ? `${sportContent.sideNames.away} full` : `Join ${sportContent.sideNames.away}`}</Text>
-            </Pressable>
-          </View>
-        </View>
-      )}
-
-      <View style={styles.rosterGrid}>
-        <SideRosterCard
-          side="home"
-          sportContent={sportContent}
-          rows={home}
-          isOrganizer={is_organizer}
-          isCaptain={is_captain}
-          callerSide={detail.caller_side}
-          organizerId={session.organizer_id}
-          myUserId={my_participant?.user?.id}
-          removingId={removingId}
-          onRemove={removeParticipant}
-        />
-        <View style={styles.vsWrap}>
-          <View style={styles.vsBadge}>
-            <Text style={styles.vsBadgeText}>VS</Text>
-          </View>
-        </View>
-        <SideRosterCard
-          side="away"
-          sportContent={sportContent}
-          rows={away}
-          isOrganizer={is_organizer}
-          isCaptain={is_captain}
-          callerSide={detail.caller_side}
-          organizerId={session.organizer_id}
-          myUserId={my_participant?.user?.id}
-          removingId={removingId}
-          onRemove={removeParticipant}
-        />
-      </View>
 
       {showCancelModal && (
         <View style={styles.modalOverlay}>
           <View style={styles.modal}>
-            <Text style={styles.cardTitle}>Cancel this session?</Text>
-            <Text style={styles.stkBody}>Anyone who's paid will be refunded per the cancellation policy — this can't be undone.</Text>
-            {actionError && <Text style={styles.error}>{actionError}</Text>}
-            <View style={styles.inviteRow}>
-              <Pressable disabled={submitting} onPress={() => setShowCancelModal(false)} style={[styles.btn, styles.btnOutline]}>
-                <Text style={styles.btnOutlineText}>Keep session</Text>
+            <Text style={s2.stepTitle}>Cancel this session?</Text>
+            <Text style={s2.help}>Anyone who's paid is refunded under the cancellation policy. This can't be undone.</Text>
+            {actionError && <Text style={s2.error}>{actionError}</Text>}
+            <View style={s2.row}>
+              <Pressable disabled={submitting} onPress={() => setShowCancelModal(false)} style={[s2.btnGhost, s2.flex1]}>
+                <Text style={s2.btnGhostText}>Keep it</Text>
               </Pressable>
-              <Pressable disabled={submitting} onPress={confirmCancel} style={styles.btn}>
-                <Text style={styles.btnText}>{submitting ? 'Cancelling…' : 'Cancel & refund everyone'}</Text>
+              <Pressable disabled={submitting} onPress={confirmCancel} style={[s2.btn, s2.flex1]}>
+                <Text style={s2.btnText}>{submitting ? 'Cancelling…' : 'Cancel and refund'}</Text>
               </Pressable>
             </View>
           </View>
@@ -986,6 +897,142 @@ export default function MatchSessionDetail() {
     </View>
   );
 }
+
+function LockIcon() {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.textSoft} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x={5} y={11} width={14} height={9} rx={2} />
+      <Path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </Svg>
+  );
+}
+
+function InviteLink({ label, token, share }: { label: string; token: string; share: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <View style={s2.invite}>
+      <View style={s2.flex1}>
+        <Text style={s2.inviteLabel}>{label}</Text>
+        <Text style={s2.inviteUrl} numberOfLines={1}>
+          {inviteLinkUrl(token)}
+        </Text>
+      </View>
+      <Pressable
+        style={s2.chip}
+        onPress={async () => {
+          if (await copyToClipboard(inviteLinkUrl(token))) {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }
+        }}
+      >
+        <Text style={s2.chipText}>{copied ? 'Copied' : 'Copy'}</Text>
+      </Pressable>
+      <Pressable style={s2.chip} onPress={() => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(share)}`)} accessibilityRole="link">
+        <Text style={s2.chipText}>WhatsApp</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const s2 = StyleSheet.create({
+  page: { width: '100%', maxWidth: 760, gap: 14 },
+  flex1: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', gap: 10, marginTop: 12, alignItems: 'center' },
+  mt12: { marginTop: 12 },
+
+  hero: { borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  heroBanner: { height: 140, backgroundColor: colors.surface2 },
+  heroEmpty: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' } as any,
+  scrim: { ...StyleSheet.absoluteFill, backgroundImage: 'linear-gradient(to top, rgba(0,0,0,0.5), rgba(0,0,0,0) 60%)' } as any,
+  heroTags: { position: 'absolute', left: 12, bottom: 12, flexDirection: 'row', gap: 6 },
+  tag: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, overflow: 'hidden' },
+  heroBody: { padding: 16, gap: 2 },
+  venue: { fontFamily: fonts.serif, fontSize: 24, color: colors.text },
+  when: { fontFamily: fonts.sansBold, fontSize: 18, color: colors.text },
+  heroFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 },
+  where: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
+
+  steps: { flexDirection: 'row', justifyContent: 'space-between', gap: 6, marginTop: 4 },
+  step: { flex: 1, alignItems: 'center', gap: 6 },
+  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  stepDotDone: { backgroundColor: colors.accent, borderColor: colors.accent },
+  stepDotCurrent: { borderColor: colors.accent, borderWidth: 2 },
+  stepTick: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.accentText },
+  stepNum: { fontFamily: fonts.sansBold, fontSize: 12.5, color: colors.textSoft },
+  stepNumCurrent: { color: colors.accent },
+  stepLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.textSoft, textAlign: 'center' },
+  stepLabelOn: { color: colors.text },
+  timer: { padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft, gap: 10 },
+  timerUrgent: { borderColor: colors.danger },
+  timerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  timerLabel: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  timerLabelUrgent: { color: colors.danger },
+  timerTime: { fontFamily: fonts.sansBold, fontSize: 34, lineHeight: 38, color: colors.text, fontVariant: ['tabular-nums'] },
+  timerTimeUrgent: { color: colors.danger },
+  timerTrack: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
+  timerFill: { height: 6, backgroundColor: colors.accent },
+  timerFillUrgent: { backgroundColor: colors.danger },
+  timerNote: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft },
+  clock: { alignSelf: 'center', fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.text, backgroundColor: colors.accentSoft, paddingVertical: 6, paddingHorizontal: 14, borderRadius: radius.pill, overflow: 'hidden', fontVariant: ['tabular-nums'] },
+  clockUrgent: { backgroundColor: colors.accent, color: colors.accentText },
+
+  card: { padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  cardAccent: { borderColor: colors.accent },
+  eyebrow: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.accent },
+  eyebrowMuted: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.textSoft },
+  stepTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.text, marginTop: 2 },
+  help: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, lineHeight: 20, marginTop: 4 },
+  amount: { fontFamily: fonts.sansBold, fontSize: 26, color: colors.text, marginTop: 4 },
+  strong: { fontFamily: fonts.sansBold, color: colors.text },
+  fieldLabel: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.text, marginTop: 14, marginBottom: 6 },
+  input: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, fontFamily: fonts.sans, fontSize: 14.5, color: colors.text } as any,
+  btn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 13, paddingHorizontal: 18, alignItems: 'center', marginTop: 0 },
+  btnSmall: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 18 },
+  btnText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.accentText },
+  btnGhost: { borderRadius: radius.pill, paddingVertical: 13, paddingHorizontal: 18, alignItems: 'center', borderWidth: 1, borderColor: colors.border },
+  btnGhostText: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  btnDisabled: { opacity: 0.45 },
+  link: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.accent },
+  linkRow: { marginTop: 14, alignSelf: 'flex-start' },
+  danger: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.danger },
+  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginTop: 8 },
+  centerCol: { alignItems: 'center', gap: 4 },
+
+  invite: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 10, borderRadius: 12, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
+  inviteLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.text },
+  inviteUrl: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft },
+  chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  chipText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.text },
+
+  money: { padding: 14, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: 8 },
+  moneyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  moneyLabel: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
+  moneyValue: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.text },
+  bar: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
+  barFill: { height: 6, backgroundColor: colors.accent },
+  moneyNote: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft },
+
+  sectionTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text, marginTop: 8 },
+  lineup: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  side: { flexGrow: 1, flexBasis: 260, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: 10 },
+  sideHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sideBadge: { width: 28, height: 28, borderRadius: 14, textAlign: 'center', lineHeight: 28, fontFamily: fonts.sansBold, fontSize: 13, backgroundColor: colors.accent, color: colors.accentText, overflow: 'hidden' },
+  sideBadgeAway: { backgroundColor: colors.text, color: colors.bg },
+  sideName: { flex: 1, fontFamily: fonts.sansBold, fontSize: 15, color: colors.text },
+  sideCount: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.textSoft },
+  hidden: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  hiddenText: { flex: 1, fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, lineHeight: 18 },
+  emptySide: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  player: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  avatar: { width: 32, height: 32, borderRadius: 16, textAlign: 'center', lineHeight: 32, fontFamily: fonts.sansBold, fontSize: 13, color: colors.text, backgroundColor: colors.surface2, overflow: 'hidden' },
+  playerName: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  captain: { fontFamily: fonts.sansSemiBold, fontSize: 11.5, color: colors.accent },
+  pState: { fontFamily: fonts.sansSemiBold, fontSize: 11.5, color: colors.textSoft, paddingVertical: 3, paddingHorizontal: 9, borderRadius: radius.pill, backgroundColor: colors.surface2, overflow: 'hidden' },
+  pStatePaid: { backgroundColor: colors.accentSoft, color: colors.text },
+  pStateInvited: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
+  remove: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.danger },
+});
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },

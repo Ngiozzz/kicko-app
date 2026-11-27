@@ -80,9 +80,12 @@ function CrumbLink({ href, label }: { href: string; label: string }) {
 
 function isActive(pathname: string, href: string) {
   if (href === '/player') return pathname === '/player';
-  // A session detail page (/player/sessions/:id) naturally highlights
-  // "Open Sessions" via the startsWith('/player/sessions') prefix match
-  // below — no special-casing needed now that it's a real nav item.
+  // A session page (/player/sessions/:id) is one of the player's own games,
+  // so it belongs under Bookings (review P5.1). "Open Sessions" is only the
+  // list of open games and the new-session screen.
+  const isSessionPage = /^\/player\/sessions\/(?!new$)[^/]+/.test(pathname);
+  if (href === '/player/sessions') return !isSessionPage && pathname.startsWith(href);
+  if (href === '/player/bookings') return isSessionPage || pathname.startsWith(href);
   return pathname.startsWith(href);
 }
 
