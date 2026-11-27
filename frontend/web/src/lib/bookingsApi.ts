@@ -56,7 +56,7 @@ export type BookingParticipant = {
 };
 
 // The lightweight shape bookingsApi.open() returns for browsing.
-export type OpenBookingSummary = { booking: Booking; open_slots: number; total_players: number };
+export type OpenBookingSummary = { booking: Booking; open_slots: number; total_players: number; share_amount: number | null };
 
 export type Payment = {
   id: string;

@@ -23,6 +23,7 @@ import {
   extendRoster,
   proceedToPayment,
   respondToInvite,
+  bringTeam,
 } from "../controllers/sessions.controller.js";
 
 const router = Router();
@@ -44,6 +45,7 @@ router.post("/:id/join-open", sensitiveActionLimiter, joinOpenSession);
 router.post("/:id/claim", claimParticipant);
 router.post("/:id/invite", sensitiveActionLimiter, inviteParticipant);
 router.post("/:id/respond", respondToInvite);
+router.post("/:id/bring-team", sensitiveActionLimiter, bringTeam);
 router.post("/:id/complete-roster", completeRoster);
 router.post("/:id/resplit", resplitSession);
 router.post("/:id/extend-roster", extendRoster);

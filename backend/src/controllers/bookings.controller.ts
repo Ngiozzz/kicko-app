@@ -456,7 +456,10 @@ export async function listOpenSplitBookings(req: Request, res: Response) {
     const alreadyIn = rows.some((p) => p.user?.id === req.user!.id);
     const openCount = rows.filter((p) => p.status === "open").length;
     if (alreadyIn || openCount === 0) continue;
-    results.push({ booking, open_slots: openCount, total_players: rows.length });
+    if (new Date(booking.start_at).getTime() <= Date.now()) continue;
+    // Every slot's share is set when the booking is made, fee included.
+    const share = rows.find((p) => p.status === "open")?.share_amount ?? null;
+    results.push({ booking, open_slots: openCount, total_players: rows.length, share_amount: share });
   }
   res.status(200).json({ bookings: results });
 }

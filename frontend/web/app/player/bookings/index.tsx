@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { colors, fonts, radius, supabase } from '@kicko/shared';
 import { bookingsApi, Booking } from '../../../src/lib/bookingsApi';
-import { sessionsApi, MatchSession } from '../../../src/lib/sessionsApi';
+import { sessionsApi, MatchSession, sessionKindLabel } from '../../../src/lib/sessionsApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { getSportContent } from '../../../src/content/sportContent';
 import { KickoLoader } from '../../../src/components/KickoLoader';
@@ -37,7 +37,8 @@ function dayWord(iso: string): string {
   return formatKenyaDate(d, sameYear ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 }
 /** Plain words for the booking type, instead of "MATCH SESSION" on everything (P4.7). */
-function kindLabel(r: { kind: 'solo' | 'session' | 'split' }): string {
+function kindLabel(r: { kind: 'solo' | 'session' | 'split'; label?: string }): string {
+  if (r.label) return r.label;
   return r.kind === 'session' ? 'Match session' : r.kind === 'split' ? 'Split with friends' : 'Just you';
 }
 
@@ -54,6 +55,8 @@ type Row = {
   ref: { kind: 'booking' | 'session'; id: string };
   amount: number;
   kind: 'solo' | 'session' | 'split';
+  // Overrides the generic kind wording, e.g. "Team game · Nyali Sevens".
+  label?: string;
   detailNote?: string;
   badge: { label: string; tone: 'good' | 'warn' | 'bad' };
   filterBucket: 'upcoming' | 'completed' | 'cancelled';
@@ -173,6 +176,7 @@ export default function PlayerBookings() {
         ref: { kind: 'session' as const, id: s.id },
         amount: s.total_cost,
         kind: 'session',
+        label: sessionKindLabel(s),
         detailNote: `${s.format ? `${getSportContent(s.venue.sport).sessionFormats.find((f) => f.key === s.format)?.label ?? s.format} · ` : ''}${s.accepted_count ?? 0} player${s.accepted_count === 1 ? '' : 's'} accepted · ${s.organizer_id === userId ? 'Organized by you' : "Joined a friend's session"}`,
         badge: sessionBadge(s),
         filterBucket: s.phase === 'cancelled' ? 'cancelled' : 'upcoming',

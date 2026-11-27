@@ -180,3 +180,34 @@ export function BellCheckIcon({ size = 18, color }: IconProps) {
     </Svg>
   );
 }
+
+// Team space: back to the player's own Kicko.
+export function BackIcon({ size = 17, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M15 5l-7 7 7 7" />
+    </Svg>
+  );
+}
+
+// Team space: Plan, a calendar with a tick (availability before booking).
+export function PlanIcon({ size = 17, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x={3.5} y={5} width={17} height={16} rx={2} />
+      <Path d="M8 3v4M16 3v4M3.5 10h17" />
+      <Path d="M9 15.5l2 2 4-4" />
+    </Svg>
+  );
+}
+
+// Team space: Games, a ball.
+export function GamesIcon({ size = 17, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M12 7.5l3.6 2.6-1.4 4.2H9.8L8.4 10.1z" />
+      <Path d="M12 3.5v4M15.6 10.1l4.3-1.3M14.2 14.3l2.6 3.7M9.8 14.3l-2.6 3.7M8.4 10.1 4.1 8.8" />
+    </Svg>
+  );
+}

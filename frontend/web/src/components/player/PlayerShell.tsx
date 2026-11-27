@@ -4,7 +4,9 @@ import { Link, router, usePathname } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { LogoMark } from '../Logo';
 import { supabase } from '@kicko/shared';
-import { BookingsIcon, HomeIcon, ManagersIcon, OpenSessionsIcon, SearchIcon, SettingsIcon, SidebarToggleIcon, TournamentIcon } from '../owner/icons';
+import { BackIcon, BookingsIcon, GamesIcon, HomeIcon, ManagersIcon, OpenSessionsIcon, PlanIcon, SearchIcon, SettingsIcon, SidebarToggleIcon, TournamentIcon } from '../owner/icons';
+import { TeamSwitcher } from './TeamSwitcher';
+import { useMyTeams } from '../../lib/useMyTeams';
 import { BreadcrumbProvider, useBreadcrumbOverride } from '../../lib/breadcrumbContext';
 import { NotifBell } from '../NotifBell';
 import { useIsMobile } from '../../lib/useIsMobile';
@@ -13,7 +15,24 @@ import { MobileAccountMenu } from '../MobileAccountMenu';
 import { Avatar } from '../Avatar';
 import { RouteTransition } from '../RouteTransition';
 
-type NavItem = { label: string; href: string; icon: (p: { size?: number; color: string }) => ReactElement };
+type NavItem = { label: string; href: string; icon: (p: { size?: number; color: string }) => ReactElement; badge?: number };
+
+// Inside a team (/player/teams/:id, /plan, /squad) the player is in that
+// team's space: its own bar (Games, Plan, Squad) replaces the player bar,
+// with "Me" to step back out. The team list itself is not a team space.
+function teamSpaceId(pathname: string): string | null {
+  const m = pathname.match(/^\/player\/teams\/([^/]+)(?:\/(?:plan|squad))?\/?$/);
+  return m ? m[1] : null;
+}
+
+function teamItems(teamId: string, pendingGames: number, pendingPlans: number): NavItem[] {
+  const base = `/player/teams/${teamId}`;
+  return [
+    { label: 'Games', href: base, icon: GamesIcon, badge: pendingGames },
+    { label: 'Plan', href: `${base}/plan`, icon: PlanIcon, badge: pendingPlans },
+    { label: 'Squad', href: `${base}/squad`, icon: ManagersIcon },
+  ];
+}
 
 const OVERVIEW_ITEMS: NavItem[] = [
   { label: 'Home', href: '/player', icon: HomeIcon },
@@ -59,7 +78,8 @@ function breadcrumbFor(pathname: string): Crumb[] {
     return [{ label: 'Home', href: '/player' }, { label: 'Bookings', href: '/player/bookings' }, { label: 'Booking' }];
   }
   if (pathname.startsWith('/player/teams/')) {
-    return [{ label: 'Home', href: '/player' }, { label: 'Teams', href: '/player/teams' }, { label: 'Team' }];
+    const page = pathname.endsWith('/plan') ? 'Plan' : pathname.endsWith('/squad') ? 'Squad' : 'Games';
+    return [{ label: 'Home', href: '/player' }, { label: 'Teams', href: '/player/teams' }, { label: page }];
   }
   if (pathname.startsWith('/player/tournaments/')) {
     return [{ label: 'Home', href: '/player' }, { label: 'Tournaments', href: '/player/tournaments' }, { label: 'Tournament' }];
@@ -90,6 +110,7 @@ function isActive(pathname: string, href: string) {
 }
 
 function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; collapsed: boolean }) {
+  const badge = item.badge ?? 0;
   const [hovered, setHovered] = useState(false);
   const Icon = item.icon;
   const iconColor = active ? colors.accentText : hovered ? colors.text : colors.textSoft;
@@ -104,6 +125,7 @@ function NavLink({ item, active, collapsed }: { item: NavItem; active: boolean; 
           {!collapsed && (
             <Text style={[styles.navText, (active || hovered) && styles.navTextHot, active && styles.navTextActive]}>{item.label}</Text>
           )}
+          {badge > 0 && <Text style={[styles.navBadge, collapsed && styles.navBadgeCollapsed]}>{badge > 9 ? '9+' : badge}</Text>}
         </View>
       </Pressable>
     </Link>
@@ -147,6 +169,11 @@ function PlayerShellInner({
 }) {
   const pathname = usePathname();
   const crumbs = useBreadcrumbOverride(pathname) ?? breadcrumbFor(pathname);
+  const teamId = teamSpaceId(pathname);
+  const myTeams = useMyTeams();
+  const currentTeam = teamId ? myTeams?.find((t) => t.id === teamId) : null;
+  const tItems = teamId ? teamItems(teamId, currentTeam?.pending_games ?? 0, currentTeam?.pending_plans ?? 0) : [];
+  const teamActive = (href: string) => pathname === href || pathname === `${href}/`;
   const settingsActive = isActive(pathname, '/player/settings');
   const isMobile = useIsMobile();
   const [collapsed, setCollapsed] = useState(
@@ -185,6 +212,23 @@ function PlayerShellInner({
         </Link>
 
         <ScrollView style={styles.navScroll} showsVerticalScrollIndicator={false}>
+          {teamId ? (
+            <>
+              <NavLink item={{ label: 'Back to me', href: '/player', icon: BackIcon }} active={false} collapsed={collapsed} />
+              {!collapsed && (
+                <View style={styles.teamBlock}>
+                  <Text style={[styles.navLabel, { paddingHorizontal: 0 }]}>Team</Text>
+                  <TeamSwitcher teamId={teamId} />
+                </View>
+              )}
+              <View style={[styles.navList, { marginTop: collapsed ? 10 : 0 }]}>
+                {tItems.map((item) => (
+                  <NavLink key={item.href} item={item} active={teamActive(item.href)} collapsed={collapsed} />
+                ))}
+              </View>
+            </>
+          ) : (
+          <>
           {!collapsed && <Text style={styles.navLabel}>Overview</Text>}
           <View style={styles.navList}>
             {OVERVIEW_ITEMS.map((item) => (
@@ -198,6 +242,8 @@ function PlayerShellInner({
               <NavLink key={item.href} item={item} active={isActive(pathname, item.href)} collapsed={collapsed} />
             ))}
           </View>
+          </>
+          )}
         </ScrollView>
 
         {!collapsed && (
@@ -226,7 +272,9 @@ function PlayerShellInner({
                 </View>
               </Pressable>
             )}
-            {isMobile ? (
+            {isMobile && teamId ? (
+              <TeamSwitcher teamId={teamId} compact />
+            ) : isMobile ? (
               <Text style={styles.crumbCurrent}>{crumbs[crumbs.length - 1]?.label}</Text>
             ) : (
               <View style={styles.breadcrumb}>
@@ -285,12 +333,12 @@ function PlayerShellInner({
         </RouteTransition>
       </View>
 
-      {isMobile && (
-        <MobileTabBar
-          items={[...OVERVIEW_ITEMS, ...ACTIVITY_ITEMS]}
-          isActive={(href) => isActive(pathname, href)}
-        />
-      )}
+      {isMobile &&
+        (teamId ? (
+          <MobileTabBar items={[{ label: 'Me', href: '/player', icon: BackIcon }, ...tItems]} isActive={(href) => href !== '/player' && teamActive(href)} />
+        ) : (
+          <MobileTabBar items={[...OVERVIEW_ITEMS, ...ACTIVITY_ITEMS]} isActive={(href) => isActive(pathname, href)} />
+        ))}
     </View>
   );
 }
@@ -340,6 +388,9 @@ const styles = StyleSheet.create({
   navText: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.textSoft },
   navTextHot: { color: colors.text },
   navTextActive: { color: colors.accent, fontFamily: fonts.sansBold },
+  navBadge: { marginLeft: 'auto', minWidth: 20, textAlign: 'center', fontFamily: fonts.sansBold, fontSize: 11, color: '#fff', backgroundColor: colors.danger, borderRadius: 10, paddingHorizontal: 5, paddingVertical: 2, overflow: 'hidden' },
+  navBadgeCollapsed: { position: 'absolute', top: 2, right: 6, marginLeft: 0 },
+  teamBlock: { marginTop: 14, marginBottom: 10, gap: 8, zIndex: 50 },
 
   sidebarFoot: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14, gap: 2 },
   footLink: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md },

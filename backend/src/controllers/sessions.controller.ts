@@ -9,7 +9,7 @@ import { notify } from "../services/notifications.service.js";
 import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
 
 const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status";
-const SESSION_SELECT = `*, venue:venues(${VENUE_COLUMNS}), organizer:users(name)`;
+const SESSION_SELECT = `*, venue:venues(${VENUE_COLUMNS}), organizer:users(name), home_team:teams!match_sessions_home_team_id_fkey(id, name), away_team:teams!match_sessions_away_team_id_fkey(id, name)`;
 // Two FKs into users once invited_by exists — must name the one we mean.
 const PARTICIPANT_SELECT = "*, user:users!session_participants_user_id_fkey(id, name, email, phone)";
 
@@ -86,6 +86,82 @@ function findCaptain(participants: any[], side: Side) {
 // The live per-person share and funding target for a session right now —
 // never stored, since it depends on current headcount (or, once a resplit
 // is active, current paid-headcount).
+// How many players a side can hold. A team game ('team') has no away side,
+// so its one side gets both sides' room.
+function sideCap(session: { kind?: string | null }, side: Side, settings: PlatformSettings): number {
+  if (session.kind === "team") return side === "home" ? settings.session_max_per_side * 2 : 0;
+  return settings.session_max_per_side;
+}
+
+// Whether the caller may bring this team to a game: captain, or a member
+// the captain made an organiser.
+async function canOrganizeTeam(teamId: string, userId: string) {
+  const { data: team } = await supabase.from("teams").select("id, name, sport").eq("id", teamId).maybeSingle();
+  if (!team) return null;
+  const { data: me } = await supabase.from("team_members").select("role, status, can_organize").eq("team_id", teamId).eq("user_id", userId).maybeSingle();
+  if (!me || me.status !== "accepted" || (me.role !== "captain" && !me.can_organize)) return null;
+  return team;
+}
+
+/** "Sat 29 Nov, 16:00" in Kenya time, for notification text. */
+export function kenyaWhen(iso: string): string {
+  const d = new Date(iso);
+  const day = d.toLocaleDateString("en-KE", { timeZone: "Africa/Nairobi", weekday: "short", day: "numeric", month: "short" });
+  const time = d.toLocaleTimeString("en-KE", { timeZone: "Africa/Nairobi", hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${day}, ${time}`;
+}
+
+// What a team member's invite says, so it's clear what kind of game it is:
+// "Nyali Sevens · Team game, Sat 29 Nov, 16:00. Are you in?"
+function teamInviteTitle(session: any, side: Side, teamName: string): string {
+  const when = kenyaWhen(session.start_at);
+  if (session.kind === "team") return `${teamName} · Team game, ${when}. Are you in?`;
+  const other = side === "home" ? session.away_team?.name : session.home_team?.name;
+  return `${teamName} vs ${other ?? "another side"} · ${when}. Are you in?`;
+}
+
+// "Use team X": invites every accepted member of the team onto one side of
+// the session. Each still accepts and pays their own share, like any other
+// invite. Skips people already in the session and stops at the side's cap.
+// onlyUserIds narrows it to some members (a plan's "In" answers).
+async function inviteTeamToSide(session: any, side: Side, team: { id: string; name: string }, inviter: { id: string; name: string }, settings: PlatformSettings, onlyUserIds?: string[]) {
+  const [{ data: allMembers }, { data: participants }] = await Promise.all([
+    supabase.from("team_members").select("user_id").eq("team_id", team.id).eq("status", "accepted"),
+    getParticipants(session.id),
+  ]);
+  const members = onlyUserIds ? (allMembers ?? []).filter((m) => onlyUserIds.includes(m.user_id)) : allMembers;
+  const inSession = new Set((participants ?? []).filter((p) => p.status !== "declined" && p.status !== "removed").map((p) => p.user_id));
+  let room = sideCap(session, side, settings) - (participants ?? []).filter((p) => p.side === side && p.status !== "declined" && p.status !== "removed").length;
+
+  let invited = 0;
+  let skippedFull = 0;
+  for (const m of members ?? []) {
+    if (inSession.has(m.user_id)) continue;
+    if (room <= 0) {
+      skippedFull++;
+      continue;
+    }
+    const { error } = await supabase
+      .from("session_participants")
+      .upsert(
+        { session_id: session.id, user_id: m.user_id, side, is_captain: false, status: "invited", invited_by: inviter.id, responded_at: null },
+        { onConflict: "session_id,user_id" }
+      );
+    if (error) continue;
+    room--;
+    invited++;
+    await notify({
+      userId: m.user_id,
+      type: "team_invite",
+      title: teamInviteTitle(session, side, team.name),
+      body: `${session.venue?.name ?? "Kicko"} · set up by ${inviter.name}`,
+      link: `/player/sessions/${session.id}`,
+    });
+  }
+  await supabase.from("match_sessions").update({ [side === "home" ? "home_team_id" : "away_team_id"]: team.id }).eq("id", session.id);
+  return { invited, skippedFull };
+}
+
 function getCurrentTarget(session: { total_cost: number; resplit_active: boolean }, participants: any[], settings: PlatformSettings) {
   if (session.resplit_active) {
     const paidCount = participants.filter((p) => p.paid && p.status !== "removed").length;
@@ -284,7 +360,10 @@ export async function recomputeSessionFunding(sessionParticipantId: string) {
 export async function createSession(req: Request, res: Response) {
   if (req.user!.role !== "player") return res.status(403).json({ error: "Only players can start a match session." });
 
-  const { venue_id, start_at, end_at, is_open, format } = req.body;
+  const { venue_id, start_at, end_at, is_open, format, kind: kindInput, team_id } = req.body;
+  const kind = kindInput === "team" ? "team" : "versus";
+  if (team_id !== undefined && team_id !== null && typeof team_id !== "string") return res.status(400).json({ error: "team_id must be a string." });
+  if (kind === "team" && !team_id) return res.status(400).json({ error: "Pick the team that's playing." });
   if (typeof venue_id !== "string" || typeof start_at !== "string" || typeof end_at !== "string") {
     return res.status(400).json({ error: "venue_id, start_at, and end_at are required." });
   }
@@ -292,47 +371,86 @@ export async function createSession(req: Request, res: Response) {
     return res.status(400).json({ error: "format must be a string." });
   }
 
-  const start = new Date(start_at);
-  const end = new Date(end_at);
+  const result = await startSession({
+    venueId: venue_id,
+    startAt: start_at,
+    endAt: end_at,
+    organizer: { id: req.user!.id, name: req.user!.name },
+    kind,
+    isOpen: is_open === true,
+    format: format ?? null,
+    teamId: team_id ?? null,
+  });
+  if ("error" in result) return res.status(result.status).json({ error: result.error });
+  res.status(201).json({ session: result.session });
+}
+
+/**
+ * Creates a session with the organizer as home captain, and invites a team
+ * onto the home side if one is given (all of it, or just onlyUserIds).
+ * Shared by createSession and booking a team plan.
+ */
+export async function startSession(opts: {
+  venueId: string;
+  startAt: string;
+  endAt: string;
+  organizer: { id: string; name: string };
+  kind: "versus" | "team";
+  isOpen: boolean;
+  format: string | null;
+  teamId: string | null;
+  onlyUserIds?: string[];
+}): Promise<{ session: any } | { status: number; error: string }> {
+  const { venueId: venue_id, organizer, kind, format } = opts;
+  const start = new Date(opts.startAt);
+  const end = new Date(opts.endAt);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
-    return res.status(400).json({ error: "Invalid session time range." });
+    return { status: 400, error: "Invalid session time range." };
   }
   const hours = wholeHoursBetween(start, end);
-  if (hours === null) return res.status(400).json({ error: `Sessions must be between 1 and ${MAX_BOOKING_HOURS} whole hours.` });
-  if (start.getTime() < Date.now()) return res.status(400).json({ error: "You can't start a session in the past." });
+  if (hours === null) return { status: 400, error: `Sessions must be between 1 and ${MAX_BOOKING_HOURS} whole hours.` };
+  if (start.getTime() < Date.now()) return { status: 400, error: "You can't start a session in the past." };
 
   const { data: venue, error: venueError } = await supabase.from("venues").select(VENUE_COLUMNS).eq("id", venue_id).maybeSingle();
-  if (venueError) return res.status(500).json({ error: "Could not load venue." });
-  if (!venue || venue.status !== "verified") return res.status(404).json({ error: "Venue not found." });
+  if (venueError) return { status: 500, error: "Could not load venue." };
+  if (!venue || venue.status !== "verified") return { status: 404, error: "Venue not found." };
+
+  const team = opts.teamId ? await canOrganizeTeam(opts.teamId, organizer.id) : null;
+  if (opts.teamId && !team) return { status: 403, error: "You can't set up games for that team. Ask its captain." };
 
   const settings = await getPlatformSettings();
   const { data: session, error: sessionError } = await supabase
     .from("match_sessions")
     .insert({
+      kind,
+      // A team game has no away side, so it starts out done.
+      away_roster_completed_at: kind === "team" ? new Date().toISOString() : null,
       venue_id,
-      organizer_id: req.user!.id,
+      organizer_id: organizer.id,
       start_at: start.toISOString(),
       end_at: end.toISOString(),
       total_cost: venue.price_peak * hours,
       phase: "joining",
       phase_deadline: minutesFromNow(settings.session_join_window_minutes),
-      is_open: is_open === true,
+      is_open: kind === "team" ? false : opts.isOpen,
       format: format ?? null,
     })
     .select(SESSION_SELECT)
     .single();
-  if (sessionError) return res.status(500).json({ error: "Could not start a match session." });
+  if (sessionError) return { status: 500, error: "Could not start a match session." };
 
   const { error: participantError } = await supabase.from("session_participants").insert({
     session_id: session.id,
-    user_id: req.user!.id,
+    user_id: organizer.id,
     side: "home",
     is_captain: true,
     status: "accepted",
   });
-  if (participantError) return res.status(500).json({ error: "Session created, but you couldn't be added as home captain." });
+  if (participantError) return { status: 500, error: "Session created, but you couldn't be added as home captain." };
 
-  res.status(201).json({ session });
+  if (team) await inviteTeamToSide(session, "home", team, organizer, settings, opts.onlyUserIds);
+
+  return { session };
 }
 
 /** Sessions the caller organizes or is an active/invited participant in, most recent first. */
@@ -398,6 +516,7 @@ export async function getSessionsAwaitingMyCompletion(req: Request, res: Respons
   if (sessionsError) return res.status(500).json({ error: "Could not load sessions." });
 
   const waiting = (sessions ?? []).filter((session: any) => {
+    if (session.kind === "team") return false;
     const mySide = captainRows.find((c) => c.session_id === session.id)!.side as Side;
     const myField = mySide === "home" ? "home_roster_completed_at" : "away_roster_completed_at";
     const otherField = mySide === "home" ? "away_roster_completed_at" : "home_roster_completed_at";
@@ -455,13 +574,14 @@ export async function getSession(req: Request, res: Response) {
     home: canSeeHome ? homeRows.map(shapeParticipant) : { redacted: true, count: homeRows.filter((p) => p.status === "accepted").length },
     away: canSeeAway ? awayRows.map(shapeParticipant) : { redacted: true, count: awayRows.filter((p) => p.status === "accepted").length },
     home_join_link: isHomeCaptain ? session.home_invite_token : null,
-    away_join_link: (isHomeCaptain && !awayClaimed) || isAwayCaptain ? session.away_invite_token : null,
+    away_join_link: session.kind !== "team" && ((isHomeCaptain && !awayClaimed) || isAwayCaptain) ? session.away_invite_token : null,
     per_person_share: perPersonShare,
     total_target: totalTarget,
     amount_paid_so_far: amountPaidSoFar,
     can_join_open: canBrowse && !isOrganizer && !callerParticipant,
-    home_full: activeOnSide("home") >= settings.session_max_per_side,
-    away_full: activeOnSide("away") >= settings.session_max_per_side,
+    home_full: activeOnSide("home") >= sideCap(session, "home", settings),
+    away_full: activeOnSide("away") >= sideCap(session, "away", settings),
+    side_cap: { home: sideCap(session, "home", settings), away: sideCap(session, "away", settings) },
   });
 }
 
@@ -483,7 +603,7 @@ export async function joinOpenSession(req: Request, res: Response) {
 
   const settings = await getPlatformSettings();
   const activeOnSide = (participants ?? []).filter((p) => p.side === side && p.status !== "declined" && p.status !== "removed").length;
-  if (activeOnSide >= settings.session_max_per_side) return res.status(400).json({ error: "This side is full." });
+  if (activeOnSide >= sideCap(session, side, settings)) return res.status(400).json({ error: session.kind === "team" && side === "away" ? "This is a team game, there's no other side." : "This side is full." });
 
   // Same captaincy rule the invite-link claim path uses: home's captain is
   // always the organizer, away's captain is whoever gets there first.
@@ -514,15 +634,23 @@ export async function listOpenSessions(req: Request, res: Response) {
     .order("start_at", { ascending: true });
   if (error) return res.status(500).json({ error: "Could not load open sessions." });
 
+  const settings = await getPlatformSettings();
   const results = [];
   for (const session of sessions ?? []) {
+    if (new Date(session.start_at).getTime() <= Date.now()) continue;
     const { data: participants } = await getParticipants(session.id);
     const alreadyIn = (participants ?? []).some((p) => p.user_id === req.user!.id && p.status !== "declined" && p.status !== "removed");
     if (alreadyIn) continue;
+    const accepted = (participants ?? []).filter((p) => p.status === "accepted").length;
     results.push({
       session,
       home_count: (participants ?? []).filter((p) => p.side === "home" && p.status === "accepted").length,
       away_count: (participants ?? []).filter((p) => p.side === "away" && p.status === "accepted").length,
+      // Both sides together — the most players this game can take.
+      capacity: sideCap(session, "home", settings) + sideCap(session, "away", settings),
+      // What the next player to join would pay right now (fee included).
+      // It drops as more join, since the pitch cost is shared further.
+      share_if_you_join: computeSessionSplit(session.total_cost, accepted + 1, settings.service_fee_tiers).perPersonShare,
     });
   }
   res.status(200).json({ sessions: results });
@@ -553,7 +681,7 @@ export async function inviteParticipant(req: Request, res: Response) {
 
   const settings = await getPlatformSettings();
   const activeOnSide = (participants ?? []).filter((p) => p.side === side && p.status !== "declined" && p.status !== "removed").length;
-  if (activeOnSide >= settings.session_max_per_side) return res.status(400).json({ error: "This side is full." });
+  if (activeOnSide >= sideCap(session, side, settings)) return res.status(400).json({ error: session.kind === "team" && side === "away" ? "This is a team game, there's no other side." : "This side is full." });
 
   const { data: invitee, error: inviteeError } = await supabase.from("users").select("id, name, phone").eq("phone", phone.trim()).eq("role", "player").maybeSingle();
   if (inviteeError) return res.status(500).json({ error: "Could not look up that player." });
@@ -573,6 +701,15 @@ export async function inviteParticipant(req: Request, res: Response) {
     .select(PARTICIPANT_SELECT)
     .single();
   if (upsertError) return res.status(500).json({ error: "Could not send invite." });
+
+  // A personal invite, not a team one, so no team name in it.
+  await notify({
+    userId: invitee.id,
+    type: "team_invite",
+    title: `${req.user!.name} invited you to a game · ${kenyaWhen(session.start_at)}`,
+    body: `${session.venue?.name ?? "Kicko"} · just you, not a team invite`,
+    link: `/player/sessions/${session.id}`,
+  });
 
   res.status(201).json({ participant: shapeParticipant(participant) });
 }
@@ -712,7 +849,7 @@ export async function joinViaLink(req: Request, res: Response) {
 
   const settings = await getPlatformSettings();
   const activeOnSide = (participants ?? []).filter((p) => p.side === side && p.status !== "declined" && p.status !== "removed").length;
-  if (activeOnSide >= settings.session_max_per_side) return res.status(400).json({ error: "This side is full." });
+  if (activeOnSide >= sideCap(session, side, settings)) return res.status(400).json({ error: session.kind === "team" && side === "away" ? "This is a team game, there's no other side." : "This side is full." });
 
   if (req.user) {
     const existing = (participants ?? []).find((p) => p.user_id === req.user!.id);
@@ -1020,6 +1157,33 @@ export async function proceedToPayment(req: Request, res: Response) {
     .single();
   if (updateError || !updated) return res.status(409).json({ error: "Could not move on to payment. Try again." });
   res.status(200).json({ session: updated });
+}
+
+/** A side's captain brings one of their teams to the game ("Use team X"): every member is invited onto the captain's side. */
+export async function bringTeam(req: Request, res: Response) {
+  const { data: session, error } = await loadSession(req.params.id);
+  if (error) return res.status(500).json({ error: "Could not load session." });
+  if (!session) return res.status(404).json({ error: "Session not found." });
+  if (session.phase !== "joining") return res.status(400).json({ error: "This game isn't taking players any more." });
+
+  const { team_id } = req.body ?? {};
+  if (typeof team_id !== "string" || !team_id) return res.status(400).json({ error: "team_id is required." });
+
+  const { data: participants } = await getParticipants(session.id);
+  const caller = (participants ?? []).find((p) => p.user_id === req.user!.id && p.status === "accepted" && p.is_captain);
+  if (!caller) return res.status(403).json({ error: "Only a side's captain can bring a team." });
+  const side = caller.side as Side;
+  if (side === "home" ? session.home_roster_completed_at : session.away_roster_completed_at) {
+    return res.status(400).json({ error: "Your side's roster is already closed." });
+  }
+
+  const team = await canOrganizeTeam(team_id, req.user!.id);
+  if (!team) return res.status(403).json({ error: "You can't set up games for that team. Ask its captain." });
+
+  const settings = await getPlatformSettings();
+  const result = await inviteTeamToSide(session, side, team, { id: req.user!.id, name: req.user!.name }, settings);
+  const { data: updated } = await loadSession(session.id);
+  res.status(200).json({ session: updated, ...result });
 }
 
 /** Home captain removes anyone on either side; a side's own captain removes anyone on their side; anyone removes themself. */

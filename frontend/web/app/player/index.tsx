@@ -4,7 +4,7 @@ import { Link, useFocusEffect } from 'expo-router';
 import { apiFetch, colors, fonts, radius } from '@kicko/shared';
 import { exploreApi, VenueBookedSlot } from '../../src/lib/venuesApi';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
-import { sessionsApi, MatchSession } from '../../src/lib/sessionsApi';
+import { sessionsApi, MatchSession, sessionKindLabel } from '../../src/lib/sessionsApi';
 import { TodayGameCard } from '../../src/components/player/TodayGameCard';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import type { Venue } from '../../src/lib/venuesApi';
@@ -68,7 +68,7 @@ function upcomingGames(bookings: Booking[], sessions: MatchSession[], now: numbe
       venue: x.venue,
       startAt: x.start_at,
       endAt: x.end_at,
-      kindLabel: 'Match session',
+      kindLabel: sessionKindLabel(x),
       status: x.phase === 'paying' ? { label: 'Collecting payments', tone: 'warn' as const } : x.phase === 'awaiting_decision' ? { label: 'Needs a decision', tone: 'bad' as const } : { label: 'Players joining', tone: 'warn' as const },
       awaitingPay: false,
     }));

@@ -27,6 +27,13 @@ export type MatchSession = {
   // Purely descriptive game-type (e.g. rugby's sevens/fifteens/touch) —
   // see sportContent.ts#SessionFormat. Null for sports with only one shape.
   format: string | null;
+  // versus: two sides. team: one team playing among itself, no away side.
+  kind?: 'versus' | 'team';
+  // The team each side was brought from with Use team X, if any.
+  home_team_id?: string | null;
+  away_team_id?: string | null;
+  home_team?: { id: string; name: string } | null;
+  away_team?: { id: string; name: string } | null;
   cancellation_reason: string | null;
   home_invite_token: string;
   away_invite_token: string;
@@ -74,11 +81,20 @@ export type SessionDetail = {
   can_join_open: boolean;
   home_full: boolean;
   away_full: boolean;
+  side_cap?: { home: number; away: number };
 };
 
 // The lightweight shape listOpen() returns — a headcount per side, not the
 // full (possibly still-redacted) roster getSession() gives once you're in.
-export type OpenSessionSummary = { session: MatchSession; home_count: number; away_count: number };
+export type OpenSessionSummary = {
+  session: MatchSession;
+  home_count: number;
+  away_count: number;
+  // Most players the game can take, both sides together.
+  capacity: number;
+  // What the next player to join pays right now, fee included. Drops as more join.
+  share_if_you_join: number;
+};
 
 export type JoinInfo = {
   session_id: string;
@@ -92,6 +108,13 @@ export type JoinInfo = {
   phase: SessionPhase;
 };
 
+/** What kind of game a session is, in plain words: "Team game · Nyali Sevens", "Versus · Nyali Sevens", or "Match session". */
+export function sessionKindLabel(s: Pick<MatchSession, 'kind' | 'home_team' | 'away_team'>): string {
+  if (s.kind === 'team') return s.home_team ? `Team game · ${s.home_team.name}` : 'Team game';
+  const team = s.home_team ?? s.away_team;
+  return team ? `Versus · ${team.name}` : 'Versus';
+}
+
 export function isRedacted(side: RosterSide): side is { redacted: true; count: number } {
   return !Array.isArray(side);
 }
@@ -102,7 +125,7 @@ export const sessionsApi = {
   awaitingCompletion: () => apiFetch<{ sessions: MatchSession[] }>('/api/sessions/awaiting-completion/mine'),
   get: (id: string) => apiFetch<SessionDetail>(`/api/sessions/${id}`),
   open: () => apiFetch<{ sessions: OpenSessionSummary[] }>('/api/sessions/open'),
-  create: (input: { venue_id: string; start_at: string; end_at: string; is_open?: boolean; format?: string }) =>
+  create: (input: { venue_id: string; start_at: string; end_at: string; is_open?: boolean; format?: string; kind?: 'versus' | 'team'; team_id?: string }) =>
     apiFetch<{ session: MatchSession }>('/api/sessions', { method: 'POST', body: JSON.stringify(input) }),
   joinOpen: (id: string, side: SessionSide) =>
     apiFetch<{ session: MatchSession; participant: SessionParticipant }>(`/api/sessions/${id}/join-open`, { method: 'POST', body: JSON.stringify({ side }) }),
@@ -110,6 +133,8 @@ export const sessionsApi = {
     apiFetch<{ participant: SessionParticipant }>(`/api/sessions/${id}/invite`, { method: 'POST', body: JSON.stringify(input) }),
   respond: (id: string, accept: boolean) =>
     apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/respond`, { method: 'POST', body: JSON.stringify({ accept }) }),
+  bringTeam: (id: string, teamId: string) =>
+    apiFetch<{ session: MatchSession; invited: number; skippedFull: number }>(`/api/sessions/${id}/bring-team`, { method: 'POST', body: JSON.stringify({ team_id: teamId }) }),
   completeRoster: (id: string) => apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/complete-roster`, { method: 'POST' }),
   resplit: (id: string) => apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/resplit`, { method: 'POST' }),
   extendRoster: (id: string, minutes: 15 | 30 | 60) =>

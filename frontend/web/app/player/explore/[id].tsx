@@ -7,6 +7,7 @@ import { colors, fonts, radius } from '@kicko/shared';
 import { exploreApi, Venue, BookedSlot } from '../../../src/lib/venuesApi';
 import { bookingsApi, paymentsApi, Booking, Payment, SplitFormat } from '../../../src/lib/bookingsApi';
 import { sessionsApi } from '../../../src/lib/sessionsApi';
+import { teamsApi, Team } from '../../../src/lib/teamsApi';
 import { settingsApi, computeServiceFee, computeSessionSplit, ServiceFeeTier } from '../../../src/lib/settingsApi';
 import { reviewsApi } from '../../../src/lib/reviewsApi';
 import { useVenueReviews } from '../../../src/lib/useVenueReviews';
@@ -32,12 +33,14 @@ const DEFAULT_SERVICE_FEE_TIERS: ServiceFeeTier[] = [
 ];
 
 type Stage = 'form' | 'stk' | 'success';
-type BookingMode = 'solo' | 'split';
+// Squad sports: solo, 'team' (one team playing among itself) or 'split'
+// (versus: home and away sides). Pair sports: solo or 'split' (split booking).
+type BookingMode = 'solo' | 'split' | 'team';
 
 export default function ExploreVenueDetail() {
   // date/hour arrive from the public venue page's "Sign in to book 18:00"
   // handoff (via ?next=) so the slot the visitor picked is still picked.
-  const { id, open, date: dateParam, hour: hourParam, hours: hoursParam } = useLocalSearchParams<{ id: string; open?: string; date?: string; hour?: string; hours?: string }>();
+  const { id, open, team: teamParam, date: dateParam, hour: hourParam, hours: hoursParam } = useLocalSearchParams<{ id: string; open?: string; team?: string; date?: string; hour?: string; hours?: string }>();
   const router = useRouter();
 
   const [venue, setVenue] = useState<Venue | null>(null);
@@ -61,6 +64,9 @@ export default function ExploreVenueDetail() {
   // Purely descriptive game-type for squad sports played in more than one
   // shape (rugby: sevens/fifteens/touch) — see sportContent.ts#SessionFormat.
   const [sessionFormat, setSessionFormat] = useState<string | null>(null);
+  // Teams this player can set up games for (captain or organiser).
+  const [myTeams, setMyTeams] = useState<Team[]>([]);
+  const [teamId, setTeamId] = useState<string | null>(null);
   const [stage, setStage] = useState<Stage>('form');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -121,9 +127,26 @@ export default function ExploreVenueDetail() {
   useEffect(() => {
     if (!venue || open !== '1') return;
     if (getSportContent(venue.sport).bookingMode !== 'squad') return;
+    if (teamParam) return;
     setMode('split');
     setIsOpenSession(true);
-  }, [venue?.sport, open]);
+  }, [venue?.sport, open, teamParam]);
+
+  // Teams for "Use team X". Arriving from a team's "Set up a game"
+  // (?team=) starts on "My team" with that team picked.
+  useEffect(() => {
+    teamsApi
+      .mine()
+      .then(({ teams }) => setMyTeams(teams.filter((t) => t.my_status === 'accepted' && t.my_can_organize)))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!venue || !teamParam) return;
+    if (getSportContent(venue.sport).bookingMode !== 'squad') return;
+    setMode('team');
+    setTeamId(teamParam);
+    setIsOpenSession(false);
+  }, [venue?.sport, teamParam]);
 
   async function submitReview() {
     if (!id || !eligibleBookingId) return;
@@ -203,12 +226,19 @@ export default function ExploreVenueDetail() {
     setFormError(null);
     setSubmitting(true);
     try {
+      if (mode === 'team' && !teamId) {
+        setFormError('Pick the team that is playing.');
+        setSubmitting(false);
+        return;
+      }
       const { session } = await sessionsApi.create({
         venue_id: venue.id,
         start_at: selectionRange.start.toISOString(),
         end_at: selectionRange.end.toISOString(),
-        is_open: isOpenSession,
+        is_open: mode === 'team' ? false : isOpenSession,
         format: sessionFormat ?? undefined,
+        kind: mode === 'team' ? 'team' : 'versus',
+        team_id: teamId ?? undefined,
       });
       router.push(`/player/sessions/${session.id}`);
     } catch (err) {
@@ -279,6 +309,9 @@ export default function ExploreVenueDetail() {
   const splitPreview = computeSessionSplit(subtotal, pairFormat?.totalPlayers ?? 2, serviceFeeTiers);
 
   const isSquad = sportContent.bookingMode === 'squad';
+  // Teams for this sport (or with no sport set), for "Use team X".
+  const sportTeams = myTeams.filter((t) => !t.sport || t.sport === venue.sport);
+  const pickedTeam = sportTeams.find((t) => t.id === teamId) ?? myTeams.find((t) => t.id === teamId) ?? null;
   const pickedLabel = picked ? `${shortDateLabel(selectedDate)} · from ${hhmm(picked.start)} to ${hhmm(picked.end)}` : '';
   const splitLine = isSquad ? 'Invite two sides. Everyone pays their own share.' : `${pairFormat?.totalPlayers ?? 2} players, about KES ${splitPreview.perPersonShare.toLocaleString()} each`;
 
@@ -297,10 +330,25 @@ export default function ExploreVenueDetail() {
             </Text>
           </View>
 
-          <Text style={styles.fieldLabel}>Who's paying?</Text>
+          <Text style={styles.fieldLabel}>How are you playing?</Text>
           <View style={styles.payOptions}>
             <PayOption active={mode === 'solo'} onPress={() => setMode('solo')} title="Just me" line={`You pay KES ${total.toLocaleString()}`} />
-            <PayOption active={mode === 'split'} onPress={() => setMode('split')} title="Split with friends" line={splitLine} />
+            {isSquad ? (
+              <>
+                <PayOption
+                  active={mode === 'team'}
+                  onPress={() => {
+                    setMode('team');
+                    if (!teamId && sportTeams.length === 1) setTeamId(sportTeams[0].id);
+                  }}
+                  title="My team"
+                  line="Your team plays together and splits the cost."
+                />
+                <PayOption active={mode === 'split'} onPress={() => setMode('split')} title="Versus" line="Two sides. Everyone pays their own share." />
+              </>
+            ) : (
+              <PayOption active={mode === 'split'} onPress={() => setMode('split')} title="Split with friends" line={splitLine} />
+            )}
           </View>
 
           {/* Game type: rugby sevens/fifteens/touch etc. — solo and squad bookings. */}
@@ -402,18 +450,45 @@ export default function ExploreVenueDetail() {
             </>
           ) : (
             <>
-              <Text style={styles.fieldLabel}>Who can join?</Text>
-              <View style={styles.payOptions}>
-                <PayOption active={!isOpenSession} onPress={() => setIsOpenSession(false)} title="Invite only" line="Players join through a link or invite you send." />
-                <PayOption active={isOpenSession} onPress={() => setIsOpenSession(true)} title="Open" line="Listed under Open Sessions. Anyone can join a side." />
-              </View>
-              <Text style={styles.help}>
-                You'll set up two sides ({sportContent.sideNames.home} and {sportContent.sideNames.away}). Everyone pays their own share once the roster is set.
-              </Text>
+              <Text style={styles.fieldLabel}>{mode === 'team' ? 'Which team?' : `Bring a team to the ${sportContent.sideNames.home} side?`}</Text>
+              {sportTeams.length === 0 ? (
+                <View style={styles.noTeam}>
+                  <Text style={styles.help}>
+                    {mode === 'team' ? "You don't have a team you can set up games for yet." : 'Make a team to invite all your players in one tap. Or skip it and invite them yourself.'}
+                  </Text>
+                  <Pressable onPress={() => router.push('/player/teams')}>
+                    <Text style={styles.linkText}>Make a team ›</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.chipRow}>
+                  {mode === 'split' && <Chip active={!teamId} onPress={() => setTeamId(null)} label="No team" />}
+                  {sportTeams.map((t) => (
+                    <Chip key={t.id} active={teamId === t.id} onPress={() => setTeamId(t.id)} label={`${t.name} · ${t.member_count ?? 0}`} />
+                  ))}
+                </View>
+              )}
+              {pickedTeam && (
+                <Text style={styles.help}>
+                  Everyone on {pickedTeam.name} gets an invite. Each says if they're in, then pays their own share.
+                </Text>
+              )}
+
+              {mode === 'split' && (
+                <>
+                  <Text style={styles.fieldLabel}>Who's the other side?</Text>
+                  <View style={styles.payOptions}>
+                    <PayOption active={!isOpenSession} onPress={() => setIsOpenSession(false)} title="Another team" line={`You send a link to their captain. They can bring their own team.`} />
+                    <PayOption active={isOpenSession} onPress={() => setIsOpenSession(true)} title="Anyone" line="Listed under Open Sessions. Any player can join a side." />
+                  </View>
+                </>
+              )}
 
               {formError && <Text style={styles.error}>{formError}</Text>}
-              <Pressable disabled={submitting} onPress={submitSession} style={[styles.btn, submitting && styles.btnDisabled]}>
-                <Text style={styles.btnText}>{submitting ? 'Starting…' : 'Start a match session'}</Text>
+              <Pressable disabled={submitting || (mode === 'team' && !teamId)} onPress={submitSession} style={[styles.btn, (submitting || (mode === 'team' && !teamId)) && styles.btnDisabled]}>
+                <Text style={styles.btnText}>
+                  {submitting ? 'Starting…' : mode === 'team' ? (pickedTeam ? `Invite ${pickedTeam.name}` : 'Pick a team') : pickedTeam ? `Start the game with ${pickedTeam.name}` : 'Start a versus game'}
+                </Text>
               </Pressable>
             </>
           )}
@@ -638,6 +713,7 @@ const styles = StyleSheet.create({
   help: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, lineHeight: 18, marginTop: 8 },
   linkText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.accent },
 
+  noTeam: { gap: 6, marginBottom: 4 },
   payOptions: { gap: 8 },
   payOption: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
   payOptionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },

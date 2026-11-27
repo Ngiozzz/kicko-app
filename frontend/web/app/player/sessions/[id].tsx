@@ -21,6 +21,7 @@ import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { settingsApi } from '../../../src/lib/settingsApi';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 import { formatKenyaDate, kenyaToday, localDate } from '../../../src/lib/slots';
+import { teamsApi, Team } from '../../../src/lib/teamsApi';
 
 const ACTIVE_PHASES: MatchSession['phase'][] = ['joining', 'paying', 'awaiting_decision'];
 const POLL_MS = 6000;
@@ -276,6 +277,16 @@ export default function MatchSessionDetail() {
 
   const [inviteSide, setInviteSide] = useState<SessionSide>('home');
   const [invitePhone, setInvitePhone] = useState('');
+  // Teams this player can bring to their side ("Use team X").
+  const [myTeams, setMyTeams] = useState<Team[]>([]);
+  const [bringing, setBringing] = useState<string | null>(null);
+  const [bringNote, setBringNote] = useState<string | null>(null);
+  useEffect(() => {
+    teamsApi
+      .mine()
+      .then(({ teams }) => setMyTeams(teams.filter((t) => t.my_status === 'accepted' && t.my_can_organize)))
+      .catch(() => {});
+  }, []);
   const [inviting, setInviting] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
 
@@ -355,6 +366,25 @@ export default function MatchSessionDetail() {
   }, []);
 
   const countdown = useCountdown(detail && ACTIVE_PHASES.includes(detail.session.phase) ? countdownTargetIso(detail.session, windows) : null);
+
+  async function bringTeam(team: Team) {
+    if (!id) return;
+    setBringing(team.id);
+    setInviteError(null);
+    try {
+      const r = await sessionsApi.bringTeam(id, team.id);
+      setBringNote(
+        r.invited === 0
+          ? `Everyone on ${team.name} is already in this game.`
+          : `Invited ${r.invited} ${r.invited === 1 ? 'player' : 'players'} from ${team.name}.${r.skippedFull ? ` ${r.skippedFull} didn't fit, the side is full.` : ''}`,
+      );
+      await load();
+    } catch (err) {
+      setInviteError(err instanceof Error ? err.message : 'Could not invite that team.');
+    } finally {
+      setBringing(null);
+    }
+  }
 
   async function submitInvite() {
     if (!id || !invitePhone.trim()) return;
@@ -605,6 +635,12 @@ export default function MatchSessionDetail() {
   const homeCount = isRedacted(home) ? home.count : home.length;
   const awayCount = isRedacted(away) ? away.count : away.length;
   const sportContent = getSportContent(session.venue.sport);
+  // A team game: one team playing among itself, so there's no away side.
+  const isTeamGame = session.kind === 'team';
+  const sideTeam = (side: SessionSide) => (side === 'home' ? session.home_team : session.away_team) ?? null;
+  const sideLabel = (side: SessionSide) => (isTeamGame ? sideTeam('home')?.name ?? 'Players' : side === 'home' ? sportContent.sideNames.home : sportContent.sideNames.away);
+  const mySide = detail.caller_side;
+  const teamsToBring = mySide && !sideTeam(mySide) ? myTeams.filter((t) => !t.sport || t.sport === session.venue.sport) : [];
 
   const KTZ = 'Africa/Nairobi';
   const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-KE', { timeZone: KTZ, hour: '2-digit', minute: '2-digit', hour12: false });
@@ -763,8 +799,24 @@ export default function MatchSessionDetail() {
     nextStep = (
       <>
         <Text style={s2.stepTitle}>Get your players in</Text>
-        <Text style={s2.help}>Send a link in your group chat, or add someone by phone.</Text>
-        {home_join_link && <InviteLink label={`${sportContent.sideNames.home} link`} token={home_join_link} share={shareText(home_join_link)} />}
+        <Text style={s2.help}>
+          {isTeamGame ? 'Your team has been invited. Send the link to anyone else who should play, or add someone by phone.' : 'Send a link in your group chat, or add someone by phone.'}
+        </Text>
+        {teamsToBring.length > 0 && (
+          <View style={s2.mt12}>
+            <Text style={s2.fieldLabel}>Bring a team</Text>
+            <View style={s2.chipRow}>
+              {teamsToBring.map((t) => (
+                <Pressable key={t.id} disabled={!!bringing} onPress={() => bringTeam(t)} style={[s2.chipBig, !!bringing && s2.btnDisabled]} accessibilityLabel={`Invite everyone on ${t.name}`}>
+                  <Text style={s2.chipBigText}>{bringing === t.id ? 'Inviting…' : `${t.name} · ${t.member_count ?? 0}`}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={s2.help}>Everyone on the team gets an invite to your side.</Text>
+          </View>
+        )}
+        {bringNote && <Text style={s2.help}>{bringNote}</Text>}
+        {home_join_link && <InviteLink label={isTeamGame ? 'Invite link' : `${sportContent.sideNames.home} link`} token={home_join_link} share={shareText(home_join_link)} />}
         {away_join_link && (
           <InviteLink
             label={away_join_link === session.away_invite_token && detail.caller_side === 'away' ? 'Your team link' : `${sportContent.sideNames.away} captain link`}
@@ -803,7 +855,9 @@ export default function MatchSessionDetail() {
     nextStep = (
       <>
         <Text style={s2.stepTitle}>You're in</Text>
-        <Text style={s2.help}>Waiting for the captains to finish their sides. You'll pay your share once the roster is set.</Text>
+        <Text style={s2.help}>
+          {isTeamGame ? "Waiting for the organiser to close the roster. You'll pay your share once it's set." : "Waiting for the captains to finish their sides. You'll pay your share once the roster is set."}
+        </Text>
       </>
     );
   } else if (session.phase === 'paying') {
@@ -829,7 +883,7 @@ export default function MatchSessionDetail() {
           )}
           <View style={s2.scrim} />
           <View style={s2.heroTags}>
-            <Text style={s2.tag}>Match session</Text>
+            <Text style={s2.tag}>{isTeamGame ? 'Team game' : 'Versus'}</Text>
             {formatLabel && <Text style={s2.tag}>{formatLabel}</Text>}
           </View>
         </View>
@@ -931,14 +985,17 @@ export default function MatchSessionDetail() {
       {/* Lineup */}
       <Text style={s2.sectionTitle}>Lineup</Text>
       <View style={s2.lineup}>
-        {(['home', 'away'] as SessionSide[]).map((side) => {
+        {((isTeamGame ? ['home'] : ['home', 'away']) as SessionSide[]).map((side) => {
           const rows = side === 'home' ? home : away;
           const count = side === 'home' ? homeCount : awayCount;
           return (
             <View key={side} style={s2.side}>
               <View style={s2.sideHead}>
                 <Text style={[s2.sideBadge, side === 'away' && s2.sideBadgeAway]}>{side === 'home' ? sportContent.sideInitials.home : sportContent.sideInitials.away}</Text>
-                <Text style={s2.sideName}>{side === 'home' ? sportContent.sideNames.home : sportContent.sideNames.away}</Text>
+                <Text style={s2.sideName} numberOfLines={1}>
+                  {sideLabel(side)}
+                  {!isTeamGame && sideTeam(side) ? ` · ${sideTeam(side)!.name}` : ''}
+                </Text>
                 <Text style={s2.sideCount}>{count}</Text>
               </View>
               {isRedacted(rows) ? (
