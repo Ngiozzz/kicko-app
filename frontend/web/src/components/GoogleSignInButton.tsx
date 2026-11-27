@@ -37,7 +37,9 @@ function GoogleMark({ size = 18 }: { size?: number }) {
 // showTermsNote is only passed from sign-up — a returning user hitting
 // "Continue with Google" on sign-in already agreed the first time, so
 // re-showing the notice there would just be noise.
-export function GoogleSignInSection({ role, next, showTermsNote }: { role: OAuthRole; next?: string; showTermsNote?: boolean }) {
+// `divider={false}` drops the "or" line above the button, for screens that
+// put Google first and draw their own divider below it (see sign-in.tsx).
+export function GoogleSignInSection({ role, next, showTermsNote, divider = true }: { role: OAuthRole; next?: string; showTermsNote?: boolean; divider?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -59,11 +61,13 @@ export function GoogleSignInSection({ role, next, showTermsNote }: { role: OAuth
 
   return (
     <View>
-      <View style={styles.dividerRow}>
-        <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>or</Text>
-        <View style={styles.dividerLine} />
-      </View>
+      {divider && (
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>or</Text>
+          <View style={styles.dividerLine} />
+        </View>
+      )}
 
       <Pressable
         onPress={handlePress}

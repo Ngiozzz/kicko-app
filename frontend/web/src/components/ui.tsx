@@ -5,16 +5,21 @@ import { colors, fonts, radius } from '@kicko/shared';
 export function Field({
   label,
   error,
+  accessory,
   ...inputProps
-}: { label: string; error?: string } & TextInputProps) {
+}: { label: string; error?: string; accessory?: ReactNode } & TextInputProps) {
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
-      <TextInput
-        placeholderTextColor={colors.textSoft}
-        style={[styles.input, error ? styles.inputError : null]}
-        {...inputProps}
-      />
+      <View>
+        <TextInput
+          placeholderTextColor={colors.textSoft}
+          style={[styles.input, accessory ? styles.inputWithAccessory : null, error ? styles.inputError : null]}
+          {...inputProps}
+        />
+        {/* Optional control inside the input's right edge (e.g. Show/Hide on a password). */}
+        {accessory ? <View style={styles.accessory}>{accessory}</View> : null}
+      </View>
       {error ? <Text style={styles.fieldError}>{error}</Text> : null}
     </View>
   );
@@ -84,14 +89,16 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   field: { marginBottom: 16 },
+  // Sentence-case labels (review 4.4 / P9.7): small capitals with wide
+  // tracking were hard to read on a phone.
   fieldLabel: {
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 11,
-    color: colors.textSoft,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    color: colors.text,
     marginBottom: 6,
   },
+  inputWithAccessory: { paddingRight: 72 },
+  accessory: { position: 'absolute', right: 6, top: 0, bottom: 0, justifyContent: 'center' },
   input: {
     borderWidth: 1,
     borderColor: colors.border,

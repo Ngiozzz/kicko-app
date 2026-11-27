@@ -72,11 +72,16 @@ export function AuthLayout({
   subhead,
   bullets,
   children,
+  backHref = '/',
+  backLabel = 'Back to Kicko',
 }: {
   headline: string;
   subhead: string;
   bullets: string[];
   children: ReactNode;
+  /** Where "← back" goes, e.g. the venue a player was booking. */
+  backHref?: string;
+  backLabel?: string;
 }) {
   const { width } = useWindowDimensions();
   const narrow = width < NARROW_BREAKPOINT;
@@ -87,21 +92,29 @@ export function AuthLayout({
   return (
     <View style={[styles.root, narrow && styles.rootNarrow]}>
       {!narrow && <BrandPanel headline={headline} subhead={subhead} bullets={bullets} />}
-      <View style={styles.formPanel}>
+      <View style={[styles.formPanel, narrow && styles.formPanelNarrow]}>
         <View style={styles.formInner}>
-          {narrow && (
-            <Link href="/" asChild>
-              <Pressable style={styles.narrowLogoRow} accessibilityLabel="Kicko home">
-                <LogoMark size={22} />
-                <Text style={styles.narrowWordmark}>
-                  Kick<Text style={{ color: colors.accent }}>o</Text>
-                </Text>
-              </Pressable>
+          {/* Phones: one short row (logo left, back link right) and the form
+              starts right under it — no tall empty band above (review 4.5). */}
+          {narrow ? (
+            <View style={styles.narrowTop}>
+              <Link href="/" asChild>
+                <Pressable style={styles.narrowLogoRow} accessibilityLabel="Kicko home">
+                  <LogoMark size={22} />
+                  <Text style={styles.narrowWordmark}>
+                    Kick<Text style={{ color: colors.accent }}>o</Text>
+                  </Text>
+                </Pressable>
+              </Link>
+              <Link href={backHref as any} style={styles.backLinkNarrow}>
+                ← {backLabel}
+              </Link>
+            </View>
+          ) : (
+            <Link href={backHref as any} style={styles.backLink}>
+              ← {backLabel}
             </Link>
           )}
-          <Link href="/" style={styles.backLink}>
-            ← Back to Kicko
-          </Link>
           {children}
         </View>
       </View>
@@ -165,6 +178,7 @@ const styles = StyleSheet.create({
   bulletText: { flex: 1, fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: 'rgba(247,244,239,0.85)' },
 
   formPanel: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 48 },
+  formPanelNarrow: { justifyContent: 'flex-start', paddingTop: 18, paddingBottom: 40, paddingHorizontal: 20 },
   formInner: { width: '100%', maxWidth: 380 },
   backLink: {
     fontFamily: fonts.sansMedium,
@@ -173,6 +187,8 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
 
-  narrowLogoRow: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', marginBottom: 20 },
+  narrowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 },
+  narrowLogoRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  backLinkNarrow: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.textSoft },
   narrowWordmark: { fontFamily: fonts.serif, fontSize: 18, color: colors.text, letterSpacing: -0.5 },
 });
