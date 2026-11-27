@@ -4,13 +4,18 @@ import { getPlatformSettings, type PlatformSettings } from "../services/settings
 
 const CHECK_INTERVAL_MS = 45_000;
 
-/** joining sessions past their join deadline move to paying, whether or not every invite was answered. */
-async function advanceJoiningToPaying(settings: PlatformSettings) {
+/**
+ * joining sessions past their join deadline pause for the organizer's
+ * decision (decision_reason 'roster'): go to payment with whoever joined,
+ * give everyone more time, pay for the whole game, or abandon it. If they
+ * do nothing, autoExpireAbandonedSessions cancels it after the grace period.
+ */
+async function pauseExpiredRosters() {
   const { data: due } = await supabase.from("match_sessions").select("id").eq("phase", "joining").lt("phase_deadline", new Date().toISOString());
   for (const session of due ?? []) {
     await supabase
       .from("match_sessions")
-      .update({ phase: "paying", phase_deadline: new Date(Date.now() + settings.session_pay_window_minutes * 60_000).toISOString() })
+      .update({ phase: "awaiting_decision", decision_reason: "roster", phase_deadline: new Date().toISOString() })
       .eq("id", session.id)
       .eq("phase", "joining");
   }
@@ -22,7 +27,7 @@ async function flagUnfundedPayingSessions() {
   for (const session of due ?? []) {
     await supabase
       .from("match_sessions")
-      .update({ phase: "awaiting_decision", phase_deadline: new Date().toISOString() })
+      .update({ phase: "awaiting_decision", decision_reason: "payment", phase_deadline: new Date().toISOString() })
       .eq("id", session.id)
       .eq("phase", "paying");
   }
@@ -46,7 +51,7 @@ async function autoExpireAbandonedSessions(settings: PlatformSettings) {
 export async function runMatchSessionExpiryOnce() {
   try {
     const settings = await getPlatformSettings();
-    await advanceJoiningToPaying(settings);
+    await pauseExpiredRosters();
     await flagUnfundedPayingSessions();
     await autoExpireAbandonedSessions(settings);
     // Deliberately not porting thurfa's reconcileStuckParticipantPayments /

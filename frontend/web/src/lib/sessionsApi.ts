@@ -16,6 +16,10 @@ export type MatchSession = {
   phase: SessionPhase;
   phase_deadline: string;
   resplit_active: boolean;
+  // Why it's waiting on the organizer: 'roster' (join window ran out) or 'payment'. Null otherwise.
+  decision_reason?: 'roster' | 'payment' | null;
+  // Extra roster time used so far, out of one hour per session.
+  roster_extension_minutes?: number;
   // Private (default) means invite-link/phone only, like every session
   // before this existed. Open means publicly listed under "Open Sessions"
   // and joinable by any logged-in player with no invite at all.
@@ -108,6 +112,9 @@ export const sessionsApi = {
     apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/respond`, { method: 'POST', body: JSON.stringify({ accept }) }),
   completeRoster: (id: string) => apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/complete-roster`, { method: 'POST' }),
   resplit: (id: string) => apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/resplit`, { method: 'POST' }),
+  extendRoster: (id: string, minutes: 15 | 30 | 60) =>
+    apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/extend-roster`, { method: 'POST', body: JSON.stringify({ minutes }) }),
+  proceedToPayment: (id: string) => apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/proceed-to-payment`, { method: 'POST' }),
   cancel: (id: string) => apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/cancel`, { method: 'POST' }),
   topupOwed: (id: string) => apiFetch<{ owed: number; purpose: 'session_topup' | 'session_remainder' }>(`/api/sessions/${id}/topup-owed`),
   pay: (id: string, phoneNumber: string) =>

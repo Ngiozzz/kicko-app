@@ -266,7 +266,7 @@ function SideRosterCard({
 }
 
 export default function MatchSessionDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, preview } = useLocalSearchParams<{ id: string; preview?: string }>();
   const router = useRouter();
 
   const [detail, setDetail] = useState<SessionDetailData | null>(null);
@@ -285,6 +285,8 @@ export default function MatchSessionDetail() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const [showCancelModal, setShowCancelModal] = useState(false);
+  // Organizer chose "Pay for the whole game myself" — shows the M-Pesa form.
+  const [payingMyself, setPayingMyself] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -474,6 +476,34 @@ export default function MatchSessionDetail() {
     }
   }
 
+  async function extendRoster(minutes: 15 | 30 | 60) {
+    if (!id) return;
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      await sessionsApi.extendRoster(id, minutes);
+      await load();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not add more time.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function proceedToPayment() {
+    if (!id) return;
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      await sessionsApi.proceedToPayment(id);
+      await load();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not move on to payment.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function confirmCancel() {
     if (!id) return;
     setSubmitting(true);
@@ -529,6 +559,28 @@ export default function MatchSessionDetail() {
     );
   }
 
+  // Dev-only: ?preview=roster | payment | paying | confirmed | cancelled shows
+  // this session's real details at that stage, for reviewing the screen.
+  // Nothing is saved — any button still goes to the backend, which turns it
+  // down because the session isn't really at that stage.
+  const previewPhase =
+    __DEV__ && preview
+      ? ({ roster: ['awaiting_decision', 'roster'], payment: ['awaiting_decision', 'payment'], paying: ['paying', null], confirmed: ['funded', null], cancelled: ['cancelled', null] } as Record<string, [MatchSession['phase'], 'roster' | 'payment' | null]>)[preview]
+      : undefined;
+  const shown: SessionDetailData = previewPhase
+    ? {
+        ...detail,
+        is_organizer: true,
+        session: {
+          ...detail.session,
+          phase: previewPhase[0],
+          decision_reason: previewPhase[1],
+          phase_deadline: new Date().toISOString(),
+          cancellation_reason: previewPhase[0] === 'cancelled' ? "Abandoned by the organizer: the roster didn't fill in time" : detail.session.cancellation_reason,
+        },
+      }
+    : detail;
+
   const {
     session,
     home,
@@ -544,7 +596,7 @@ export default function MatchSessionDetail() {
     can_join_open,
     home_full,
     away_full,
-  } = detail;
+  } = shown;
 
   const iHaveInvite = my_participant?.status === 'invited';
   const iCanPayShare = session.phase === 'paying' && my_participant?.status === 'accepted' && !my_participant.paid;
@@ -564,17 +616,26 @@ export default function MatchSessionDetail() {
   };
   const played = session.phase === 'funded' && new Date(session.end_at).getTime() < Date.now();
   const formatLabel = session.format ? sportContent.sessionFormats.find((f) => f.key === session.format)?.label ?? session.format : null;
-  const stepIndex = session.phase === 'joining' ? 0 : session.phase === 'paying' || session.phase === 'awaiting_decision' ? 1 : 2;
+  // The roster window ran out: either the backend has paused the session
+  // for the organizer, or the clock just hit 0:00 and it's about to (the
+  // next poll picks that up). Either way the organizer decides now.
+  const rosterExpired = session.phase === 'joining' && countdown.secondsLeft <= 0;
+  const rosterDecision = (session.phase === 'awaiting_decision' && session.decision_reason === 'roster') || rosterExpired;
+  const stepIndex = session.phase === 'joining' || rosterDecision ? 0 : session.phase === 'paying' || session.phase === 'awaiting_decision' ? 1 : 2;
   // The timer: label + big mm:ss + a bar that empties as the window runs out.
   const clockLabel =
     session.phase === 'joining' ? 'Roster closes in' : session.phase === 'paying' ? 'Everyone pays within' : session.phase === 'awaiting_decision' ? 'Decide within' : null;
   const clockNote =
     countdown.secondsLeft > 0
       ? session.phase === 'awaiting_decision'
-        ? 'If you do nothing, the game is cancelled and everyone is refunded.'
+        ? rosterDecision
+          ? 'If nobody decides, the game is abandoned.'
+          : 'If nobody decides, the game is cancelled and everyone is refunded.'
         : null
       : session.phase === 'joining'
-        ? "Time's up. The game is moving on to payment."
+        ? is_organizer
+          ? "Time's up. Choose what happens next below."
+          : "Time's up. The organiser is deciding what happens next."
         : session.phase === 'paying'
           ? "Time's up. Checking who has paid."
           : 'Time is up.';
@@ -628,25 +689,74 @@ export default function MatchSessionDetail() {
     );
   } else if (iCanPayShare) {
     nextStep = payPanel('Pay your share', per_person_share, payShare);
-  } else if (topup && topup.owed > 0) {
-    nextStep = payPanel(topup.purpose === 'session_remainder' ? 'Cover the gap' : 'Your top-up after the re-split', topup.owed, payTopUp);
-  } else if (session.phase === 'awaiting_decision' && is_organizer) {
-    nextStep = (
-      <>
-        <Text style={s2.stepTitle}>Not everyone paid. Your call.</Text>
-        <Text style={s2.help}>
-          KES {amount_paid_so_far.toLocaleString()} of KES {total_target.toLocaleString()} paid. Re-split the cost among the players who paid, or cancel and refund everyone.
-        </Text>
-        <View style={s2.row}>
-          {!session.resplit_active && (
-            <Pressable disabled={submitting} onPress={resplit} style={[s2.btn, s2.flex1]}>
-              <Text style={s2.btnText}>Re-split</Text>
+  } else if ((session.phase === 'awaiting_decision' || rosterExpired) && is_organizer && !session.resplit_active) {
+    // The organizer's decision: the roster window ran out ('roster'), or
+    // the payment window ran out unfunded ('payment', the original case).
+    const owed = topup?.owed ?? Math.max(total_target - amount_paid_so_far, 0);
+    if (payingMyself) {
+      nextStep = (
+        <>
+          {payPanel('Pay for the whole game', owed, payTopUp)}
+          {!pendingPayment && (
+            <Pressable onPress={() => setPayingMyself(false)} style={s2.linkRow}>
+              <Text style={s2.link}>Back to the options</Text>
             </Pressable>
           )}
-          <Pressable disabled={submitting} onPress={() => setShowCancelModal(true)} style={[s2.btnGhost, s2.flex1]}>
-            <Text style={s2.btnGhostText}>Cancel and refund</Text>
-          </Pressable>
-        </View>
+        </>
+      );
+    } else if (rosterDecision) {
+      const joined = homeCount + awayCount;
+      const left = 60 - (session.roster_extension_minutes ?? 0);
+      const lengths = ([15, 30, 60] as const).filter((m) => m <= left);
+      nextStep = (
+        <>
+          <Text style={s2.eyebrow}>Time's up</Text>
+          <Text style={s2.stepTitle}>Not everyone joined in time</Text>
+          <Text style={s2.help}>
+            {joined} {joined === 1 ? 'player has' : 'players have'} joined. What would you like to do?
+          </Text>
+
+          <Choice title="Go to payment with who's in" line={`${joined} ${joined === 1 ? 'player pays' : 'players pay'} about KES ${per_person_share.toLocaleString()} each`} onPress={proceedToPayment} disabled={submitting} />
+
+          {lengths.length > 0 && (
+            <View style={s2.choice}>
+              <Text style={s2.choiceTitle}>Give them more time</Text>
+              <Text style={s2.choiceLine}>{left} minutes of extra time left for this game</Text>
+              <View style={s2.chipRow}>
+                {lengths.map((m) => (
+                  <Pressable key={m} disabled={submitting} onPress={() => extendRoster(m)} style={[s2.chipBig, submitting && s2.btnDisabled]} accessibilityLabel={`Add ${m} minutes`}>
+                    <Text style={s2.chipBigText}>+{m} min</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
+
+          <Choice title="Pay for the whole game myself" line={`KES ${owed.toLocaleString()}, and the game goes ahead`} onPress={() => setPayingMyself(true)} disabled={submitting} />
+          <Choice title="Abandon the game" line="Nobody has paid yet, so there's nothing to refund" onPress={() => setShowCancelModal(true)} disabled={submitting} danger />
+        </>
+      );
+    } else {
+      nextStep = (
+        <>
+          <Text style={s2.eyebrow}>Time's up</Text>
+          <Text style={s2.stepTitle}>Not everyone paid. Your call.</Text>
+          <Text style={s2.help}>
+            KES {amount_paid_so_far.toLocaleString()} of KES {total_target.toLocaleString()} paid.
+          </Text>
+          <Choice title="Re-split among who paid" line="The players who paid share the rest" onPress={resplit} disabled={submitting} />
+          <Choice title="Pay the rest myself" line={`KES ${owed.toLocaleString()}, and the game goes ahead`} onPress={() => setPayingMyself(true)} disabled={submitting} />
+          <Choice title="Cancel and refund everyone" line="Everyone who paid gets their money back" onPress={() => setShowCancelModal(true)} disabled={submitting} danger />
+        </>
+      );
+    }
+  } else if (topup && topup.owed > 0) {
+    nextStep = payPanel(topup.purpose === 'session_remainder' ? 'Cover the gap' : 'Your top-up after the re-split', topup.owed, payTopUp);
+  } else if (session.phase === 'awaiting_decision' || rosterExpired) {
+    nextStep = (
+      <>
+        <Text style={s2.stepTitle}>Waiting for the organiser</Text>
+        <Text style={s2.help}>{rosterDecision ? "The roster window ran out. The organiser is deciding what happens next." : "Not everyone paid. The organiser is deciding what happens next."}</Text>
       </>
     );
   } else if (session.phase === 'joining' && is_captain) {
@@ -880,21 +990,35 @@ export default function MatchSessionDetail() {
       {showCancelModal && (
         <View style={styles.modalOverlay}>
           <View style={styles.modal}>
-            <Text style={s2.stepTitle}>Cancel this session?</Text>
-            <Text style={s2.help}>Anyone who's paid is refunded under the cancellation policy. This can't be undone.</Text>
+            <Text style={s2.stepTitle}>{rosterDecision ? 'Abandon this game?' : 'Cancel this session?'}</Text>
+            <Text style={s2.help}>
+              {rosterDecision ? "The game won't go ahead and the invites are closed. This can't be undone." : "Anyone who's paid is refunded under the cancellation policy. This can't be undone."}
+            </Text>
             {actionError && <Text style={s2.error}>{actionError}</Text>}
             <View style={s2.row}>
               <Pressable disabled={submitting} onPress={() => setShowCancelModal(false)} style={[s2.btnGhost, s2.flex1]}>
                 <Text style={s2.btnGhostText}>Keep it</Text>
               </Pressable>
               <Pressable disabled={submitting} onPress={confirmCancel} style={[s2.btn, s2.flex1]}>
-                <Text style={s2.btnText}>{submitting ? 'Cancelling…' : 'Cancel and refund'}</Text>
+                <Text style={s2.btnText}>{submitting ? 'Cancelling…' : rosterDecision ? 'Abandon the game' : 'Cancel and refund'}</Text>
               </Pressable>
             </View>
           </View>
         </View>
       )}
     </View>
+  );
+}
+
+function Choice({ title, line, onPress, disabled, danger }: { title: string; line: string; onPress: () => void; disabled?: boolean; danger?: boolean }) {
+  return (
+    <Pressable disabled={disabled} onPress={onPress} accessibilityRole="button" style={[s2.choice, disabled && s2.btnDisabled]}>
+      <View style={s2.flex1}>
+        <Text style={[s2.choiceTitle, danger && s2.choiceDanger]}>{title}</Text>
+        <Text style={s2.choiceLine}>{line}</Text>
+      </View>
+      <Text style={[s2.choiceArrow, danger && s2.choiceDanger]}>›</Text>
+    </Pressable>
   );
 }
 
@@ -999,6 +1123,14 @@ const s2 = StyleSheet.create({
   error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginTop: 8 },
   centerCol: { alignItems: 'center', gap: 4 },
 
+  choice: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  choiceTitle: { fontFamily: fonts.sansBold, fontSize: 14.5, color: colors.text, width: '100%' },
+  choiceLine: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, width: '100%' },
+  choiceArrow: { fontFamily: fonts.sansBold, fontSize: 18, color: colors.textSoft },
+  choiceDanger: { color: colors.danger },
+  chipRow: { flexDirection: 'row', gap: 8, marginTop: 8, width: '100%' },
+  chipBig: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.accent },
+  chipBigText: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.accentText },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, padding: 10, borderRadius: 12, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border },
   inviteLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.text },
   inviteUrl: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft },

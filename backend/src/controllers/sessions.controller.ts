@@ -48,7 +48,31 @@ function shapeParticipant(row: any) {
 }
 
 async function loadSession(id: string) {
-  return supabase.from("match_sessions").select(SESSION_SELECT).eq("id", id).maybeSingle();
+  const result = await supabase.from("match_sessions").select(SESSION_SELECT).eq("id", id).maybeSingle();
+  if (result.error || !result.data) return result;
+  return { ...result, data: await settleExpiredRoster(result.data) };
+}
+
+/**
+ * A joining session whose roster window has run out is waiting on its
+ * organizer even if the expiry job hasn't paused it yet (the job runs every
+ * 45s, and not at all on a dev backend with DISABLE_JOBS). Pause it now —
+ * awaiting_decision / 'roster', same as jobs/expireMatchSessions.ts — so
+ * whoever opens or acts on it sees the organizer's choice straight away.
+ */
+async function settleExpiredRoster(session: any) {
+  if (session.phase !== "joining" || new Date(session.phase_deadline).getTime() > Date.now()) return session;
+  const { data: paused } = await supabase
+    .from("match_sessions")
+    .update({ phase: "awaiting_decision", decision_reason: "roster", phase_deadline: new Date().toISOString() })
+    .eq("id", session.id)
+    .eq("phase", "joining")
+    .select(SESSION_SELECT)
+    .maybeSingle();
+  if (paused) return paused;
+  // Someone else moved it on first (the job, or another request) — use theirs.
+  const { data: fresh } = await supabase.from("match_sessions").select(SESSION_SELECT).eq("id", session.id).maybeSingle();
+  return fresh ?? session;
 }
 
 async function getParticipants(sessionId: string) {
@@ -182,7 +206,7 @@ async function reopenFundedSession(session: any) {
   await supabase.from("payouts").delete().eq("session_id", session.id).eq("status", "pending");
   await supabase
     .from("match_sessions")
-    .update({ phase: "awaiting_decision", resplit_active: false, phase_deadline: new Date().toISOString() })
+    .update({ phase: "awaiting_decision", decision_reason: "payment", resplit_active: false, phase_deadline: new Date().toISOString() })
     .eq("id", session.id);
 }
 
@@ -872,6 +896,7 @@ export async function resplitSession(req: Request, res: Response) {
   if (!session) return res.status(404).json({ error: "Session not found." });
   if (session.organizer_id !== req.user!.id) return res.status(403).json({ error: "Only the organizer can resplit this session." });
   if (session.phase !== "awaiting_decision") return res.status(400).json({ error: "Resplitting is only available once payment has stalled." });
+  if (session.decision_reason === "roster") return res.status(400).json({ error: "Nobody has paid yet. Go to payment, give more time, pay for the game or abandon it." });
   if (session.resplit_active) return res.status(400).json({ error: "This session has already been resplit." });
 
   const { data: participants } = await getParticipants(session.id);
@@ -924,7 +949,76 @@ export async function cancelSession(req: Request, res: Response) {
   if (session.organizer_id !== req.user!.id) return res.status(403).json({ error: "Only the organizer can cancel this session." });
   if (session.phase !== "awaiting_decision") return res.status(400).json({ error: "This session can only be cancelled once payment has stalled." });
 
-  const updated = await finalizeSessionCancellation(session, "Session cancelled by organizer");
+  const reason = session.decision_reason === "roster" ? "Abandoned by the organizer: the roster didn't fill in time" : "Session cancelled by organizer";
+  const updated = await finalizeSessionCancellation(session, reason);
+  res.status(200).json({ session: updated });
+}
+
+/** Roster window ran out: lengths the organizer can extend it by, from one hour in total per session. */
+const ROSTER_EXTENSIONS = [15, 30, 60];
+const ROSTER_EXTENSION_BUDGET = 60;
+
+/**
+ * Organizer gives everyone more time to join after the roster window ran
+ * out (decision_reason 'roster'). The session goes back to joining with a
+ * new deadline, which must still leave a full payment window before
+ * kick-off.
+ */
+export async function extendRoster(req: Request, res: Response) {
+  const { data: session, error } = await loadSession(req.params.id);
+  if (error) return res.status(500).json({ error: "Could not load session." });
+  if (!session) return res.status(404).json({ error: "Session not found." });
+  if (session.organizer_id !== req.user!.id) return res.status(403).json({ error: "Only the organizer can give more time." });
+  if (session.phase !== "awaiting_decision" || session.decision_reason !== "roster") {
+    return res.status(400).json({ error: "More time can only be added once the roster window has run out." });
+  }
+  const minutes = Number(req.body?.minutes);
+  if (!ROSTER_EXTENSIONS.includes(minutes)) return res.status(400).json({ error: `minutes must be one of ${ROSTER_EXTENSIONS.join(", ")}.` });
+  // One hour of extra time in total, counting down across extensions.
+  const used = Number(session.roster_extension_minutes ?? 0);
+  const left = ROSTER_EXTENSION_BUDGET - used;
+  if (minutes > left) {
+    return res.status(400).json({ error: left > 0 ? `Only ${left} more minutes can be added to this game.` : "This game has already had its full hour of extra time." });
+  }
+
+  const settings = await getPlatformSettings();
+  const newDeadline = Date.now() + minutes * 60_000;
+  const latest = new Date(session.start_at).getTime() - settings.session_pay_window_minutes * 60_000;
+  if (newDeadline > latest) {
+    return res.status(400).json({ error: "That's too close to kick-off to leave time for everyone to pay. Pick a shorter time, or go to payment now." });
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from("match_sessions")
+    .update({ phase: "joining", decision_reason: null, phase_deadline: new Date(newDeadline).toISOString(), roster_extension_minutes: used + minutes })
+    .eq("id", session.id)
+    .eq("phase", "awaiting_decision")
+    .eq("roster_extension_minutes", used)
+    .select(SESSION_SELECT)
+    .single();
+  if (updateError || !updated) return res.status(409).json({ error: "Could not add more time. Try again." });
+  res.status(200).json({ session: updated });
+}
+
+/** Organizer moves on to payment with whoever joined, after the roster window ran out. */
+export async function proceedToPayment(req: Request, res: Response) {
+  const { data: session, error } = await loadSession(req.params.id);
+  if (error) return res.status(500).json({ error: "Could not load session." });
+  if (!session) return res.status(404).json({ error: "Session not found." });
+  if (session.organizer_id !== req.user!.id) return res.status(403).json({ error: "Only the organizer can move the game on to payment." });
+  if (session.phase !== "awaiting_decision" || session.decision_reason !== "roster") {
+    return res.status(400).json({ error: "This is only available once the roster window has run out." });
+  }
+
+  const settings = await getPlatformSettings();
+  const { data: updated, error: updateError } = await supabase
+    .from("match_sessions")
+    .update({ phase: "paying", decision_reason: null, phase_deadline: minutesFromNow(settings.session_pay_window_minutes) })
+    .eq("id", session.id)
+    .eq("phase", "awaiting_decision")
+    .select(SESSION_SELECT)
+    .single();
+  if (updateError || !updated) return res.status(409).json({ error: "Could not move on to payment. Try again." });
   res.status(200).json({ session: updated });
 }
 

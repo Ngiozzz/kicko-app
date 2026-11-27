@@ -20,6 +20,8 @@ import {
   payTopUp,
   removeParticipant,
   resplitSession,
+  extendRoster,
+  proceedToPayment,
   respondToInvite,
 } from "../controllers/sessions.controller.js";
 
@@ -44,6 +46,8 @@ router.post("/:id/invite", sensitiveActionLimiter, inviteParticipant);
 router.post("/:id/respond", respondToInvite);
 router.post("/:id/complete-roster", completeRoster);
 router.post("/:id/resplit", resplitSession);
+router.post("/:id/extend-roster", extendRoster);
+router.post("/:id/proceed-to-payment", proceedToPayment);
 router.post("/:id/cancel", cancelSession);
 router.get("/:id/topup-owed", getTopUpOwed);
 router.post("/:id/pay", sensitiveActionLimiter, payMyShare);
