@@ -1,293 +1,329 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
-import { colors, fonts, radius } from '@kicko/shared';
-import { exploreApi } from '../../src/lib/venuesApi';
+import { apiFetch, colors, fonts, radius } from '@kicko/shared';
+import { exploreApi, VenueBookedSlot } from '../../src/lib/venuesApi';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import type { Venue } from '../../src/lib/venuesApi';
-import { useIsMobile } from '../../src/lib/useIsMobile';
-import { MOBILE_TAB_BAR_HEIGHT } from '../../src/components/MobileTabBar';
+import { formatKenyaDate, freeHours, kenyaToday, localDate } from '../../src/lib/slots';
+import { hhmm, useNow } from '../../src/components/TimePicker';
 
-function StatCard({ label, value, unit, sub }: { label: string; value: string; unit?: string; sub?: string }) {
+// Player Home, built around "what's my next game?" (review P1):
+//   1. a greeting (no second "Home" title under the top bar)
+//   2. Your next game — where, when, a countdown, and what to do next
+//      (pay, or see the booking); a "Book a game" card when there's none
+//   3. Open today — venues with free hours right now, with the count
+//   4. Play again — venues this player has booked before
+//   5. Recent activity — with the date of each game
+// Gone: the four stat cards, "Player status", the loyalty counter, quick
+// actions that repeated the bottom nav, the unlabelled "+", emoji icons.
+
+const KTZ = 'Africa/Nairobi';
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-KE', { timeZone: KTZ, hour: '2-digit', minute: '2-digit', hour12: false });
+const isUpcoming = (b: Booking, now: number) => (b.status === 'confirmed' || b.status === 'pending_payment') && new Date(b.end_at).getTime() > now;
+
+/** "Today", "Tomorrow" or "Sat, 29 Nov" for the Kenya date an instant falls on. */
+function dayWord(iso: string): string {
+  const d = localDate(new Date(iso));
+  const today = kenyaToday();
+  const tomorrow = localDate(new Date(Date.now() + 24 * 3600 * 1000));
+  if (d === today) return 'Today';
+  if (d === tomorrow) return 'Tomorrow';
+  return formatKenyaDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** "in 3 hours", "in 25 min", "now" — a rough countdown to kick-off. */
+function countdown(startIso: string, endIso: string, now: number): string {
+  const start = new Date(startIso).getTime();
+  if (now >= start) return now < new Date(endIso).getTime() ? 'On now' : 'Finished';
+  const mins = Math.round((start - now) / 60000);
+  if (mins < 60) return `Starts in ${mins} min`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `Starts in ${hours} hour${hours === 1 ? '' : 's'}`;
+  return `Starts in ${Math.round(hours / 24)} days`;
+}
+
+function Thumb({ venue, style }: { venue: Pick<Venue, 'photos' | 'sport'>; style: object }) {
   return (
-    <View style={styles.statCard}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue}>
-        {value}
-        {unit ? <Text style={styles.statUnit}> {unit}</Text> : null}
-      </Text>
-      {sub ? <Text style={styles.statSub}>{sub}</Text> : null}
+    <View style={[styles.thumb, style]}>
+      {venue.photos[0] ? (
+        <Image source={{ uri: venue.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      ) : (
+        <SportIcon sport={venue.sport as Sport} size={26} />
+      )}
+    </View>
+  );
+}
+
+function NextGame({ booking, now }: { booking: Booking; now: number }) {
+  const hours = Math.round((new Date(booking.end_at).getTime() - new Date(booking.start_at).getTime()) / 3600000);
+  const awaitingPay = booking.status === 'pending_payment';
+  return (
+    <Link href={`/player/bookings/${booking.id}` as any} asChild>
+      <Pressable style={styles.next}>
+        <Thumb venue={booking.venue} style={styles.nextThumb} />
+        <View style={styles.nextBody}>
+          <Text style={styles.eyebrow}>Your next game</Text>
+          <Text style={styles.nextVenue} numberOfLines={1}>
+            {booking.venue.name}
+          </Text>
+          <Text style={styles.nextWhen}>
+            {dayWord(booking.start_at)} · {timeOf(booking.start_at)}–{timeOf(booking.end_at)} · {hours} {hours === 1 ? 'hour' : 'hours'}
+          </Text>
+          <Text style={styles.nextWhere}>{booking.venue.location}</Text>
+          <View style={styles.nextFoot}>
+            <Text style={[styles.pill, awaitingPay ? styles.pillWarn : styles.pillGood]}>{awaitingPay ? 'Awaiting payment' : countdown(booking.start_at, booking.end_at, now)}</Text>
+            <Text style={styles.nextCta}>{awaitingPay ? 'Pay now ›' : 'See booking ›'}</Text>
+          </View>
+        </View>
+      </Pressable>
+    </Link>
+  );
+}
+
+function NoGame() {
+  return (
+    <View style={[styles.next, styles.nextEmpty]}>
+      <View style={styles.nextBody}>
+        <Text style={styles.eyebrow}>Your next game</Text>
+        <Text style={styles.nextVenue}>Nothing booked yet</Text>
+        <Text style={styles.nextWhen}>Find a pitch with free hours and book it in a minute.</Text>
+        <Link href="/player/explore" asChild>
+          <Pressable style={styles.btn}>
+            <Text style={styles.btnText}>Book a game</Text>
+          </Pressable>
+        </Link>
+      </View>
+    </View>
+  );
+}
+
+export default function PlayerHome() {
+  const now = useNow();
+  const [name, setName] = useState<string | null>(null);
+  const [venues, setVenues] = useState<Venue[] | null>(null);
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [todayBooked, setTodayBooked] = useState<VenueBookedSlot[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [{ venues }, { bookings }, { booked }] = await Promise.all([exploreApi.list(), bookingsApi.mine(), exploreApi.availabilityForDate(kenyaToday())]);
+      setVenues(venues);
+      setBookings(bookings);
+      setTodayBooked(booked);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load your home page.');
+    }
+    apiFetch<{ user: { name: string | null } }>('/api/account/me')
+      .then(({ user }) => setName(user.name))
+      .catch(() => {});
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const loading = (venues === null || bookings === null) && !error;
+  const upcoming = (bookings ?? []).filter((b) => isUpcoming(b, now)).sort((a, b) => a.start_at.localeCompare(b.start_at));
+  const nextGame = upcoming[0] ?? null;
+  const moreUpcoming = upcoming.length - 1;
+
+  // Venues with free hours left today, most open first.
+  const openToday = (venues ?? [])
+    .map((v) => ({ venue: v, free: todayBooked ? freeHours(v.opening_time, v.closing_time, kenyaToday(), todayBooked.filter((b) => b.venue_id === v.id)) : [] }))
+    .filter((x) => x.free.length > 0)
+    .sort((a, b) => b.free.length - a.free.length)
+    .slice(0, 4);
+
+  // Venues booked before, most recent first, one card each.
+  const seen = new Set<string>();
+  const playAgain = [...(bookings ?? [])]
+    .filter((b) => b.status !== 'cancelled')
+    .sort((a, b) => b.start_at.localeCompare(a.start_at))
+    .filter((b) => (seen.has(b.venue.id) ? false : (seen.add(b.venue.id), true)))
+    .slice(0, 3);
+
+  const recent = [...(bookings ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 4);
+  const firstName = name?.trim().split(/\s+/)[0];
+
+  return (
+    <View style={styles.page}>
+      <View style={styles.hello}>
+        <Text style={styles.helloTitle}>{firstName ? `Hi ${firstName}` : 'Hi there'}</Text>
+        <Text style={styles.helloDate}>{formatKenyaDate(kenyaToday(), { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+      </View>
+
+      {error && <Text style={styles.error}>{error}</Text>}
+
+      {loading ? (
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
+      ) : (
+        <>
+          {nextGame ? <NextGame booking={nextGame} now={now} /> : <NoGame />}
+          {moreUpcoming > 0 && (
+            <Link href="/player/bookings" style={styles.moreLink}>
+              {moreUpcoming} more upcoming {moreUpcoming === 1 ? 'game' : 'games'} ›
+            </Link>
+          )}
+
+          <View style={styles.section}>
+            <View style={styles.secHead}>
+              <Text style={styles.secTitle}>Open today</Text>
+              <Link href="/player/explore" style={styles.seeAll}>
+                All venues ›
+              </Link>
+            </View>
+            {openToday.length === 0 ? (
+              <Text style={styles.emptyText}>No free hours left anywhere today. Try tomorrow on Explore.</Text>
+            ) : (
+              <View style={styles.cards}>
+                {openToday.map(({ venue, free }) => (
+                  <Link key={venue.id} href={`/player/explore/${venue.id}?date=${kenyaToday()}&hour=${free[0]}` as any} asChild>
+                    <Pressable style={styles.card}>
+                      <Thumb venue={venue} style={styles.cardThumb} />
+                      <View style={styles.cardBody}>
+                        <Text style={styles.cardTitle} numberOfLines={1}>
+                          {venue.name}
+                        </Text>
+                        <Text style={styles.cardMeta} numberOfLines={1}>
+                          {venue.location} · KES {venue.price_peak.toLocaleString()}/hr
+                        </Text>
+                        <Text style={styles.cardOpen}>
+                          <Text style={styles.cardOpenNum}>{free.length}</Text> {free.length === 1 ? 'hour' : 'hours'} open · next {hhmm(free[0])}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  </Link>
+                ))}
+              </View>
+            )}
+          </View>
+
+          {playAgain.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.secTitle}>Play again</Text>
+              <View style={styles.cards}>
+                {playAgain.map((b) => (
+                  <Link key={b.venue.id} href={`/player/explore/${b.venue.id}` as any} asChild>
+                    <Pressable style={styles.card}>
+                      <Thumb venue={b.venue} style={styles.cardThumb} />
+                      <View style={styles.cardBody}>
+                        <Text style={styles.cardTitle} numberOfLines={1}>
+                          {b.venue.name}
+                        </Text>
+                        <Text style={styles.cardMeta} numberOfLines={1}>
+                          Last played {dayWord(b.start_at).replace(/^(Today|Tomorrow)$/, (w) => w.toLowerCase())}
+                        </Text>
+                        <Text style={styles.cardLink}>Book again ›</Text>
+                      </View>
+                    </Pressable>
+                  </Link>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {recent.length > 0 && (
+            <View style={styles.section}>
+              <View style={styles.secHead}>
+                <Text style={styles.secTitle}>Recent activity</Text>
+                <Link href="/player/bookings" style={styles.seeAll}>
+                  All bookings ›
+                </Link>
+              </View>
+              <View style={styles.activity}>
+                {recent.map((b) => (
+                  <Link key={b.id} href={`/player/bookings/${b.id}` as any} asChild>
+                    <Pressable style={styles.activityRow}>
+                      <View style={styles.activityMain}>
+                        <Text style={styles.activityTitle} numberOfLines={1}>
+                          {b.venue.name}
+                        </Text>
+                        <Text style={styles.activitySub}>
+                          {dayWord(b.start_at)} · {timeOf(b.start_at)}–{timeOf(b.end_at)}
+                        </Text>
+                      </View>
+                      <View style={styles.activitySide}>
+                        <Text style={styles.activityAmount}>KES {b.total_amount.toLocaleString()}</Text>
+                        <Text style={[styles.activityStatus, b.status === 'cancelled' && styles.statusMuted, b.status === 'pending_payment' && styles.statusWarn]}>{statusLabel(b)}</Text>
+                      </View>
+                    </Pressable>
+                  </Link>
+                ))}
+              </View>
+            </View>
+          )}
+        </>
+      )}
     </View>
   );
 }
 
 function statusLabel(b: Booking): string {
   if (b.status === 'cancelled') return 'Cancelled';
-  if (b.status === 'completed') return 'Completed';
+  if (b.status === 'completed' || (b.status === 'confirmed' && new Date(b.end_at).getTime() < Date.now())) return 'Played';
   if (b.payment_status === 'paid') return 'Paid';
   return 'Awaiting payment';
 }
 
-export default function PlayerHome() {
-  const isMobile = useIsMobile();
-  const [venues, setVenues] = useState<Venue[] | null>(null);
-  const [bookings, setBookings] = useState<Booking[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const [{ venues }, { bookings }] = await Promise.all([exploreApi.list(), bookingsApi.mine()]);
-      setVenues(venues);
-      setBookings(bookings);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load your dashboard.');
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
-
-  const activeBookings = bookings?.filter((b) => b.status === 'pending_payment' || b.status === 'confirmed') ?? [];
-  const completedBookings = bookings?.filter((b) => b.status === 'completed') ?? [];
-  const spotlight = venues?.[0] ?? null;
-  const trending = venues?.slice(1, 5) ?? [];
-
-  return (
-    <View>
-      <View style={styles.welcome}>
-        <Text style={styles.welcomeTitle}>Home</Text>
-      </View>
-
-      {error && <Text style={styles.error}>{error}</Text>}
-
-      <View style={styles.statsRow}>
-        <StatCard label="Available nearby" value={venues ? String(venues.length) : '0'} unit="venues" />
-        <StatCard label="Active bookings" value={String(activeBookings.length)} unit="games" />
-        <View style={[styles.statCard, styles.statCardAccent]}>
-          <Text style={styles.statLabelAccentOn}>Player status</Text>
-          <Text style={styles.statValueAccentOn}>Active Player</Text>
-        </View>
-        <StatCard label="Loyalty games" value={String(completedBookings.length)} unit="played" />
-      </View>
-
-      <View style={styles.dashGrid}>
-        <View style={[styles.mainCol, isMobile && styles.mainColMobile]}>
-          {venues === null && !error && (
-            <View style={styles.loading}>
-              <ActivityIndicator color={colors.accent} />
-            </View>
-          )}
-          {venues && venues.length === 0 && <Text style={styles.emptyText}>No verified venues yet — check back soon.</Text>}
-
-          {spotlight && (
-            <View style={styles.spotlight}>
-              <View style={styles.spotlightImg}>
-                {spotlight.photos[0] && <Image source={{ uri: spotlight.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
-                <View style={styles.spotlightBadge}>
-                  <Text style={styles.spotlightBadgeText}>Spotlight</Text>
-                </View>
-              </View>
-              <View style={styles.spotlightBody}>
-                <Text style={styles.spotlightTitle}>{spotlight.name}</Text>
-                <View style={styles.spotlightMeta}>
-                  <SportIcon sport={spotlight.sport as Sport} size={13} />
-                  <Text style={styles.spotlightMetaText}>
-                    {spotlight.sport} · {spotlight.location} · From KES {spotlight.price_off_peak.toLocaleString()}/hr
-                  </Text>
-                </View>
-                <View style={styles.spotlightActions}>
-                  <Link href={`/player/explore/${spotlight.id}`} asChild>
-                    <Pressable style={styles.btn}>
-                      <Text style={styles.btnText}>Book now →</Text>
-                    </Pressable>
-                  </Link>
-                  <Link href={`/player/explore/${spotlight.id}`} asChild>
-                    <Pressable style={styles.btnOutline}>
-                      <Text style={styles.btnOutlineText}>View details</Text>
-                    </Pressable>
-                  </Link>
-                </View>
-              </View>
-            </View>
-          )}
-
-          <View style={styles.secHead}>
-            <Text style={styles.secTitle}>Trending near you</Text>
-            <Link href="/player/explore" asChild>
-              <Pressable>
-                <Text style={styles.seeAll}>See all ›</Text>
-              </Pressable>
-            </Link>
-          </View>
-
-          <View style={styles.trendGrid}>
-            {trending.map((venue) => (
-              <Link key={venue.id} href={`/player/explore/${venue.id}`} asChild>
-                <Pressable style={styles.trendCard}>
-                  <View style={styles.trendThumb}>
-                    {venue.photos[0] && <Image source={{ uri: venue.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
-                  </View>
-                  <Text style={styles.trendTitle}>{venue.name}</Text>
-                  <View style={styles.trendMeta}>
-                    <SportIcon sport={venue.sport as Sport} size={12} />
-                    <Text style={styles.trendMetaText}>
-                      {venue.sport} · {venue.location}
-                    </Text>
-                  </View>
-                  <Text style={styles.trendPrice}>From KES {venue.price_off_peak.toLocaleString()}/hr</Text>
-                </Pressable>
-              </Link>
-            ))}
-            {venues && trending.length === 0 && !spotlight && <Text style={styles.emptyText}>No other venues yet.</Text>}
-          </View>
-        </View>
-
-        <View style={[styles.sideCol, isMobile && styles.sideColMobile]}>
-          <View style={styles.sideCard}>
-            <Text style={styles.sideCardTitle}>⚡ Quick actions</Text>
-            <Link href="/player/explore" asChild>
-              <Pressable style={styles.actionItem}>
-                <View style={styles.actionIcon}>
-                  <Text>🔍</Text>
-                </View>
-                <View style={styles.actionTextWrap}>
-                  <Text style={styles.actionTitle}>Browse venues</Text>
-                  <Text style={styles.actionSub}>Find a venue to book</Text>
-                </View>
-                <Text style={styles.actionArrow}>›</Text>
-              </Pressable>
-            </Link>
-            <Link href="/player/bookings" asChild>
-              <Pressable style={styles.actionItem}>
-                <View style={styles.actionIcon}>
-                  <Text>↻</Text>
-                </View>
-                <View style={styles.actionTextWrap}>
-                  <Text style={styles.actionTitle}>My bookings</Text>
-                  <Text style={styles.actionSub}>See your upcoming games</Text>
-                </View>
-                <Text style={styles.actionArrow}>›</Text>
-              </Pressable>
-            </Link>
-            <Link href="/player/settings" asChild>
-              <Pressable style={StyleSheet.flatten([styles.actionItem, styles.actionItemLast])}>
-                <View style={styles.actionIcon}>
-                  <Text>⚙</Text>
-                </View>
-                <View style={styles.actionTextWrap}>
-                  <Text style={styles.actionTitle}>Edit profile</Text>
-                  <Text style={styles.actionSub}>Update your details</Text>
-                </View>
-                <Text style={styles.actionArrow}>›</Text>
-              </Pressable>
-            </Link>
-          </View>
-
-          <View style={styles.sideCard}>
-            <Text style={styles.sideCardTitle}>Recent activity</Text>
-            {bookings && bookings.length === 0 && <Text style={styles.emptyText}>No bookings yet.</Text>}
-            {bookings?.slice(0, 3).map((b) => (
-              <View key={b.id} style={styles.activityRow}>
-                <Text style={styles.activityText} numberOfLines={1}>
-                  {b.venue.name} · KES {b.total_amount.toLocaleString()}
-                </Text>
-                <Text style={styles.activityStatus}>{statusLabel(b)}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      </View>
-
-      <Link href="/player/explore" asChild>
-        <Pressable style={StyleSheet.flatten([styles.fab, isMobile && styles.fabMobile])}>
-          <Text style={styles.fabText}>+</Text>
-        </Pressable>
-      </Link>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  welcome: { marginBottom: 26 },
-  welcomeTitle: { fontFamily: fonts.serif, fontSize: 26, color: colors.text },
-
-  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginBottom: 36 },
-  statCard: { flexGrow: 1, flexBasis: 200, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 20 },
-  statCardAccent: { backgroundColor: colors.accent, borderColor: 'transparent' },
-  statLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.textSoft, marginBottom: 14 },
-  statLabelAccentOn: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.accentText, marginBottom: 14, opacity: 0.85 },
-  statValue: { fontFamily: fonts.serif, fontSize: 26, color: colors.text },
-  statValueAccentOn: { fontFamily: fonts.serif, fontSize: 22, color: colors.accentText },
-  statUnit: { fontFamily: fonts.sans, fontSize: 12, fontWeight: '500', color: colors.textSoft },
-  statSub: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 6 },
-
-  dashGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 28, alignItems: 'flex-start' },
-  mainCol: { flex: 1.65, minWidth: 320 },
-  sideCol: { flex: 1, minWidth: 260 },
-  mainColMobile: { minWidth: 0, flexBasis: '100%' },
-  sideColMobile: { minWidth: 0, flexBasis: '100%' },
-
-  spotlight: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 22, overflow: 'hidden', marginBottom: 32 },
-  spotlightImg: { height: 200, backgroundColor: colors.accentSoft },
-  spotlightBadge: { position: 'absolute', top: 14, left: 14, backgroundColor: 'rgba(30,33,38,0.55)', borderRadius: radius.pill, paddingVertical: 5, paddingHorizontal: 12 },
-  spotlightBadgeText: { fontFamily: fonts.sansBold, fontSize: 11, color: '#fff' },
-  spotlightBody: { padding: 22 },
-  spotlightTitle: { fontFamily: fonts.serifMedium, fontSize: 22, color: colors.text, marginBottom: 8 },
-  spotlightMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 18 },
-  spotlightMetaText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, textTransform: 'capitalize' },
-  spotlightActions: { flexDirection: 'row', gap: 12 },
-
-  btn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 20 },
-  btnText: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.accentText },
-  btnOutline: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 20 },
-  btnOutlineText: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.text },
-
-  secHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18 },
-  secTitle: { fontFamily: fonts.serifMedium, fontSize: 19, color: colors.text },
-  seeAll: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.accent },
-
-  loading: { paddingVertical: 30, alignItems: 'center' },
+  page: { width: '100%', maxWidth: 820, gap: 0 },
+  hello: { marginBottom: 18 },
+  helloTitle: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.text },
+  helloDate: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, marginTop: 2 },
+  loading: { paddingVertical: 40, alignItems: 'center' },
   error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginBottom: 16 },
   emptyText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
 
-  trendGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  trendCard: { flexGrow: 1, flexBasis: 220, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 16 },
-  trendThumb: { height: 90, borderRadius: 10, marginBottom: 12, backgroundColor: colors.accentSoft, overflow: 'hidden' },
-  trendTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text, marginBottom: 4 },
-  trendMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 8 },
-  trendMetaText: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, textTransform: 'capitalize' },
-  trendPrice: { fontFamily: fonts.sansBold, fontSize: 12.5, color: colors.accent },
+  next: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface },
+  nextEmpty: { borderStyle: 'dashed', borderColor: colors.border },
+  nextThumb: { width: 108, height: 108, borderRadius: 14 },
+  nextBody: { flex: 1, minWidth: 200, gap: 3 },
+  eyebrow: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.accent },
+  nextVenue: { fontFamily: fonts.serif, fontSize: 22, lineHeight: 28, color: colors.text },
+  nextWhen: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  nextWhere: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  nextFoot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 },
+  pill: { fontFamily: fonts.sansSemiBold, fontSize: 12, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, overflow: 'hidden' },
+  pillGood: { backgroundColor: colors.accentSoft, color: colors.text },
+  pillWarn: { backgroundColor: colors.accent, color: colors.accentText },
+  nextCta: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.accent },
+  moreLink: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft, marginTop: 10, alignSelf: 'flex-start' },
 
-  sideCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 20, marginBottom: 20 },
-  sideCardTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text, marginBottom: 14 },
-  actionItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
-  actionItemLast: { borderBottomWidth: 0 },
-  actionIcon: { width: 36, height: 36, borderRadius: radius.sm, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  actionTextWrap: { flex: 1 },
-  actionTitle: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.text },
-  actionSub: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft },
-  actionArrow: { color: colors.textSoft, fontSize: 16 },
+  btn: { alignSelf: 'flex-start', marginTop: 10, backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 22 },
+  btnText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.accentText },
 
-  activityRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border },
-  activityText: { flex: 1, fontFamily: fonts.sans, fontSize: 13, color: colors.text },
-  activityStatus: { fontFamily: fonts.sansSemiBold, fontSize: 11.5, color: colors.accent },
+  section: { marginTop: 30, gap: 12 },
+  secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  secTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text },
+  seeAll: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
 
-  fab: {
-    position: 'fixed' as any,
-    right: 32,
-    bottom: 32,
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: '0 10px 24px rgba(0,0,0,0.25)',
-  } as any,
-  fabMobile: { bottom: 32 + MOBILE_TAB_BAR_HEIGHT },
-  fabText: { fontFamily: fonts.sansBold, fontSize: 26, color: colors.accentText, lineHeight: 28 },
+  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  card: { flexGrow: 1, flexBasis: 240, flexDirection: 'row', gap: 12, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  cardThumb: { width: 64, height: 64, borderRadius: 10 },
+  cardBody: { flex: 1, minWidth: 0, justifyContent: 'center', gap: 2 },
+  cardTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14.5, color: colors.text },
+  cardMeta: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft },
+  cardOpen: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.text, marginTop: 2 },
+  cardOpenNum: { fontFamily: fonts.sansBold, color: colors.accent },
+  cardLink: { fontFamily: fonts.sansBold, fontSize: 12.5, color: colors.accent, marginTop: 2 },
+
+  thumb: { backgroundColor: colors.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+
+  activity: { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: 1, borderColor: colors.border },
+  activityMain: { flex: 1, minWidth: 0 },
+  activityTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  activitySub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1 },
+  activitySide: { alignItems: 'flex-end' },
+  activityAmount: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.text },
+  activityStatus: { fontFamily: fonts.sansSemiBold, fontSize: 11.5, color: colors.accent, marginTop: 1 },
+  statusMuted: { color: colors.textSoft },
+  statusWarn: { color: colors.danger },
 });
