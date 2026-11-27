@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { apiFetch } from '@kicko/shared';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { exploreApi, Venue, BookedSlot } from '../../../src/lib/venuesApi';
 import { bookingsApi, paymentsApi, Booking, Payment, SplitFormat } from '../../../src/lib/bookingsApi';
@@ -14,7 +16,9 @@ import { StarRating, StarRatingInput } from '../../../src/components/StarRating'
 import { ReviewCard, ReviewListPanel, LoadMoreButton } from '../../../src/components/ReviewList';
 import { hourSlots, localDate, slotRange } from '../../../src/lib/slots';
 import { DatePicker, isPickableDate, shortDateLabel } from '../../../src/components/DatePicker';
+import { VenuePhotos } from '../../../src/components/VenuePhotos';
 import { TimePicker, TimeRange, hhmm, hourStates, rangeFromParams, useNow, validRange } from '../../../src/components/TimePicker';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
 // Admin-editable via /admin-dashboard/settings — this is only a preview
 // before submitting; the server recomputes and is the source of truth for
@@ -64,11 +68,26 @@ export default function ExploreVenueDetail() {
   const [payment, setPayment] = useState<Payment | null>(null);
   const [serviceFeeTiers, setServiceFeeTiers] = useState<ServiceFeeTier[]>(DEFAULT_SERVICE_FEE_TIERS);
 
+  const [reviewsOpen, setReviewsOpen] = useState(false);
+  const { width } = useWindowDimensions();
+  const narrow = width < 760;
+
+  // Pre-fill the M-Pesa number from the player's profile, if they've set one.
+  useEffect(() => {
+    apiFetch<{ user: { phone: string | null } }>('/api/account/me')
+      .then(({ user }) => user.phone && setPhone((cur) => cur || user.phone!))
+      .catch(() => {});
+  }, []);
+
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const { reviews, average, count, eligibleBookingId, hasMore, loading: reviewsLoading, loaded: reviewsLoaded, loadMore, refresh: refreshReviews } = useVenueReviews(id);
+  // Someone who played here gets the reviews opened, so the review form is in view.
+  useEffect(() => {
+    if (eligibleBookingId) setReviewsOpen(true);
+  }, [eligibleBookingId]);
 
   useEffect(() => {
     if (!id) return;
@@ -250,7 +269,7 @@ export default function ExploreVenueDetail() {
   if (!venue) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.accent} />
+        <KickoLoader inline />
       </View>
     );
   }
@@ -259,351 +278,295 @@ export default function ExploreVenueDetail() {
   const pairFormat = sportContent.pairFormats.find((f) => f.key === splitFormat);
   const splitPreview = computeSessionSplit(subtotal, pairFormat?.totalPlayers ?? 2, serviceFeeTiers);
 
-  return (
-    <View style={styles.layout}>
-      <View style={styles.mainCol}>
-        <View style={styles.gallery}>
-          <View style={styles.galleryMain}>{venue.photos[0] && <Image source={{ uri: venue.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" />}</View>
-          <View style={styles.gallerySide}>
-            <View style={styles.gallerySideCell}>{venue.photos[1] && <Image source={{ uri: venue.photos[1] }} style={StyleSheet.absoluteFill} resizeMode="cover" />}</View>
-            <View style={styles.gallerySideCell}>{venue.photos[2] && <Image source={{ uri: venue.photos[2] }} style={StyleSheet.absoluteFill} resizeMode="cover" />}</View>
+  const isSquad = sportContent.bookingMode === 'squad';
+  const pickedLabel = picked ? `${shortDateLabel(selectedDate)} · from ${hhmm(picked.start)} to ${hhmm(picked.end)}` : '';
+  const splitLine = isSquad ? 'Invite two sides. Everyone pays their own share.' : `${pairFormat?.totalPlayers ?? 2} players, about KES ${splitPreview.perPersonShare.toLocaleString()} each`;
+
+  // "Your booking" — appears once a date and time are picked, right under
+  // the time picker and above the reviews, so the page reads top to bottom
+  // as the booking journey (same order as the public venue page).
+  const bookingCard = picked && (
+    <View style={[styles.section, styles.bookingCard]}>
+      {stage === 'form' && (
+        <>
+          <View style={styles.summary}>
+            <Text style={styles.summaryEyebrow}>Your booking</Text>
+            <Text style={styles.summaryWhen}>{pickedLabel}</Text>
+            <Text style={styles.summaryMeta}>
+              {hours} {hours === 1 ? 'hour' : 'hours'} · KES {venue.price_peak.toLocaleString()}/hr
+            </Text>
           </View>
-        </View>
 
-        <Text style={styles.venueName}>{venue.name}</Text>
-        <View style={styles.venueMeta}>
-          {count > 0 && (
-            <View style={styles.venueMetaSport}>
-              <StarRating value={average} size={14} />
-              <Text style={styles.venueMetaText}>
-                {average} ({count} review{count === 1 ? '' : 's'})
-              </Text>
-            </View>
-          )}
-          <Text style={styles.venueMetaText}>{venue.location}</Text>
-          <View style={styles.venueMetaSport}>
-            <SportIcon sport={venue.sport as Sport} size={14} />
-            <Text style={styles.venueMetaText}>{venue.sport}</Text>
+          <Text style={styles.fieldLabel}>Who's paying?</Text>
+          <View style={styles.payOptions}>
+            <PayOption active={mode === 'solo'} onPress={() => setMode('solo')} title="Just me" line={`You pay KES ${total.toLocaleString()}`} />
+            <PayOption active={mode === 'split'} onPress={() => setMode('split')} title="Split with friends" line={splitLine} />
           </View>
-        </View>
 
-        {venue.amenities.length > 0 && (
-          <View style={styles.amenities}>
-            {venue.amenities.map((a) => (
-              <Text key={a} style={styles.amenity}>
-                {a}
-              </Text>
-            ))}
-          </View>
-        )}
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Pick a date</Text>
-          <DatePicker
-            value={selectedDate}
-            onChange={(date) => {
-              setSelectedDate(date);
-              setRange(null);
-            }}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Pick a time</Text>
-          {booked === null ? (
-            <ActivityIndicator color={colors.accent} />
-          ) : slots.length === 0 ? (
-            <Text style={styles.emptyText}>This venue hasn't set its opening hours.</Text>
-          ) : (
-            <TimePicker date={selectedDate} states={states} closeHour={Number(venue.closing_time.slice(0, 2))} value={range} onChange={setRange} now={now} />
-          )}
-          <Text style={styles.slotsHint}>
-            {!picked ? 'Tap the time your game starts.' : !picked.ended ? 'Now tap the time it ends.' : 'To change it, tap a new start time.'}
-          </Text>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Reviews</Text>
-
-          {eligibleBookingId && (
-            <View style={styles.reviewForm}>
-              <Text style={styles.reviewFormLabel}>You played here — leave a review</Text>
-              <StarRatingInput value={reviewRating} onChange={setReviewRating} />
-              <TextInput
-                value={reviewComment}
-                onChangeText={setReviewComment}
-                placeholder="How was it? (optional)"
-                placeholderTextColor={colors.textSoft}
-                multiline
-                numberOfLines={2}
-                style={styles.reviewInput}
-              />
-              {reviewError && <Text style={styles.error}>{reviewError}</Text>}
-              <Pressable disabled={submittingReview} onPress={submitReview} style={[styles.reviewSubmitBtn, submittingReview && styles.btnDisabled]}>
-                <Text style={styles.reviewSubmitBtnText}>{submittingReview ? 'Saving…' : 'Post review'}</Text>
-              </Pressable>
-            </View>
-          )}
-
-          {!reviewsLoaded ? (
-            <ActivityIndicator color={colors.accent} />
-          ) : reviews.length === 0 ? (
-            <Text style={styles.emptyText}>No reviews yet — be the first to play and review this venue.</Text>
-          ) : (
+          {/* Game type: rugby sevens/fifteens/touch etc. — solo and squad bookings. */}
+          {(mode === 'solo' || isSquad) && sportContent.sessionFormats.length > 0 && (
             <>
-              <ReviewListPanel>
-                {reviews.map((r) => (
-                  <ReviewCard key={r.id} review={r} />
+              <Text style={styles.fieldLabel}>Game type</Text>
+              <View style={styles.chipRow}>
+                {sportContent.sessionFormats.map((f) => (
+                  <Chip key={f.key} active={sessionFormat === f.key} onPress={() => setSessionFormat(f.key)} label={f.label} />
                 ))}
-              </ReviewListPanel>
-              {hasMore && <LoadMoreButton onPress={loadMore} loading={reviewsLoading} />}
+              </View>
+              {sessionFormat && <Text style={styles.help}>{sportContent.sessionFormats.find((f) => f.key === sessionFormat)?.description}</Text>}
             </>
           )}
-        </View>
-      </View>
 
-      <View style={styles.bookingCard}>
-        {stage === 'form' && (
-          <>
-            <Text style={styles.cardTitle}>Book this venue</Text>
-            <Text style={styles.priceLine}>
-              KES {venue.price_peak.toLocaleString()} <Text style={styles.priceUnit}>/ hour</Text>
-            </Text>
+          {mode === 'solo' ? (
+            <>
+              <Text style={styles.fieldLabel}>M-Pesa number</Text>
+              <TextInput
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="0712 345 678"
+                placeholderTextColor={colors.textSoft}
+                keyboardType="phone-pad"
+                inputMode="tel"
+                autoComplete="tel"
+                style={styles.input}
+              />
+              <Text style={styles.help}>We'll send the payment prompt to this phone.</Text>
 
-            <View style={styles.modeToggle}>
-              <Pressable onPress={() => setMode('solo')} style={[styles.modeOption, mode === 'solo' && styles.modeOptionActive]}>
-                <Text style={[styles.modeOptionText, mode === 'solo' && styles.modeOptionTextActive]}>Book solo</Text>
+              <View style={styles.breakdown}>
+                <Row label={`Pitch, ${hours} ${hours === 1 ? 'hour' : 'hours'}`} value={subtotal} />
+                <Row label="Booking fee" value={serviceFee} />
+                <Row label="Total" value={total} strong />
+              </View>
+
+              {formError && <Text style={styles.error}>{formError}</Text>}
+              <Pressable disabled={submitting} onPress={submitBooking} style={[styles.btn, submitting && styles.btnDisabled]}>
+                <Text style={styles.btnText}>{submitting ? 'Sending the prompt…' : `Pay KES ${total.toLocaleString()} with M-Pesa`}</Text>
               </Pressable>
-              <Pressable onPress={() => setMode('split')} style={[styles.modeOption, mode === 'split' && styles.modeOptionActive]}>
-                <Text style={[styles.modeOptionText, mode === 'split' && styles.modeOptionTextActive]}>Split with friends</Text>
-              </Pressable>
-            </View>
-
-            <Text style={styles.fieldLabel}>Date &amp; time</Text>
-            <View style={styles.fieldValue}>
-              <Text style={styles.fieldValueText}>
-                {!picked
-                  ? 'Pick a date and time'
-                  : `${shortDateLabel(selectedDate)}, from ${hhmm(picked.start)} to ${hhmm(picked.end)} (${hours} hour${hours === 1 ? '' : 's'})`}
-              </Text>
-            </View>
-
-            {mode === 'solo' ? (
-              <>
-                {sportContent.sessionFormats.length > 0 && (
-                  <>
-                    <Text style={styles.fieldLabel}>Game type</Text>
-                    <View style={styles.formatList}>
-                      {sportContent.sessionFormats.map((f) => {
-                        const active = sessionFormat === f.key;
-                        return (
-                          <Pressable
-                            key={f.key}
-                            onPress={() => setSessionFormat(f.key)}
-                            style={[styles.formatCard, active && styles.formatCardActive]}
-                          >
-                            <View style={styles.formatCardText}>
-                              <Text style={[styles.formatCardLabel, active && styles.formatCardLabelActive]}>{f.label}</Text>
-                              <Text style={styles.formatCardDesc}>{f.description}</Text>
-                            </View>
-                            <View style={[styles.formatRadio, active && styles.formatRadioActive]}>
-                              {active && <View style={styles.formatRadioDot} />}
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </>
-                )}
-
-                <Text style={styles.fieldLabel}>M-Pesa phone number</Text>
-                <TextInput
-                  value={phone}
-                  onChangeText={setPhone}
-                  placeholder="+254 7XX XXX XXX"
-                  placeholderTextColor={colors.textSoft}
-                  style={styles.phoneInput}
-                />
-
-                <View style={styles.breakdown}>
-                  <View style={styles.breakdownRow}>
-                    <Text style={styles.breakdownLabel}>Slot ({hours} hr{hours === 1 ? '' : 's'})</Text>
-                    <Text style={styles.breakdownValue}>KES {subtotal.toLocaleString()}</Text>
+            </>
+          ) : !isSquad ? (
+            <>
+              {sportContent.pairFormats.length > 1 && (
+                <>
+                  <Text style={styles.fieldLabel}>Format</Text>
+                  <View style={styles.chipRow}>
+                    {sportContent.pairFormats.map((f) => (
+                      <Chip
+                        key={f.key}
+                        active={splitFormat === f.key}
+                        label={f.label}
+                        onPress={() => {
+                          setSplitFormat(f.key);
+                          setPartnerPhones(Array(f.totalPlayers - 1).fill(''));
+                          setPartnerOpen(Array(f.totalPlayers - 1).fill(false));
+                        }}
+                      />
+                    ))}
                   </View>
-                  <View style={styles.breakdownRow}>
-                    <Text style={styles.breakdownLabel}>Booking fee</Text>
-                    <Text style={styles.breakdownValue}>KES {serviceFee.toLocaleString()}</Text>
-                  </View>
-                  <View style={[styles.breakdownRow, styles.breakdownTotal]}>
-                    <Text style={styles.breakdownTotalLabel}>Total</Text>
-                    <Text style={styles.breakdownTotalValue}>KES {total.toLocaleString()}</Text>
-                  </View>
-                </View>
+                </>
+              )}
 
-                {formError && <Text style={styles.error}>{formError}</Text>}
-
-                <Pressable
-                  disabled={!selectionRange || submitting}
-                  onPress={submitBooking}
-                  style={[styles.btn, (!selectionRange || submitting) && styles.btnDisabled]}
-                >
-                  <Text style={styles.btnText}>{submitting ? 'Starting…' : 'Continue to pay with M-Pesa'}</Text>
-                </Pressable>
-              </>
-            ) : sportContent.bookingMode === 'pair' ? (
-              <>
-                <Text style={styles.fieldLabel}>Format</Text>
-                <View style={styles.modeToggle}>
-                  {sportContent.pairFormats.map((f) => (
-                    <Pressable
-                      key={f.key}
-                      onPress={() => {
-                        setSplitFormat(f.key);
-                        setPartnerPhones(Array(f.totalPlayers - 1).fill(''));
-                        setPartnerOpen(Array(f.totalPlayers - 1).fill(false));
-                      }}
-                      style={[styles.modeOption, splitFormat === f.key && styles.modeOptionActive]}
-                    >
-                      <Text style={[styles.modeOptionText, splitFormat === f.key && styles.modeOptionTextActive]}>{f.label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-
+              <Text style={styles.fieldLabel}>The other players</Text>
+              <View style={styles.players}>
                 {partnerPhones.map((p, i) => (
-                  <View key={i}>
-                    <View style={styles.slotHeaderRow}>
-                      <Text style={styles.fieldLabel}>Player {i + 2}</Text>
-                      <Pressable onPress={() => setPartnerOpen((prev) => prev.map((existing, idx) => (idx === i ? !existing : existing)))}>
-                        <Text style={styles.slotToggleLink}>{partnerOpen[i] ? 'Name a player instead' : "I don't have one yet — leave it open"}</Text>
-                      </Pressable>
-                    </View>
+                  <View key={i} style={styles.playerRow}>
+                    <Text style={styles.playerNum}>Player {i + 2}</Text>
                     {partnerOpen[i] ? (
-                      <Text style={styles.openSlotNote}>Open — any Kicko player can claim this spot from Open Sessions.</Text>
+                      <Text style={styles.openSpot}>Open spot. Any Kicko player can claim it.</Text>
                     ) : (
                       <TextInput
                         value={p}
                         onChangeText={(v) => setPartnerPhones((prev) => prev.map((existing, idx) => (idx === i ? v : existing)))}
-                        placeholder="+254 7XX XXX XXX"
+                        placeholder="Their phone number"
                         placeholderTextColor={colors.textSoft}
-                        style={styles.phoneInput}
+                        keyboardType="phone-pad"
+                        inputMode="tel"
+                        style={[styles.input, styles.playerInput]}
                       />
                     )}
+                    <Pressable onPress={() => setPartnerOpen((prev) => prev.map((existing, idx) => (idx === i ? !existing : existing)))}>
+                      <Text style={styles.linkText}>{partnerOpen[i] ? 'Add a number' : 'Leave open'}</Text>
+                    </Pressable>
                   </View>
                 ))}
+              </View>
+              <Text style={styles.help}>Each named player gets a request to accept and pay their share. They need a Kicko account.</Text>
 
-                <View style={styles.breakdown}>
-                  <View style={styles.breakdownRow}>
-                    <Text style={styles.breakdownLabel}>Each player pays</Text>
-                    <Text style={styles.breakdownValue}>KES {splitPreview.perPersonShare.toLocaleString()}</Text>
-                  </View>
-                  <View style={[styles.breakdownRow, styles.breakdownTotal]}>
-                    <Text style={styles.breakdownTotalLabel}>Total ({pairFormat?.totalPlayers} players)</Text>
-                    <Text style={styles.breakdownTotalValue}>KES {splitPreview.totalTarget.toLocaleString()}</Text>
-                  </View>
-                </View>
+              <View style={styles.breakdown}>
+                <Row label="Each player pays" value={splitPreview.perPersonShare} />
+                <Row label={`Total, ${pairFormat?.totalPlayers} players`} value={splitPreview.totalTarget} strong />
+              </View>
 
-                <Text style={styles.splitNote}>
-                  A named player needs a Kicko account already — they'll get a notification to accept and pay their own share. An open spot is
-                  listed under Open Sessions for anyone to claim.
-                </Text>
+              {formError && <Text style={styles.error}>{formError}</Text>}
+              <Pressable disabled={submitting} onPress={submitSplitBooking} style={[styles.btn, submitting && styles.btnDisabled]}>
+                <Text style={styles.btnText}>{submitting ? 'Starting…' : 'Send requests to split'}</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={styles.fieldLabel}>Who can join?</Text>
+              <View style={styles.payOptions}>
+                <PayOption active={!isOpenSession} onPress={() => setIsOpenSession(false)} title="Invite only" line="Players join through a link or invite you send." />
+                <PayOption active={isOpenSession} onPress={() => setIsOpenSession(true)} title="Open" line="Listed under Open Sessions. Anyone can join a side." />
+              </View>
+              <Text style={styles.help}>
+                You'll set up two sides ({sportContent.sideNames.home} and {sportContent.sideNames.away}). Everyone pays their own share once the roster is set.
+              </Text>
 
-                {formError && <Text style={styles.error}>{formError}</Text>}
+              {formError && <Text style={styles.error}>{formError}</Text>}
+              <Pressable disabled={submitting} onPress={submitSession} style={[styles.btn, submitting && styles.btnDisabled]}>
+                <Text style={styles.btnText}>{submitting ? 'Starting…' : 'Start a match session'}</Text>
+              </Pressable>
+            </>
+          )}
+        </>
+      )}
 
-                <Pressable
-                  disabled={!selectionRange || submitting}
-                  onPress={submitSplitBooking}
-                  style={[styles.btn, (!selectionRange || submitting) && styles.btnDisabled]}
-                >
-                  <Text style={styles.btnText}>{submitting ? 'Starting…' : 'Start booking — everyone pays their share'}</Text>
+      {stage === 'stk' && payment && (
+        <View style={styles.stkPanel}>
+          <Text style={styles.summaryEyebrow}>Check your phone</Text>
+          <Text style={styles.stkTitle}>Enter your M-Pesa PIN</Text>
+          <Text style={styles.stkBody}>
+            We sent a payment prompt to <Text style={styles.stkStrong}>{payment.phone_number}</Text> for <Text style={styles.stkStrong}>KES {payment.amount.toLocaleString()}</Text>.
+          </Text>
+          {formError && <Text style={styles.error}>{formError}</Text>}
+          <Pressable onPress={simulateConfirm} disabled={submitting}>
+            <Text style={styles.linkText}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {stage === 'success' && booking && (
+        <View style={styles.stkPanel}>
+          <Text style={styles.summaryEyebrow}>Booked</Text>
+          <Text style={styles.stkTitle}>You're playing {shortDateLabel(selectedDate).toLowerCase() === 'today' || shortDateLabel(selectedDate).toLowerCase() === 'tomorrow' ? shortDateLabel(selectedDate).toLowerCase() : `on ${shortDateLabel(selectedDate)}`}</Text>
+          <Text style={styles.stkBody}>
+            {venue.name}, {new Date(booking.start_at).toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit', hour12: false })}. KES {booking.total_amount.toLocaleString()} paid with M-Pesa.
+          </Text>
+          <Pressable style={styles.btn} onPress={() => router.push(`/player/bookings/${booking.id}` as any)}>
+            <Text style={styles.btnText}>See your booking</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+
+  return (
+    <View style={styles.page}>
+      <VenuePhotos photos={venue.photos} sport={venue.sport as Sport} narrow={narrow} venueName={venue.name} />
+
+      <Text style={styles.venueName}>{venue.name}</Text>
+      <View style={styles.venueMeta}>
+        <Text style={styles.venueMetaText}>{venue.location}</Text>
+        <Text style={styles.venueMetaText}>·</Text>
+        <View style={styles.venueMetaSport}>
+          <SportIcon sport={venue.sport as Sport} size={14} />
+          <Text style={[styles.venueMetaText, styles.capitalize]}>{venue.sport}</Text>
+        </View>
+      </View>
+      {count > 0 && (
+        <View style={styles.ratingRow}>
+          <StarRating value={average} size={14} />
+          <Text style={styles.venueMetaText}>
+            {Number(average).toFixed(1)} · {count} review{count === 1 ? '' : 's'}
+          </Text>
+        </View>
+      )}
+      <Text style={styles.priceLine}>
+        KES {venue.price_peak.toLocaleString()} <Text style={styles.priceUnit}>/ hour</Text>
+      </Text>
+
+      {venue.amenities.length > 0 && (
+        <View style={styles.amenities}>
+          {venue.amenities.map((a) => (
+            <Text key={a} style={styles.amenity}>
+              {a}
+            </Text>
+          ))}
+        </View>
+      )}
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Pick a date</Text>
+        <DatePicker
+          value={selectedDate}
+          onChange={(date) => {
+            setSelectedDate(date);
+            setRange(null);
+          }}
+        />
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Pick a time</Text>
+        {booked === null ? (
+          <KickoLoader inline />
+        ) : slots.length === 0 ? (
+          <Text style={styles.emptyText}>This venue hasn't set its opening hours.</Text>
+        ) : (
+          <TimePicker date={selectedDate} states={states} closeHour={Number(venue.closing_time.slice(0, 2))} value={range} onChange={setRange} now={now} />
+        )}
+        <Text style={styles.slotsHint}>
+          {!picked ? 'Tap the time your game starts.' : !picked.ended ? 'Now tap the time it ends.' : 'To change it, tap a new start time.'}
+        </Text>
+      </View>
+
+      {bookingCard}
+
+      <View style={styles.section}>
+        {/* Collapsed by default, like the public venue page — unless the player can leave a review. */}
+        <Pressable onPress={() => setReviewsOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: reviewsOpen }} style={styles.reviewsHead}>
+          <Text style={[styles.sectionTitle, styles.reviewsTitle]}>Reviews</Text>
+          {count > 0 ? (
+            <>
+              <StarRating value={average} size={13} />
+              <Text style={styles.reviewsCount}>
+                {Number(average).toFixed(1)} · {count}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.reviewsCount}>None yet</Text>
+          )}
+          <View style={reviewsOpen && styles.chevronOpen}>
+            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+              <Path d="M6 9l6 6 6-6" stroke={colors.textSoft} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </View>
+        </Pressable>
+
+        {reviewsOpen && (
+          <View style={styles.reviewsBody}>
+            {eligibleBookingId && (
+              <View style={styles.reviewForm}>
+                <Text style={styles.reviewFormLabel}>You played here. How was it?</Text>
+                <StarRatingInput value={reviewRating} onChange={setReviewRating} />
+                <TextInput
+                  value={reviewComment}
+                  onChangeText={setReviewComment}
+                  placeholder="Tell other players (optional)"
+                  placeholderTextColor={colors.textSoft}
+                  multiline
+                  numberOfLines={2}
+                  style={styles.reviewInput}
+                />
+                {reviewError && <Text style={styles.error}>{reviewError}</Text>}
+                <Pressable disabled={submittingReview} onPress={submitReview} style={[styles.reviewSubmitBtn, submittingReview && styles.btnDisabled]}>
+                  <Text style={styles.reviewSubmitBtnText}>{submittingReview ? 'Saving…' : 'Post review'}</Text>
                 </Pressable>
-              </>
+              </View>
+            )}
+            {!reviewsLoaded ? (
+              <KickoLoader inline />
+            ) : reviews.length === 0 ? (
+              <Text style={styles.emptyText}>No reviews yet. Play here and be the first.</Text>
             ) : (
               <>
-                {sportContent.sessionFormats.length > 0 && (
-                  <>
-                    <Text style={styles.fieldLabel}>Game type</Text>
-                    <View style={styles.formatList}>
-                      {sportContent.sessionFormats.map((f) => {
-                        const active = sessionFormat === f.key;
-                        return (
-                          <Pressable
-                            key={f.key}
-                            onPress={() => setSessionFormat(f.key)}
-                            style={[styles.formatCard, active && styles.formatCardActive]}
-                          >
-                            <View style={styles.formatCardText}>
-                              <Text style={[styles.formatCardLabel, active && styles.formatCardLabelActive]}>{f.label}</Text>
-                              <Text style={styles.formatCardDesc}>{f.description}</Text>
-                            </View>
-                            <View style={[styles.formatRadio, active && styles.formatRadioActive]}>
-                              {active && <View style={styles.formatRadioDot} />}
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </>
-                )}
-
-                <Text style={styles.splitNote}>
-                  You'll invite two sides ({sportContent.sideNames.home} &amp; {sportContent.sideNames.away}), and everyone pays their own share once
-                  the roster's set.
-                </Text>
-
-                <View style={styles.visibilityToggle}>
-                  <Pressable onPress={() => setIsOpenSession(false)} style={[styles.modeOption, !isOpenSession && styles.modeOptionActive]}>
-                    <Text style={[styles.modeOptionText, !isOpenSession && styles.modeOptionTextActive]}>Private</Text>
-                  </Pressable>
-                  <Pressable onPress={() => setIsOpenSession(true)} style={[styles.modeOption, isOpenSession && styles.modeOptionActive]}>
-                    <Text style={[styles.modeOptionText, isOpenSession && styles.modeOptionTextActive]}>Open</Text>
-                  </Pressable>
-                </View>
-                <Text style={styles.openSlotNote}>
-                  {isOpenSession
-                    ? 'Listed under Open Sessions — any Kicko player can join a side directly, no invite needed.'
-                    : 'Invite-only — players join via a link or phone invite you send them.'}
-                </Text>
-
-                {formError && <Text style={styles.error}>{formError}</Text>}
-
-                <Pressable
-                  disabled={!selectionRange || submitting}
-                  onPress={submitSession}
-                  style={[styles.btn, (!selectionRange || submitting) && styles.btnDisabled]}
-                >
-                  <Text style={styles.btnText}>{submitting ? 'Starting…' : 'Start a match session'}</Text>
-                </Pressable>
+                <ReviewListPanel>
+                  {reviews.map((r) => (
+                    <ReviewCard key={r.id} review={r} />
+                  ))}
+                </ReviewListPanel>
+                {hasMore && <LoadMoreButton onPress={loadMore} loading={reviewsLoading} />}
               </>
             )}
-          </>
-        )}
-
-        {stage === 'stk' && payment && (
-          <View style={styles.stkPanel}>
-            <Text style={styles.stkIcon}>📱</Text>
-            <Text style={styles.stkTitle}>STK push sent</Text>
-            <Text style={styles.stkBody}>
-              Check <Text style={styles.stkStrong}>{payment.phone_number}</Text> and enter your M-Pesa PIN to pay{' '}
-              <Text style={styles.stkStrong}>KES {payment.amount.toLocaleString()}</Text>.
-            </Text>
-            {formError && <Text style={styles.error}>{formError}</Text>}
-            <Pressable onPress={simulateConfirm} disabled={submitting}>
-              <Text style={styles.confirmLink}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {stage === 'success' && booking && (
-          <View style={styles.stkPanel}>
-            <Text style={styles.stkIcon}>✅</Text>
-            <Text style={styles.stkTitle}>Booking confirmed</Text>
-            <Text style={styles.stkBody}>
-              KES {booking.total_amount.toLocaleString()} paid via M-Pesa. {venue.name},{' '}
-              {new Date(booking.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', hour: 'numeric', minute: '2-digit' })}.
-            </Text>
-            <Pressable style={styles.btn} onPress={() => router.push('/player/bookings')}>
-              <Text style={styles.btnText}>View my bookings</Text>
-            </Pressable>
           </View>
         )}
       </View>
@@ -611,145 +574,118 @@ export default function ExploreVenueDetail() {
   );
 }
 
+function PayOption({ active, onPress, title, line }: { active: boolean; onPress: () => void; title: string; line: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: active }} style={[styles.payOption, active && styles.payOptionActive]}>
+      <View style={[styles.radio, active && styles.radioActive]}>{active && <View style={styles.radioDot} />}</View>
+      <View style={styles.payOptionText}>
+        <Text style={styles.payOptionTitle}>{title}</Text>
+        <Text style={styles.payOptionLine}>{line}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function Chip({ active, onPress, label }: { active: boolean; onPress: () => void; label: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: active }} style={[styles.chip, active && styles.chipActive]}>
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Row({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <View style={[styles.row, strong && styles.rowTotal]}>
+      <Text style={strong ? styles.rowTotalText : styles.rowLabel}>{label}</Text>
+      <Text style={strong ? styles.rowTotalText : styles.rowValue}>KES {value.toLocaleString()}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginBottom: 12 },
+  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginTop: 12 },
 
-  layout: { flexDirection: 'row', flexWrap: 'wrap', gap: 40, alignItems: 'flex-start' },
-  mainCol: { flex: 1.6, minWidth: 320 },
-
-  gallery: { flexDirection: 'row', gap: 12, height: 320, marginBottom: 28 },
-  galleryMain: { flex: 1.6, borderRadius: 20, backgroundImage: `linear-gradient(135deg, ${colors.accent}, ${colors.surface2})`, overflow: 'hidden' } as any,
-  gallerySide: { flex: 1, gap: 12 },
-  gallerySideCell: { flex: 1, borderRadius: 16, backgroundImage: `linear-gradient(135deg, ${colors.surface2}, ${colors.accentSoft})`, overflow: 'hidden' } as any,
+  // One column at every width: the page reads top to bottom as the booking journey.
+  page: { width: '100%', maxWidth: 760, alignSelf: 'center' },
 
   venueName: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, marginBottom: 6 },
-  venueMeta: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 },
+  venueMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 8 },
   venueMetaSport: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  venueMetaText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, textTransform: 'capitalize' },
+  venueMetaText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
+  capitalize: { textTransform: 'capitalize' },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  priceLine: { fontFamily: fonts.serif, fontSize: 20, fontWeight: '700', color: colors.text, marginTop: 4 },
+  priceUnit: { fontFamily: fonts.sans, fontSize: 13.5, fontWeight: '400', color: colors.textSoft },
 
-  amenities: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 26 },
+  amenities: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10, marginBottom: 26 },
   amenity: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 16, fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft },
 
   section: { marginBottom: 30 },
   sectionTitle: { fontFamily: fonts.serifMedium, fontSize: 17, color: colors.text, marginBottom: 14 },
-
-  dateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  dateChip: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  dateChipActive: { backgroundColor: colors.accent, borderColor: 'transparent' },
-  dateChipText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.textSoft },
-  dateChipTextActive: { color: colors.accentText },
-
-  slotsHint: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 10 },
+  slotsHint: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 10 },
   emptyText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
 
+  // Your booking
+  bookingCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.accent, borderRadius: radius.lg, padding: 18 },
+  summary: { paddingBottom: 14, borderBottomWidth: 1, borderColor: colors.border },
+  summaryEyebrow: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.accent },
+  summaryWhen: { fontFamily: fonts.sansBold, fontSize: 18, color: colors.text, marginTop: 2 },
+  summaryMeta: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, marginTop: 2 },
+
+  fieldLabel: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.text, marginTop: 18, marginBottom: 8 },
+  help: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, lineHeight: 18, marginTop: 8 },
+  linkText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.accent },
+
+  payOptions: { gap: 8 },
+  payOption: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  payOptionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  payOptionText: { flex: 1 },
+  payOptionTitle: { fontFamily: fonts.sansBold, fontSize: 14.5, color: colors.text },
+  payOptionLine: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1 },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  radioActive: { borderColor: colors.accent },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
+
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  chipText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
+  chipTextActive: { color: colors.accentText },
+
+  input: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, fontFamily: fonts.sans, fontSize: 14.5, color: colors.text } as any,
+  players: { gap: 10 },
+  playerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  playerNum: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft, width: 62 },
+  playerInput: { flex: 1, minWidth: 160 },
+  openSpot: { flex: 1, minWidth: 160, fontFamily: fonts.sans, fontSize: 13, color: colors.text, paddingVertical: 12 },
+
+  breakdown: { marginTop: 18, paddingTop: 6, borderTopWidth: 1, borderColor: colors.border },
+  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7 },
+  rowLabel: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
+  rowValue: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.text },
+  rowTotal: { borderTopWidth: 1, borderColor: colors.border, paddingTop: 10, marginTop: 4 },
+  rowTotalText: { fontFamily: fonts.sansBold, fontSize: 15.5, color: colors.text },
+
+  btn: { marginTop: 18, backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 15, alignItems: 'center' },
+  btnDisabled: { opacity: 0.45 },
+  btnText: { fontFamily: fonts.sansBold, fontSize: 15, color: colors.accentText },
+
+  stkPanel: { alignItems: 'center', paddingVertical: 8, gap: 4 },
+  stkTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.text },
+  stkBody: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, textAlign: 'center', lineHeight: 20, marginBottom: 10 },
+  stkStrong: { fontFamily: fonts.sansBold, color: colors.text },
+
+  // Reviews
+  reviewsHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
+  reviewsTitle: { marginBottom: 0, flex: 1 },
+  reviewsCount: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
+  chevronOpen: { transform: [{ rotate: '180deg' }] },
+  reviewsBody: { paddingTop: 16 },
   reviewForm: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 16, marginBottom: 20 },
-  reviewFormLabel: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text, marginBottom: 10 },
-  reviewInput: {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 12,
-    fontFamily: fonts.sans,
-    fontSize: 13.5,
-    color: colors.text,
-    minHeight: 60,
-    textAlignVertical: 'top',
-  },
+  reviewFormLabel: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.text, marginBottom: 10 },
+  reviewInput: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, marginTop: 12, fontFamily: fonts.sans, fontSize: 13.5, color: colors.text, minHeight: 60, textAlignVertical: 'top' },
   reviewSubmitBtn: { alignSelf: 'flex-start', marginTop: 12, backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 18 },
   reviewSubmitBtnText: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.accentText },
-
-  bookingCard: {
-    flex: 1,
-    minWidth: 300,
-    maxWidth: 380,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: 24,
-    position: 'sticky' as any,
-    top: 20,
-  },
-  cardTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.textSoft, marginBottom: 12 },
-  priceLine: { fontFamily: fonts.serif, fontSize: 24, fontWeight: '700', color: colors.text, marginBottom: 18 },
-  priceUnit: { fontFamily: fonts.sans, fontSize: 14, fontWeight: '400', color: colors.textSoft },
-
-  modeToggle: { flexDirection: 'row', backgroundColor: colors.bg, borderRadius: radius.pill, padding: 4, marginBottom: 6, gap: 4 },
-  modeOption: { flex: 1, paddingVertical: 8, borderRadius: radius.pill, alignItems: 'center' },
-  modeOptionActive: { backgroundColor: colors.accent },
-  modeOptionText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.textSoft },
-  modeOptionTextActive: { color: colors.accentText },
-
-  formatList: { gap: 8, marginBottom: 6 },
-  formatCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-  },
-  formatCardActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  formatCardText: { flex: 1 },
-  formatCardLabel: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.text },
-  formatCardLabelActive: { color: colors.accent },
-  formatCardDesc: { fontFamily: fonts.sans, fontSize: 11.5, lineHeight: 15, color: colors.textSoft, marginTop: 2 },
-  formatRadio: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  formatRadioActive: { borderColor: colors.accent },
-  formatRadioDot: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.accent },
-  splitNote: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, lineHeight: 19, marginTop: 14, marginBottom: 4 },
-  visibilityToggle: { flexDirection: 'row', backgroundColor: colors.bg, borderRadius: radius.pill, padding: 4, marginTop: 14, gap: 4 },
-  openSlotNote: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, lineHeight: 17, marginTop: 8 },
-
-  fieldLabel: { fontFamily: fonts.sansBold, fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.5, color: colors.textSoft, marginTop: 16, marginBottom: 6 },
-  slotHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  slotToggleLink: { fontFamily: fonts.sansSemiBold, fontSize: 11.5, color: colors.accent, marginBottom: 6 },
-  fieldValue: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
-  fieldValueText: { fontFamily: fonts.sans, fontSize: 14, color: colors.text },
-  phoneInput: {
-    backgroundColor: colors.bg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    color: colors.text,
-    outlineStyle: 'none',
-  } as any,
-
-  breakdown: { marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.border },
-  breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 },
-  breakdownLabel: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
-  breakdownValue: { fontFamily: fonts.sans, fontSize: 13, color: colors.text },
-  breakdownTotal: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 2 },
-  breakdownTotalLabel: { fontFamily: fonts.sansBold, fontSize: 15, color: colors.text },
-  breakdownTotalValue: { fontFamily: fonts.sansBold, fontSize: 15, color: colors.text },
-
-  btn: { marginTop: 18, backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 14, alignItems: 'center' },
-  btnDisabled: { opacity: 0.4 },
-  btnText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.accentText },
-
-  stkPanel: { alignItems: 'center', paddingVertical: 6 },
-  stkIcon: { fontSize: 32, marginBottom: 10 },
-  stkTitle: { fontFamily: fonts.serifMedium, fontSize: 16, color: colors.text, marginBottom: 8 },
-  stkBody: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, textAlign: 'center', lineHeight: 19, marginBottom: 16 },
-  stkStrong: { fontFamily: fonts.sansBold, color: colors.text },
-  confirmLink: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.accent, textDecorationLine: 'underline' },
 });
