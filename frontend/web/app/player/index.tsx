@@ -4,6 +4,8 @@ import { Link, useFocusEffect } from 'expo-router';
 import { apiFetch, colors, fonts, radius } from '@kicko/shared';
 import { exploreApi, VenueBookedSlot } from '../../src/lib/venuesApi';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
+import { sessionsApi, MatchSession } from '../../src/lib/sessionsApi';
+import { TodayGameCard } from '../../src/components/player/TodayGameCard';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import type { Venue } from '../../src/lib/venuesApi';
 import { formatKenyaDate, freeHours, kenyaToday, localDate } from '../../src/lib/slots';
@@ -22,7 +24,56 @@ import { KickoLoader } from '../../src/components/KickoLoader';
 
 const KTZ = 'Africa/Nairobi';
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-KE', { timeZone: KTZ, hour: '2-digit', minute: '2-digit', hour12: false });
-const isUpcoming = (b: Booking, now: number) => (b.status === 'confirmed' || b.status === 'pending_payment') && new Date(b.end_at).getTime() > now;
+// One upcoming game, from either a booking or a match session that's still
+// gathering players — the same merge the Bookings list does, so Home never
+// says "Nothing booked" while a session is on today.
+type UpGame = {
+  key: string;
+  href: string;
+  ref: { kind: 'booking' | 'session'; id: string };
+  venue: Booking['venue'];
+  startAt: string;
+  endAt: string;
+  kindLabel: string;
+  status: { label: string; tone: 'good' | 'warn' | 'bad' };
+  awaitingPay: boolean;
+};
+
+function upcomingGames(bookings: Booking[], sessions: MatchSession[], now: number): UpGame[] {
+  const liveSessions = new Set(sessions.filter((x) => x.phase !== 'funded').map((x) => x.id));
+  const fromBookings: UpGame[] = bookings
+    .filter((b) => (b.status === 'confirmed' || b.status === 'pending_payment') && new Date(b.end_at).getTime() > now)
+    .filter((b) => !(b.session_id && liveSessions.has(b.session_id)))
+    .map((b) => {
+      const isSession = b.booking_type === 'session' && !!b.session_id;
+      const awaitingPay = b.status === 'pending_payment';
+      return {
+        key: `b-${b.id}`,
+        href: isSession ? `/player/sessions/${b.session_id}` : `/player/bookings/${b.id}`,
+        ref: isSession ? { kind: 'session' as const, id: b.session_id! } : { kind: 'booking' as const, id: b.id },
+        venue: b.venue,
+        startAt: b.start_at,
+        endAt: b.end_at,
+        kindLabel: isSession ? 'Match session' : b.booking_type === 'split' ? 'Split with friends' : 'Just you',
+        status: awaitingPay ? { label: 'Awaiting payment', tone: 'warn' as const } : { label: 'Paid', tone: 'good' as const },
+        awaitingPay,
+      };
+    });
+  const fromSessions: UpGame[] = sessions
+    .filter((x) => x.phase !== 'funded' && x.phase !== 'cancelled' && new Date(x.end_at).getTime() > now)
+    .map((x) => ({
+      key: `s-${x.id}`,
+      href: `/player/sessions/${x.id}`,
+      ref: { kind: 'session' as const, id: x.id },
+      venue: x.venue,
+      startAt: x.start_at,
+      endAt: x.end_at,
+      kindLabel: 'Match session',
+      status: x.phase === 'paying' ? { label: 'Collecting payments', tone: 'warn' as const } : x.phase === 'awaiting_decision' ? { label: 'Needs a decision', tone: 'bad' as const } : { label: 'Players joining', tone: 'warn' as const },
+      awaitingPay: false,
+    }));
+  return [...fromBookings, ...fromSessions].sort((a, b) => a.startAt.localeCompare(b.startAt));
+}
 
 /** "Today", "Tomorrow" or "Sat, 29 Nov" for the Kenya date an instant falls on. */
 function dayWord(iso: string): string {
@@ -57,25 +108,36 @@ function Thumb({ venue, style }: { venue: Pick<Venue, 'photos' | 'sport'>; style
   );
 }
 
-function NextGame({ booking, now }: { booking: Booking; now: number }) {
-  const hours = Math.round((new Date(booking.end_at).getTime() - new Date(booking.start_at).getTime()) / 3600000);
-  const awaitingPay = booking.status === 'pending_payment';
+function NextGame({ game, now }: { game: UpGame; now: number }) {
+  // Today: the same game-day card as Bookings → Today (countdown, match code, directions).
+  if (localDate(new Date(game.startAt)) === kenyaToday()) {
+    return (
+      <View style={styles.todayWrap}>
+        <Text style={styles.eyebrow}>Your next game</Text>
+        <TodayGameCard
+          now={now}
+          game={{ href: game.href, ref: game.ref, sport: game.venue.sport, photo: game.venue.photos[0] ?? null, venueName: game.venue.name, location: game.venue.location, startAt: game.startAt, endAt: game.endAt, kindLabel: game.kindLabel, status: game.status }}
+        />
+      </View>
+    );
+  }
+  const hours = Math.round((new Date(game.endAt).getTime() - new Date(game.startAt).getTime()) / 3600000);
   return (
-    <Link href={`/player/bookings/${booking.id}` as any} asChild>
+    <Link href={game.href as any} asChild>
       <Pressable style={styles.next}>
-        <Thumb venue={booking.venue} style={styles.nextThumb} />
+        <Thumb venue={game.venue} style={styles.nextThumb} />
         <View style={styles.nextBody}>
           <Text style={styles.eyebrow}>Your next game</Text>
           <Text style={styles.nextVenue} numberOfLines={1}>
-            {booking.venue.name}
+            {game.venue.name}
           </Text>
           <Text style={styles.nextWhen}>
-            {dayWord(booking.start_at)} · {timeOf(booking.start_at)}–{timeOf(booking.end_at)} · {hours} {hours === 1 ? 'hour' : 'hours'}
+            {dayWord(game.startAt)} · {timeOf(game.startAt)}–{timeOf(game.endAt)} · {hours} {hours === 1 ? 'hour' : 'hours'}
           </Text>
-          <Text style={styles.nextWhere}>{booking.venue.location}</Text>
+          <Text style={styles.nextWhere}>{game.venue.location}</Text>
           <View style={styles.nextFoot}>
-            <Text style={[styles.pill, awaitingPay ? styles.pillWarn : styles.pillGood]}>{awaitingPay ? 'Awaiting payment' : countdown(booking.start_at, booking.end_at, now)}</Text>
-            <Text style={styles.nextCta}>{awaitingPay ? 'Pay now ›' : 'See booking ›'}</Text>
+            <Text style={[styles.pill, game.status.tone === 'good' ? styles.pillGood : styles.pillWarn]}>{game.status.tone === 'good' ? countdown(game.startAt, game.endAt, now) : game.status.label}</Text>
+            <Text style={styles.nextCta}>{game.awaitingPay ? 'Pay now ›' : 'See booking ›'}</Text>
           </View>
         </View>
       </Pressable>
@@ -105,12 +167,19 @@ export default function PlayerHome() {
   const [name, setName] = useState<string | null>(null);
   const [venues, setVenues] = useState<Venue[] | null>(null);
   const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [sessions, setSessions] = useState<MatchSession[]>([]);
   const [todayBooked, setTodayBooked] = useState<VenueBookedSlot[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const [{ venues }, { bookings }, { booked }] = await Promise.all([exploreApi.list(), bookingsApi.mine(), exploreApi.availabilityForDate(kenyaToday())]);
+      const [{ venues }, { bookings }, { booked }, mine] = await Promise.all([
+        exploreApi.list(),
+        bookingsApi.mine(),
+        exploreApi.availabilityForDate(kenyaToday()),
+        sessionsApi.mine().catch(() => ({ sessions: [] as MatchSession[] })),
+      ]);
+      setSessions(mine.sessions);
       setVenues(venues);
       setBookings(bookings);
       setTodayBooked(booked);
@@ -129,7 +198,7 @@ export default function PlayerHome() {
   );
 
   const loading = (venues === null || bookings === null) && !error;
-  const upcoming = (bookings ?? []).filter((b) => isUpcoming(b, now)).sort((a, b) => a.start_at.localeCompare(b.start_at));
+  const upcoming = upcomingGames(bookings ?? [], sessions, now);
   const nextGame = upcoming[0] ?? null;
   const moreUpcoming = upcoming.length - 1;
 
@@ -166,7 +235,7 @@ export default function PlayerHome() {
         </View>
       ) : (
         <>
-          {nextGame ? <NextGame booking={nextGame} now={now} /> : <NoGame />}
+          {nextGame ? <NextGame game={nextGame} now={now} /> : <NoGame />}
           {moreUpcoming > 0 && (
             <Link href="/player/bookings" style={styles.moreLink}>
               {moreUpcoming} more upcoming {moreUpcoming === 1 ? 'game' : 'games'} ›
@@ -282,6 +351,7 @@ const styles = StyleSheet.create({
   error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginBottom: 16 },
   emptyText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
 
+  todayWrap: { gap: 8 },
   next: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface },
   nextEmpty: { borderStyle: 'dashed', borderColor: colors.border },
   nextThumb: { width: 108, height: 108, borderRadius: 14 },
