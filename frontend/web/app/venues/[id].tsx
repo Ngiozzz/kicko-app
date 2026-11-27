@@ -85,7 +85,9 @@ export default function PublicVenueDetail() {
   // consume it. The booking page reads date/hour/hours to keep the pick
   // (hour = start, hours = length).
   const bookingNext = id ? `/player/explore/${id}?date=${selectedDate}${picked ? `&hour=${picked.start}&hours=${pickedHours}` : ''}` : undefined;
-  const signUpHref = withRole('/sign-up', 'player', bookingNext);
+  // Book assumes a returning player (sign-in, "Welcome back"); new players
+  // tap "Create an account" there, which carries the same next along.
+  const signInHref = withRole('/sign-in', 'player', bookingNext);
 
   if (error) {
     return (
@@ -129,7 +131,7 @@ export default function PublicVenueDetail() {
       </View>
       {/* Account creation happens on the next screen, at the point of
           booking — nothing on this page asks for details up front. */}
-      <Link href={signUpHref as any} asChild>
+      <Link href={signInHref as any} asChild>
         <Pressable style={styles.btn}>
           <Text style={styles.btnText}>
             Book {hhmm(picked.start)}–{hhmm(picked.end)}

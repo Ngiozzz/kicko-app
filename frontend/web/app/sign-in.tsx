@@ -118,8 +118,13 @@ export default function SignIn() {
 
   return (
     <AuthLayout headline={copy.headline} subhead={copy.subhead} bullets={copy.bullets}>
-      <Text style={styles.title}>{copy.roleLabel} sign in</Text>
-      <Text style={styles.subtitle}>Enter your details to get back to your account.</Text>
+      {/* Greets a returning player; arriving from a venue's Book button it
+          says what happens next. New players use "Create an account" below,
+          which keeps the same `next`, so their picked game survives either way. */}
+      <Text style={styles.title}>Welcome back</Text>
+      <Text style={styles.subtitle}>
+        {next?.startsWith('/player/explore/') ? 'Sign in to finish your booking.' : `Sign in to your ${copy.roleLabel.toLowerCase()} account.`}
+      </Text>
 
       <Field
         label={usesPhone ? 'Phone number' : 'Email'}
