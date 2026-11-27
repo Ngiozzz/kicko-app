@@ -9,6 +9,7 @@ import { getSportContent } from '../../../src/content/sportContent';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 import { formatKenyaDate, kenyaToday, localDate } from '../../../src/lib/slots';
 import { useNow } from '../../../src/components/TimePicker';
+import { TodayGameCard } from '../../../src/components/player/TodayGameCard';
 
 // Bookings (review P4): two tabs, Upcoming and Past, with games grouped
 // under day headings. Each card says what kind of booking it is in plain
@@ -50,6 +51,7 @@ type Row = {
   startAt: string;
   endAt: string;
   venueId: string;
+  ref: { kind: 'booking' | 'session'; id: string };
   amount: number;
   kind: 'solo' | 'session' | 'split';
   detailNote?: string;
@@ -137,6 +139,7 @@ export default function PlayerBookings() {
         startAt: b.start_at,
         endAt: b.end_at,
         venueId: b.venue.id,
+        ref: b.booking_type === 'session' && b.session_id ? { kind: 'session' as const, id: b.session_id } : { kind: 'booking' as const, id: b.id },
         amount: b.total_amount,
         kind: b.booking_type === 'session' ? 'session' : b.booking_type === 'split' ? 'split' : 'solo',
         detailNote:
@@ -167,6 +170,7 @@ export default function PlayerBookings() {
         startAt: s.start_at,
         endAt: s.end_at,
         venueId: s.venue.id,
+        ref: { kind: 'session' as const, id: s.id },
         amount: s.total_cost,
         kind: 'session',
         detailNote: `${s.format ? `${getSportContent(s.venue.sport).sessionFormats.find((f) => f.key === s.format)?.label ?? s.format} · ` : ''}${s.accepted_count ?? 0} player${s.accepted_count === 1 ? '' : 's'} accepted · ${s.organizer_id === userId ? 'Organized by you' : "Joined a friend's session"}`,
@@ -256,7 +260,14 @@ export default function PlayerBookings() {
       {groups.map((g) => (
         <View key={g.day} style={styles.group}>
           <Text style={styles.dayHead}>{g.day}</Text>
-          {g.rows.map((r) => (
+          {/* Games happening today get the bigger game-day card. */}
+          {tab === 'upcoming' && g.day === 'Today' ? g.rows.map((r) => (
+            <TodayGameCard
+              key={r.key}
+              now={now}
+              game={{ href: r.href, ref: r.ref, sport: r.sport, photo: r.photo, venueName: r.venueName, location: r.location, startAt: r.startAt, endAt: r.endAt, kindLabel: kindLabel(r), status: r.badge }}
+            />
+          )) : g.rows.map((r) => (
             <Link key={r.key} href={r.href as any} asChild>
               <Pressable style={styles.card}>
                 <RowThumb photo={r.photo} sport={r.sport} />
