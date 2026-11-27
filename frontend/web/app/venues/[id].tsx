@@ -9,7 +9,8 @@ import { usePublicVenueReviews } from '../../src/lib/usePublicVenueReviews';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { StarRating } from '../../src/components/StarRating';
 import { ReviewCard, ReviewListPanel, LoadMoreButton } from '../../src/components/ReviewList';
-import { hourSlots, localDate, slotRange, overlaps } from '../../src/lib/slots';
+import { hourSlots, localDate } from '../../src/lib/slots';
+import { TimePicker, TimeRange, hhmm, hourStates, rangeFromParams, useNow, validRange } from '../../src/components/TimePicker';
 import { DatePicker, isPickableDate, shortDateLabel } from '../../src/components/DatePicker';
 import { WebNav } from '../../src/components/WebNav';
 import { VenuePhotos } from '../../src/components/VenuePhotos';
@@ -27,8 +28,6 @@ import { withRole } from '../../src/lib/withRole';
 // sign-in (?next=/player/explore/:id?date=&hour=&hours=) so the booking
 // page opens with that range already selected.
 
-// Mirrors MAX_BOOKING_HOURS in backend/src/services/pricing.service.ts.
-const MAX_BOOKING_HOURS = 12;
 export default function PublicVenueDetail() {
   const { id, date: dateParam, hour: hourParam, hours: hoursParam } = useLocalSearchParams<{ id: string; date?: string; hour?: string; hours?: string }>();
   const { width } = useWindowDimensions();
@@ -43,12 +42,7 @@ export default function PublicVenueDetail() {
   // 11, ends at 13" → { start: 11, end: 13 }, 2 hours. `ended` is false
   // right after the first tap (a 1-hour default) while we wait for the
   // player to tap the time it ends. The hour chips on /venues send ?hour=.
-  const [range, setRange] = useState<{ start: number; end: number; ended: boolean } | null>(() => {
-    if (hourParam === undefined || !/^\d{1,2}$/.test(hourParam) || !isPickableDate(dateParam)) return null;
-    const start = Number(hourParam);
-    const n = hoursParam && /^\d{1,2}$/.test(hoursParam) ? Math.min(Math.max(Number(hoursParam), 1), MAX_BOOKING_HOURS) : 1;
-    return { start, end: start + n, ended: n > 1 };
-  });
+  const [range, setRange] = useState<TimeRange | null>(() => (isPickableDate(dateParam) ? rangeFromParams(hourParam, hoursParam) : null));
   const [reviewsOpen, setReviewsOpen] = useState(false);
 
   const { reviews, average, count, hasMore, loading: reviewsLoading, loaded: reviewsLoaded, loadMore } = usePublicVenueReviews(id);
@@ -71,45 +65,17 @@ export default function PublicVenueDetail() {
   }, [id, selectedDate]);
 
   const slots = useMemo(() => (venue ? hourSlots(venue.opening_time, venue.closing_time) : []), [venue]);
-  const now = Date.now();
-  // Hours that have already started are dropped rather than greyed out,
-  // so a greyed slot only ever means "someone booked this".
-  const slotStates = slots
-    .map((hour) => {
-      const { start, end } = slotRange(selectedDate, hour);
-      return { hour, past: start.getTime() < now, taken: booked ? overlaps(start, end, booked) : false };
-    })
-    .filter((s) => !s.past);
-  const openCount = slotStates.filter((s) => !s.taken).length;
-  const isFree = (h: number) => slotStates.some((s) => s.hour === h && !s.taken);
-  const allFree = (from: number, to: number) => {
-    for (let h = from; h <= to; h++) if (!isFree(h)) return false;
-    return true;
-  };
-  // Ignore a game that's no longer bookable (an hour got taken, or passed while the page sat open).
-  const picked = range && booked !== null && allFree(range.start, range.end - 1) ? range : null;
+  // Live clock: hours black out on their own as they start (see TimePicker).
+  const now = useNow();
+  const states = booked ? hourStates(selectedDate, slots, booked, now) : [];
+  const upcoming = states.filter((s) => !s.past);
+  const openCount = upcoming.filter((s) => !s.taken).length;
+  const bookedCount = upcoming.length - openCount;
+  // Ignore a game that's no longer bookable (an hour got taken, or started while the page sat open).
+  const picked = validRange(range, states);
   const pickedHours = picked ? picked.end - picked.start : 0;
   const choosingEnd = !!picked && !picked.ended;
-  // A time can be the end if every hour from the start up to it is open
-  // and the game stays within MAX_BOOKING_HOURS. The end itself may be a
-  // booked hour or closing time — the game is over by then.
-  const canEndAt = (t: number) => !!picked && t > picked.start && t - picked.start <= MAX_BOOKING_HOURS && allFree(picked.start, t - 1);
-
-  // Time buttons: every bookable start hour, plus closing time as a final
-  // button so the last hour can be chosen as an end ("ends at 22:00").
-  const closeHour = venue ? Number(venue.closing_time.slice(0, 2)) : null;
-  const times = slotStates.length > 0 && closeHour !== null ? [...slotStates.map((s) => s.hour), closeHour] : [];
-
-  // First tap = the time the game starts (1 hour by default). Second tap =
-  // the time it ends. Tapping the start again undoes it; once the end is
-  // set, the next tap starts over.
-  function handleTimePress(t: number) {
-    if (choosingEnd && picked) {
-      if (t === picked.start) return setRange(null);
-      if (canEndAt(t)) return setRange({ start: picked.start, end: t, ended: true });
-    }
-    if (isFree(t)) setRange({ start: t, end: t + 1, ended: false });
-  }
+  const closeHour = venue ? Number(venue.closing_time.slice(0, 2)) : 0;
   const dayLabel = shortDateLabel(selectedDate);
   const dayPhrase = dayLabel === 'Today' || dayLabel === 'Tomorrow' ? dayLabel.toLowerCase() : `on ${dayLabel}`;
 
@@ -236,56 +202,23 @@ export default function PublicVenueDetail() {
                 <ActivityIndicator color={colors.accent} />
               ) : slots.length === 0 ? (
                 <Text style={styles.emptyText}>This venue hasn't set its opening hours.</Text>
-              ) : openCount === 0 ? (
-                <View style={[styles.openBanner, styles.openBannerNone]}>
-                  <Text style={[styles.openNum, styles.openNumNone]}>0</Text>
-                  <View style={styles.openCopy}>
-                    <Text style={styles.openLabel}>hours open {dayPhrase}</Text>
-                    <Text style={styles.openSub}>{slotStates.length === 0 ? 'The day is over here.' : 'Fully booked.'} Pick another date.</Text>
-                  </View>
-                </View>
               ) : (
                 <>
                   {/* The headline number: how many bookable hours are left on this date. */}
-                  <View style={styles.openBanner}>
-                    <Text style={styles.openNum}>{openCount}</Text>
+                  <View style={[styles.openBanner, openCount === 0 && styles.openBannerNone]}>
+                    <Text style={[styles.openNum, openCount === 0 && styles.openNumNone]}>{openCount}</Text>
                     <View style={styles.openCopy}>
                       <Text style={styles.openLabel}>
                         {openCount === 1 ? 'hour' : 'hours'} open {dayPhrase}
                       </Text>
                       <Text style={styles.openSub}>
-                        {slotStates.length - openCount > 0 ? `${slotStates.length - openCount} already booked · ` : ''}
-                        {!picked ? 'Tap the time your game starts' : choosingEnd ? 'Now tap the time it ends' : 'Tap a new start time to change'}
+                        {openCount === 0
+                          ? `${upcoming.length === 0 ? 'The day is over here.' : 'Fully booked.'} Pick another date.`
+                          : `${bookedCount > 0 ? `${bookedCount} already booked · ` : ''}${!picked ? 'Tap the time your game starts' : choosingEnd ? 'Now tap the time it ends' : 'Tap a new start time to change'}`}
                       </Text>
                     </View>
                   </View>
-                  <View style={styles.slots}>
-                    {times.map((t) => {
-                      const isClose = t === closeHour;
-                      const isStart = !!picked && t === picked.start;
-                      const isEnd = !!picked && t === picked.end;
-                      const inside = !!picked && t > picked.start && t < picked.end;
-                      const validEnd = choosingEnd && canEndAt(t);
-                      const enabled = validEnd || isStart || (!isClose && isFree(t));
-                      const taken = !isClose && !isFree(t) && !validEnd && !isEnd;
-                      // No "Start"/"End" labels: the two filled buttons and the shading between them say it.
-                      const sub = isStart || isEnd ? null : taken ? 'Booked' : isClose ? 'Closes' : null;
-                      return (
-                        <Pressable
-                          key={t}
-                          disabled={!enabled}
-                          onPress={() => handleTimePress(t)}
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: !enabled, selected: isStart || isEnd }}
-                          accessibilityLabel={`${hhmm(t)}${sub ? `, ${sub.toLowerCase()}` : ''}`}
-                          style={[styles.slot, (taken || (isClose && !enabled && !isEnd)) && styles.slotTaken, inside && styles.slotInside, (isStart || isEnd) && styles.slotPicked]}
-                        >
-                          <Text style={[styles.slotText, taken && styles.slotTextTaken, isClose && !enabled && !isEnd && styles.slotTextMuted, (isStart || isEnd) && styles.slotTextPicked]}>{hhmm(t)}</Text>
-                          {sub && <Text style={[styles.slotSub, (isStart || isEnd) && styles.slotTextPicked]}>{sub}</Text>}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                  <TimePicker date={selectedDate} states={states} closeHour={closeHour} value={range} onChange={setRange} now={now} />
                 </>
               )}
             </View>
@@ -343,11 +276,6 @@ export default function PublicVenueDetail() {
   );
 }
 
-// 24-hour, zero-padded (06:00) — same as everywhere else in the app.
-function hhmm(hour: number) {
-  return `${String(hour % 24).padStart(2, '0')}:00`;
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   page: { maxWidth: 1160, width: '100%', alignSelf: 'center', padding: 32, paddingBottom: 90 },
@@ -375,16 +303,6 @@ const styles = StyleSheet.create({
   sectionTitle: { fontFamily: fonts.serifMedium, fontSize: 17, color: colors.text, marginBottom: 14 },
 
 
-  slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  slot: { minWidth: 76, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface, cursor: 'pointer' } as any,
-  slotTaken: { backgroundColor: 'transparent', borderColor: colors.border, borderStyle: 'dashed', cursor: 'default' } as any,
-  slotPicked: { backgroundColor: colors.accent, borderColor: colors.accent },
-  slotText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
-  slotTextTaken: { color: colors.textSoft, textDecorationLine: 'line-through' },
-  slotTextPicked: { color: colors.accentText },
-  slotInside: { backgroundColor: colors.accentSoft },
-  slotTextMuted: { color: colors.textSoft },
-  slotSub: { fontFamily: fonts.sans, fontSize: 10.5, color: colors.textSoft, marginTop: 2 },
   openBanner: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent, borderRadius: radius.lg, paddingVertical: 14, paddingHorizontal: 18, marginBottom: 16 },
   openBannerNone: { backgroundColor: colors.surface, borderColor: colors.border, marginBottom: 0 },
   openNum: { fontFamily: fonts.serif, fontSize: 44, lineHeight: 48, fontWeight: '700', color: colors.accent },

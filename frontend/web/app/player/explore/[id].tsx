@@ -12,8 +12,9 @@ import { getSportContent } from '../../../src/content/sportContent';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { StarRating, StarRatingInput } from '../../../src/components/StarRating';
 import { ReviewCard, ReviewListPanel, LoadMoreButton } from '../../../src/components/ReviewList';
-import { hourSlots, localDate, slotRange, overlaps } from '../../../src/lib/slots';
+import { hourSlots, localDate, slotRange } from '../../../src/lib/slots';
 import { DatePicker, isPickableDate, shortDateLabel } from '../../../src/components/DatePicker';
+import { TimePicker, TimeRange, hhmm, hourStates, rangeFromParams, useNow, validRange } from '../../../src/components/TimePicker';
 
 // Admin-editable via /admin-dashboard/settings — this is only a preview
 // before submitting; the server recomputes and is the source of truth for
@@ -29,10 +30,6 @@ const DEFAULT_SERVICE_FEE_TIERS: ServiceFeeTier[] = [
 type Stage = 'form' | 'stk' | 'success';
 type BookingMode = 'solo' | 'split';
 
-// Must match MAX_BOOKING_HOURS in backend/src/services/pricing.service.ts
-// — kept as a UI-side cap on how far a click can extend the selection.
-const MAX_BOOKING_HOURS = 12;
-
 export default function ExploreVenueDetail() {
   // date/hour arrive from the public venue page's "Sign in to book 18:00"
   // handoff (via ?next=) so the slot the visitor picked is still picked.
@@ -42,12 +39,10 @@ export default function ExploreVenueDetail() {
   const [venue, setVenue] = useState<Venue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => (isPickableDate(dateParam) ? dateParam : localDate(new Date())));
-  const [pendingHour, setPendingHour] = useState(() => (hourParam !== undefined && /^\d{1,2}$/.test(hourParam) ? Number(hourParam) : null));
   const [booked, setBooked] = useState<BookedSlot[] | null>(null);
-  // Contiguous hours only, kept sorted ascending — see handleSlotPress for
-  // how clicks extend/shrink the range. Matches MAX_BOOKING_HOURS on the
-  // backend (pricing.service.ts).
-  const [selectedHours, setSelectedHours] = useState<number[]>([]);
+  // The picked game (start + end hour) — same tap rules as the public venue
+  // page, see TimePicker. Starts from the ?hour=&hours= handoff, if any.
+  const [range, setRange] = useState<TimeRange | null>(() => (isPickableDate(dateParam) ? rangeFromParams(hourParam, hoursParam) : null));
   const [phone, setPhone] = useState('');
   const [mode, setMode] = useState<BookingMode>('solo');
   const [splitFormat, setSplitFormat] = useState<SplitFormat>('singles');
@@ -136,7 +131,6 @@ export default function ExploreVenueDetail() {
 
   useEffect(() => {
     if (!id) return;
-    setSelectedHours([]);
     exploreApi
       .availability(id, selectedDate)
       .then(({ booked }) => setBooked(booked))
@@ -144,49 +138,16 @@ export default function ExploreVenueDetail() {
   }, [id, selectedDate]);
 
   const slots = useMemo(() => (venue ? hourSlots(venue.opening_time, venue.closing_time) : []), [venue]);
-  const now = Date.now();
-
-  // One-shot: preselect the handed-off range (hour + hours) once
-  // availability is in, and only if every hour in it is still bookable
-  // (open, not taken, not already started).
-  useEffect(() => {
-    if (pendingHour === null || booked === null || !venue) return;
-    const n = hoursParam && /^\d{1,2}$/.test(hoursParam) ? Math.min(Math.max(Number(hoursParam), 1), MAX_BOOKING_HOURS) : 1;
-    const range = Array.from({ length: n }, (_, i) => pendingHour + i);
-    const ok = range.every((h) => {
-      const { start, end } = slotRange(selectedDate, h);
-      return slots.includes(h) && start.getTime() >= Date.now() && !overlaps(start, end, booked);
-    });
-    if (ok) setSelectedHours(range);
-    setPendingHour(null);
-  }, [pendingHour, hoursParam, booked, venue, slots, selectedDate]);
-
-  const sortedHours = useMemo(() => [...selectedHours].sort((a, b) => a - b), [selectedHours]);
-  const hours = sortedHours.length;
+  // Live clock: hours black out on their own as they start (see TimePicker).
+  const now = useNow();
+  const states = booked ? hourStates(selectedDate, slots, booked, now) : [];
+  // Ignore a game that's no longer bookable (an hour got taken, or started while the page sat open).
+  const picked = validRange(range, states);
+  const hours = picked ? picked.end - picked.start : 0;
   const selectionRange = useMemo(() => {
-    if (hours === 0) return null;
-    return { start: slotRange(selectedDate, sortedHours[0]).start, end: slotRange(selectedDate, sortedHours[hours - 1]).end };
-  }, [selectedDate, sortedHours, hours]);
-
-  // Clicking a slot extends the current range by exactly one adjacent
-  // hour, shrinks it from an endpoint, toggles off a lone selection, or
-  // (for any other click) starts a fresh single-hour selection — this
-  // keeps the range contiguous by construction, so it can never span over
-  // a taken hour that was never actually clicked.
-  function handleSlotPress(hour: number) {
-    setSelectedHours((prev) => {
-      if (prev.length === 0) return [hour];
-      const min = prev[0];
-      const max = prev[prev.length - 1];
-      if (prev.length === 1 && hour === min) return [];
-      if ((hour === max + 1 || hour === min - 1) && prev.length >= MAX_BOOKING_HOURS) return prev;
-      if (hour === max + 1) return [...prev, hour];
-      if (hour === min - 1) return [hour, ...prev];
-      if (hour === max && prev.length > 1) return prev.filter((h) => h !== max);
-      if (hour === min && prev.length > 1) return prev.filter((h) => h !== min);
-      return [hour];
-    });
-  }
+    if (!picked) return null;
+    return { start: slotRange(selectedDate, picked.start).start, end: slotRange(selectedDate, picked.end).start };
+  }, [selectedDate, picked?.start, picked?.end]);
 
   const subtotal = (venue?.price_peak ?? 0) * hours;
   const serviceFee = computeServiceFee(subtotal, serviceFeeTiers);
@@ -338,41 +299,27 @@ export default function ExploreVenueDetail() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Pick a date</Text>
-          <DatePicker value={selectedDate} onChange={setSelectedDate} />
+          <DatePicker
+            value={selectedDate}
+            onChange={(date) => {
+              setSelectedDate(date);
+              setRange(null);
+            }}
+          />
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Available slots</Text>
+          <Text style={styles.sectionTitle}>Pick a time</Text>
           {booked === null ? (
             <ActivityIndicator color={colors.accent} />
+          ) : slots.length === 0 ? (
+            <Text style={styles.emptyText}>This venue hasn't set its opening hours.</Text>
           ) : (
-            <View style={styles.slots}>
-              {slots.map((hour) => {
-                const { start, end } = slotRange(selectedDate, hour);
-                const taken = overlaps(start, end, booked);
-                const past = start.getTime() < now;
-                const disabled = taken || past;
-                const selected = sortedHours.includes(hour);
-                const label = start.toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: 'numeric', minute: '2-digit' });
-                return (
-                  <Pressable
-                    key={hour}
-                    disabled={disabled}
-                    onPress={() => handleSlotPress(hour)}
-                    style={[styles.slot, disabled && styles.slotTaken, selected && styles.slotSelected]}
-                  >
-                    <Text style={[styles.slotText, selected && styles.slotTextSelected]}>{label}</Text>
-                  </Pressable>
-                );
-              })}
-              {slots.length === 0 && <Text style={styles.emptyText}>This venue hasn't set its opening hours.</Text>}
-            </View>
+            <TimePicker date={selectedDate} states={states} closeHour={Number(venue.closing_time.slice(0, 2))} value={range} onChange={setRange} now={now} />
           )}
-          {hours > 0 && (
-            <Text style={styles.slotsHint}>
-              {hours} hour{hours === 1 ? '' : 's'} selected — click an edge slot to extend, or a highlighted slot to shrink.
-            </Text>
-          )}
+          <Text style={styles.slotsHint}>
+            {!picked ? 'Tap the time your game starts.' : !picked.ended ? 'Now tap the time it ends.' : 'To change it, tap a new start time.'}
+          </Text>
         </View>
 
         <View style={styles.section}>
@@ -435,9 +382,9 @@ export default function ExploreVenueDetail() {
             <Text style={styles.fieldLabel}>Date &amp; time</Text>
             <View style={styles.fieldValue}>
               <Text style={styles.fieldValueText}>
-                {!selectionRange
-                  ? 'Pick one or more slots on the left'
-                  : `${shortDateLabel(selectedDate)}, ${selectionRange.start.toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: 'numeric', minute: '2-digit' })} – ${selectionRange.end.toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: 'numeric', minute: '2-digit' })} (${hours} hr${hours === 1 ? '' : 's'})`}
+                {!picked
+                  ? 'Pick a date and time'
+                  : `${shortDateLabel(selectedDate)}, from ${hhmm(picked.start)} to ${hhmm(picked.end)} (${hours} hour${hours === 1 ? '' : 's'})`}
               </Text>
             </View>
 
@@ -693,12 +640,6 @@ const styles = StyleSheet.create({
   dateChipText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.textSoft },
   dateChipTextActive: { color: colors.accentText },
 
-  slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  slot: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  slotTaken: { opacity: 0.35 },
-  slotSelected: { backgroundColor: colors.accent, borderColor: 'transparent' },
-  slotText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
-  slotTextSelected: { color: colors.accentText },
   slotsHint: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 10 },
   emptyText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
 
