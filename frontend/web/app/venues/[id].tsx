@@ -268,7 +268,8 @@ export default function PublicVenueDetail() {
                       const validEnd = choosingEnd && canEndAt(t);
                       const enabled = validEnd || isStart || (!isClose && isFree(t));
                       const taken = !isClose && !isFree(t) && !validEnd && !isEnd;
-                      const sub = isStart ? 'Start' : isEnd ? 'End' : taken ? 'Booked' : isClose ? 'Closes' : null;
+                      // No "Start"/"End" labels: the two filled buttons and the shading between them say it.
+                      const sub = isStart || isEnd ? null : taken ? 'Booked' : isClose ? 'Closes' : null;
                       return (
                         <Pressable
                           key={t}
