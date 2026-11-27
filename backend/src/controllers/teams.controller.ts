@@ -570,7 +570,7 @@ export async function createTeamPlan(req: Request, res: Response) {
       : `${ctx.team.name} · ${parsed.length} options for a game. Which work for you?`;
   const { data: members } = await supabase.from("team_members").select("user_id").eq("team_id", ctx.team.id).eq("status", "accepted").neq("user_id", req.user!.id);
   for (const m of members ?? []) {
-    await notify({ userId: m.user_id, type: "team_invite", title, body: `${req.user!.name} is planning a game. Tap In or Out.`, link: `/player/teams/${ctx.team.id}/plan` });
+    await notify({ userId: m.user_id, type: "team_invite", title, body: `${req.user!.name} is planning a game. Tap In or Out.`, link: `/player/teams/${ctx.team.id}/games` });
   }
   res.status(201).json({ plan });
 }

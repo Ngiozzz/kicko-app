@@ -1,11 +1,13 @@
-import { ReactElement, ReactNode, useState } from 'react';
+import { ReactElement, ReactNode, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, router, usePathname } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { LogoMark } from '../Logo';
 import { supabase } from '@kicko/shared';
-import { BackIcon, BookingsIcon, GamesIcon, HomeIcon, ManagersIcon, OpenSessionsIcon, PlanIcon, SearchIcon, SettingsIcon, SidebarToggleIcon, TournamentIcon } from '../owner/icons';
+import { BookingsIcon, GamesIcon, HomeIcon, ManagersIcon, OpenSessionsIcon, SearchIcon, SettingsIcon, SidebarToggleIcon, TournamentIcon } from '../owner/icons';
 import { TeamSwitcher } from './TeamSwitcher';
+import { ModeSlider, PlayMode } from './ModeSlider';
+import { KickoLoader } from '../KickoLoader';
 import { useMyTeams } from '../../lib/useMyTeams';
 import { BreadcrumbProvider, useBreadcrumbOverride } from '../../lib/breadcrumbContext';
 import { NotifBell } from '../NotifBell';
@@ -17,21 +19,33 @@ import { RouteTransition } from '../RouteTransition';
 
 type NavItem = { label: string; href: string; icon: (p: { size?: number; color: string }) => ReactElement; badge?: number };
 
-// Inside a team (/player/teams/:id, /plan, /squad) the player is in that
-// team's space: its own bar (Games, Plan, Squad) replaces the player bar,
-// with "Me" to step back out. The team list itself is not a team space.
+// Team mode: the same app as solo, for a team. /player/teams/:id/... gets
+// a bar that mirrors the solo one (Home, Explore, Games, Find a match,
+// Squad in the places of Home, Explore, Bookings, Open Sessions, Teams).
+// The Solo | Team slider switches between the two; /player/teams is the
+// team picker you land on when sliding to Team without a team chosen.
 function teamSpaceId(pathname: string): string | null {
-  const m = pathname.match(/^\/player\/teams\/([^/]+)(?:\/(?:plan|squad))?\/?$/);
+  const m = pathname.match(/^\/player\/teams\/([^/]+)(?:\/(?:explore(?:\/[^/]+)?|games|find|squad|ask))?\/?$/);
   return m ? m[1] : null;
 }
 
-function teamItems(teamId: string, pendingGames: number, pendingPlans: number): NavItem[] {
+const LAST_TEAM_KEY = 'kicko-last-team';
+
+function teamItems(teamId: string, waiting: number): NavItem[] {
   const base = `/player/teams/${teamId}`;
   return [
-    { label: 'Games', href: base, icon: GamesIcon, badge: pendingGames },
-    { label: 'Plan', href: `${base}/plan`, icon: PlanIcon, badge: pendingPlans },
+    { label: 'Home', href: base, icon: HomeIcon },
+    { label: 'Explore', href: `${base}/explore`, icon: SearchIcon },
+    { label: 'Games', href: `${base}/games`, icon: GamesIcon, badge: waiting },
+    { label: 'Find a match', href: `${base}/find`, icon: OpenSessionsIcon },
     { label: 'Squad', href: `${base}/squad`, icon: ManagersIcon },
   ];
+}
+
+function teamItemActive(pathname: string, href: string, teamBase: string): boolean {
+  if (href === teamBase) return pathname === teamBase || pathname === `${teamBase}/`;
+  if (href.endsWith('/games')) return pathname.startsWith(href) || pathname.endsWith('/ask');
+  return pathname.startsWith(href);
 }
 
 const OVERVIEW_ITEMS: NavItem[] = [
@@ -41,7 +55,6 @@ const OVERVIEW_ITEMS: NavItem[] = [
 const ACTIVITY_ITEMS: NavItem[] = [
   { label: 'Bookings', href: '/player/bookings', icon: BookingsIcon },
   { label: 'Open Sessions', href: '/player/sessions', icon: OpenSessionsIcon },
-  { label: 'Teams', href: '/player/teams', icon: ManagersIcon },
   // Tournaments hidden from nav — MVP paused pending a fuller rebuild, see
   // backend/src/routes/tournaments.routes.ts's TOURNAMENTS_ENABLED gate.
   // { label: 'Tournaments', href: '/player/tournaments', icon: TournamentIcon },
@@ -54,7 +67,7 @@ const BREADCRUMBS: Record<string, Crumb[]> = {
   '/player/explore': [{ label: 'Home', href: '/player' }, { label: 'Explore' }],
   '/player/bookings': [{ label: 'Home', href: '/player' }, { label: 'Bookings' }],
   '/player/sessions': [{ label: 'Home', href: '/player' }, { label: 'Open Sessions' }],
-  '/player/teams': [{ label: 'Home', href: '/player' }, { label: 'Teams' }],
+  '/player/teams': [{ label: 'Home', href: '/player' }, { label: 'Your teams' }],
   '/player/tournaments': [{ label: 'Home', href: '/player' }, { label: 'Tournaments' }],
   '/player/settings': [{ label: 'Home', href: '/player' }, { label: 'Settings' }],
 };
@@ -78,7 +91,17 @@ function breadcrumbFor(pathname: string): Crumb[] {
     return [{ label: 'Home', href: '/player' }, { label: 'Bookings', href: '/player/bookings' }, { label: 'Booking' }];
   }
   if (pathname.startsWith('/player/teams/')) {
-    const page = pathname.endsWith('/plan') ? 'Plan' : pathname.endsWith('/squad') ? 'Squad' : 'Games';
+    const page = /\/explore(\/|$)/.test(pathname)
+      ? 'Explore'
+      : pathname.endsWith('/games')
+        ? 'Games'
+        : pathname.endsWith('/find')
+          ? 'Find a match'
+          : pathname.endsWith('/squad')
+            ? 'Squad'
+            : pathname.endsWith('/ask')
+              ? 'Ask the team'
+              : 'Home';
     return [{ label: 'Home', href: '/player' }, { label: 'Teams', href: '/player/teams' }, { label: page }];
   }
   if (pathname.startsWith('/player/tournaments/')) {
@@ -172,8 +195,36 @@ function PlayerShellInner({
   const teamId = teamSpaceId(pathname);
   const myTeams = useMyTeams();
   const currentTeam = teamId ? myTeams?.find((t) => t.id === teamId) : null;
-  const tItems = teamId ? teamItems(teamId, currentTeam?.pending_games ?? 0, currentTeam?.pending_plans ?? 0) : [];
-  const teamActive = (href: string) => pathname === href || pathname === `${href}/`;
+  const tItems = teamId ? teamItems(teamId, (currentTeam?.pending_games ?? 0) + (currentTeam?.pending_plans ?? 0)) : [];
+  const teamActive = (href: string) => (teamId ? teamItemActive(pathname, href, `/player/teams/${teamId}`) : false);
+  const playMode: PlayMode = teamId || pathname === '/player/teams' ? 'team' : 'solo';
+  const teamsWaiting = (myTeams ?? []).some((t) => (t.pending_games ?? 0) + (t.pending_plans ?? 0) > 0 || t.my_status === 'invited');
+
+  // Remember the last team, so sliding to Team goes straight back to it.
+  useEffect(() => {
+    if (teamId && typeof window !== 'undefined') localStorage.setItem(LAST_TEAM_KEY, teamId);
+  }, [teamId]);
+
+  // Sliding between Solo and Team: a moment of stadium wave, then the other side.
+  const [switching, setSwitching] = useState<string | null>(null);
+  function slideTo(mode: PlayMode) {
+    if (mode === 'solo') {
+      setSwitching('Back to playing for yourself');
+      setTimeout(() => {
+        router.push('/player');
+        setSwitching(null);
+      }, 650);
+      return;
+    }
+    const joined = (myTeams ?? []).filter((t) => t.my_status === 'accepted');
+    const last = typeof window !== 'undefined' ? localStorage.getItem(LAST_TEAM_KEY) : null;
+    const target = joined.find((t) => t.id === last) ?? (joined.length === 1 ? joined[0] : null);
+    setSwitching(target ? `Switching to ${target.name}` : 'Your teams');
+    setTimeout(() => {
+      router.push((target ? `/player/teams/${target.id}` : '/player/teams') as any);
+      setSwitching(null);
+    }, 650);
+  }
   const settingsActive = isActive(pathname, '/player/settings');
   const isMobile = useIsMobile();
   const [collapsed, setCollapsed] = useState(
@@ -211,13 +262,16 @@ function PlayerShellInner({
           </Pressable>
         </Link>
 
+        {!collapsed && (
+          <View style={styles.sliderWrap}>
+            <ModeSlider mode={playMode} onChange={slideTo} teamDot={teamsWaiting} />
+          </View>
+        )}
         <ScrollView style={styles.navScroll} showsVerticalScrollIndicator={false}>
           {teamId ? (
             <>
-              <NavLink item={{ label: 'Back to me', href: '/player', icon: BackIcon }} active={false} collapsed={collapsed} />
               {!collapsed && (
                 <View style={styles.teamBlock}>
-                  <Text style={[styles.navLabel, { paddingHorizontal: 0 }]}>Team</Text>
                   <TeamSwitcher teamId={teamId} />
                 </View>
               )}
@@ -272,10 +326,11 @@ function PlayerShellInner({
                 </View>
               </Pressable>
             )}
-            {isMobile && teamId ? (
-              <TeamSwitcher teamId={teamId} compact />
-            ) : isMobile ? (
-              <Text style={styles.crumbCurrent}>{crumbs[crumbs.length - 1]?.label}</Text>
+            {isMobile ? (
+              <View style={styles.mobileLeft}>
+                <ModeSlider mode={playMode} onChange={slideTo} compact teamDot={teamsWaiting} />
+                {teamId && <TeamSwitcher teamId={teamId} compact />}
+              </View>
             ) : (
               <View style={styles.breadcrumb}>
                 {crumbs.map((c, i) => {
@@ -333,9 +388,15 @@ function PlayerShellInner({
         </RouteTransition>
       </View>
 
+      {switching && (
+        <View style={styles.switchOverlay}>
+          <KickoLoader lines={[switching]} />
+        </View>
+      )}
+
       {isMobile &&
         (teamId ? (
-          <MobileTabBar items={[{ label: 'Me', href: '/player', icon: BackIcon }, ...tItems]} isActive={(href) => href !== '/player' && teamActive(href)} />
+          <MobileTabBar items={tItems} isActive={teamActive} />
         ) : (
           <MobileTabBar items={[...OVERVIEW_ITEMS, ...ACTIVITY_ITEMS]} isActive={(href) => isActive(pathname, href)} />
         ))}
@@ -390,7 +451,10 @@ const styles = StyleSheet.create({
   navTextActive: { color: colors.accent, fontFamily: fonts.sansBold },
   navBadge: { marginLeft: 'auto', minWidth: 20, textAlign: 'center', fontFamily: fonts.sansBold, fontSize: 11, color: '#fff', backgroundColor: colors.danger, borderRadius: 10, paddingHorizontal: 5, paddingVertical: 2, overflow: 'hidden' },
   navBadgeCollapsed: { position: 'absolute', top: 2, right: 6, marginLeft: 0 },
-  teamBlock: { marginTop: 14, marginBottom: 10, gap: 8, zIndex: 50 },
+  teamBlock: { marginBottom: 12, gap: 8, zIndex: 50 },
+  sliderWrap: { paddingHorizontal: 6, marginBottom: 14, alignItems: 'flex-start' },
+  mobileLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0, flexShrink: 1 },
+  switchOverlay: { position: 'fixed' as any, top: 0, left: 0, right: 0, bottom: 0, zIndex: 100, backgroundColor: colors.bg },
 
   sidebarFoot: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 14, gap: 2 },
   footLink: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md },

@@ -61,7 +61,7 @@ export default function NewOpenSession() {
     }, [load]),
   );
 
-  const base = (v: Venue) => (team ? `/player/explore/${v.id}?team=${team.id}` : `/player/explore/${v.id}?open=1`);
+  const base = (v: Venue) => (team ? `/player/teams/${team.id}/explore/${v.id}?open=0` : `/player/explore/${v.id}?open=1`);
   const go = (v: Venue, date?: string, hour?: number) => router.push((hour == null ? base(v) : `${base(v)}&date=${date}&hour=${hour}`) as any);
 
   return (

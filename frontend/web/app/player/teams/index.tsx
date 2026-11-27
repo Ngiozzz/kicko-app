@@ -8,10 +8,9 @@ import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 import { ManagersIcon } from '../../../src/components/owner/icons';
 
-// Teams (review P8): a crew you play with. Invite them once with a link,
-// then pick "Use team X" when setting up a game so they're all invited in
-// one tap. Gone: the tournaments promise (tournaments are hidden), emoji
-// icons, uppercase tags.
+// Team picker: where sliding to Team lands when no team is chosen yet
+// (several teams and none used before), and where new teams are made.
+// Picking a team opens Team mode for it.
 
 const SPORTS: { sport: Sport; label: string }[] = [
   { sport: 'football', label: 'Football' },
@@ -115,8 +114,12 @@ export default function PlayerTeams() {
     <View style={styles.page}>
       <View style={styles.headRow}>
         <View style={{ flexShrink: 1 }}>
-          <Text style={styles.title}>Teams</Text>
-          <Text style={styles.subtitle}>The people you play with. Invite them once, then bring the whole team to a game in one tap.</Text>
+          <Text style={styles.title}>{teams && teams.length > 0 ? 'Which team?' : 'Play as a team'}</Text>
+          <Text style={styles.subtitle}>
+            {teams && teams.length > 0
+              ? 'Pick the team you are playing for. Everything you book in Team mode is for that team. Slide back to Solo any time.'
+              : 'Make a team for the people you play with. You book, plan and play as the team, the same way you do on your own.'}
+          </Text>
         </View>
         {!creating && teams && teams.length > 0 && !atLimit && (
           <Pressable style={styles.newBtn} onPress={() => setCreating(true)}>

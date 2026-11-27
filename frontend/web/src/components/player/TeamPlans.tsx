@@ -2,16 +2,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
-import { teamsApi, NewPlanOption, TeamPlan, TeamPlanOption } from '../../../../src/lib/teamsApi';
-import { exploreApi, Venue, VenueBookedSlot } from '../../../../src/lib/venuesApi';
-import { refreshMyTeams, useMyTeams } from '../../../../src/lib/useMyTeams';
-import { getSportContent } from '../../../../src/content/sportContent';
-import { SportIcon, Sport } from '../../../../src/components/SportIcon';
-import { KickoLoader } from '../../../../src/components/KickoLoader';
-import { hhmm } from '../../../../src/components/TimePicker';
-import { addDays, formatKenyaDate, freeHours, kenyaToday, localDate } from '../../../../src/lib/slots';
+import { teamsApi, NewPlanOption, TeamPlan, TeamPlanOption } from '../../lib/teamsApi';
+import { exploreApi, Venue, VenueBookedSlot } from '../../lib/venuesApi';
+import { refreshMyTeams, useMyTeams } from '../../lib/useMyTeams';
+import { getSportContent } from '../../content/sportContent';
+import { SportIcon, Sport } from '../../components/SportIcon';
+import { KickoLoader } from '../../components/KickoLoader';
+import { hhmm } from '../../components/TimePicker';
+import { addDays, formatKenyaDate, freeHours, kenyaToday, localDate } from '../../lib/slots';
 
-// Team space → Plan: availability before anything is booked. An organiser
+// Asking the team (formerly the Plan tab): availability before anything is booked. An organiser
 // offers one to three options ("Sat 16:00 at Test Turf, or Sun 10:00 at
 // Kicko Arena?"), everyone taps In or Out on each, and the organiser books
 // the option most people can make. A plan charges nobody; money only moves
@@ -59,7 +59,7 @@ function VenueCard({ venue, active, free, perHead, onPress }: { venue: Venue; ac
   );
 }
 
-function NewPlanForm({
+export function NewPlanForm({
   teamId,
   sport,
   memberCount,
@@ -383,7 +383,7 @@ function OptionRow({
   );
 }
 
-function PlanCard({ plan, teamId, canOrganize, onChanged }: { plan: TeamPlan; teamId: string; canOrganize: boolean; onChanged: () => void }) {
+export function PlanCard({ plan, teamId, canOrganize, onChanged }: { plan: TeamPlan; teamId: string; canOrganize: boolean; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const live = plan.status === 'open' && plan.options.some((o) => new Date(o.start_at).getTime() > Date.now());
@@ -450,27 +450,17 @@ function PlanCard({ plan, teamId, canOrganize, onChanged }: { plan: TeamPlan; te
   );
 }
 
-export default function TeamPlanPage() {
-  const params = useLocalSearchParams<{ id: string; new?: string; venue?: string; date?: string; hour?: string; hours?: string; kind?: string }>();
-  const id = params.id;
-  const router = useRouter();
-  const teams = useMyTeams();
-  const team = teams?.find((t) => t.id === id) ?? null;
-  // Not joined yet: the accept card lives on Squad.
-  useEffect(() => {
-    if (team?.my_status === 'invited') router.replace(`/player/teams/${id}/squad` as any);
-  }, [team?.my_status, id]);
-
+/** A team's plans (questions to the team), for the Games tab and the Ask page. */
+export function useTeamPlans(teamId: string | undefined) {
   const [plans, setPlans] = useState<TeamPlan[] | null>(null);
   const [canOrganize, setCanOrganize] = useState(false);
   const [memberCount, setMemberCount] = useState(0);
-  const [creating, setCreating] = useState(params.new === '1');
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!id) return;
+    if (!teamId) return;
     try {
-      const res = await teamsApi.plans(id);
+      const res = await teamsApi.plans(teamId);
       setPlans(res.plans);
       setCanOrganize(res.can_organize);
       setMemberCount(res.member_count);
@@ -478,7 +468,7 @@ export default function TeamPlanPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load plans.');
     }
-  }, [id]);
+  }, [teamId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -487,74 +477,8 @@ export default function TeamPlanPage() {
   );
 
   const now = Date.now();
-  const isLive = (p: TeamPlan) => p.status === 'open' && p.options.some((o) => new Date(o.start_at).getTime() > now);
-  const open = (plans ?? []).filter(isLive);
-  const done = (plans ?? []).filter((p) => !isLive(p));
-  const prefill = {
-    venueId: params.venue,
-    date: params.date,
-    hour: params.hour != null ? Number(params.hour) : undefined,
-    hours: params.hours != null ? Number(params.hours) : undefined,
-    kind: params.kind === 'versus' ? ('versus' as const) : params.kind === 'team' ? ('team' as const) : undefined,
-  };
-
-  return (
-    <View style={styles.page}>
-      <View>
-        <Text style={styles.title}>Plan</Text>
-        <Text style={styles.subtitle}>Ask the team when and where they can play. Book the option most people can make.</Text>
-      </View>
-
-      {canOrganize && !creating && (
-        <Pressable style={styles.btn} onPress={() => setCreating(true)}>
-          <Text style={styles.btnText}>Ask the team</Text>
-        </Pressable>
-      )}
-      {creating && id && (
-        <NewPlanForm
-          teamId={id}
-          sport={team?.sport ?? null}
-          memberCount={memberCount}
-          prefill={prefill}
-          onCancel={() => setCreating(false)}
-          onDone={() => {
-            setCreating(false);
-            load();
-            refreshMyTeams();
-          }}
-        />
-      )}
-
-      {error && <Text style={styles.error}>{error}</Text>}
-      {plans === null && !error && (
-        <View style={styles.loading}>
-          <KickoLoader inline />
-        </View>
-      )}
-
-      {plans && open.length === 0 && !creating && (
-        <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>Nothing being planned</Text>
-          <Text style={styles.emptyBody}>
-            {canOrganize ? 'Offer a few times and venues, and everyone on the team says which ones work.' : 'When the captain or an organiser asks the team about a game, it shows here for you to answer.'}
-          </Text>
-        </View>
-      )}
-
-      {open.map((p) => (
-        <PlanCard key={p.id} plan={p} teamId={id!} canOrganize={canOrganize} onChanged={load} />
-      ))}
-
-      {done.length > 0 && (
-        <View style={{ gap: 10, marginTop: 8 }}>
-          <Text style={styles.sectionLabel}>Earlier</Text>
-          {done.map((p) => (
-            <PlanCard key={p.id} plan={p} teamId={id!} canOrganize={canOrganize} onChanged={load} />
-          ))}
-        </View>
-      )}
-    </View>
-  );
+  const live = (plans ?? []).filter((p) => p.status === 'open' && p.options.some((o) => new Date(o.start_at).getTime() > now));
+  return { plans, live, canOrganize, memberCount, error, load };
 }
 
 const styles = StyleSheet.create({

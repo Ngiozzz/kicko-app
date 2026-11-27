@@ -1,3 +1,4 @@
+import { getSportContent } from '../content/sportContent';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
@@ -286,9 +287,12 @@ function FiltersPanel({
   );
 }
 
-export function VenueBrowser({ mode }: { mode: 'public' | 'player' }) {
+// team: a team's Explore. Same list, but only venues the team can book
+// (squad sports, the team's sport if it has one) and links into the team's
+// own venue pages, where bookings are made for the team.
+export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?: { id: string; name: string; sport: string | null } }) {
   const api = mode === 'public' ? publicVenuesApi : exploreApi;
-  const base = mode === 'public' ? '/venues' : '/player/explore';
+  const base = mode === 'public' ? '/venues' : team ? `/player/teams/${team.id}/explore` : '/player/explore';
   const { width } = useWindowDimensions();
   const phone = width < PHONE;
 
@@ -309,9 +313,9 @@ export function VenueBrowser({ mode }: { mode: 'public' | 'player' }) {
   useEffect(() => {
     api
       .list()
-      .then(({ venues }) => setVenues(venues))
+      .then(({ venues }) => setVenues(team ? venues.filter((v) => getSportContent(v.sport).bookingMode === 'squad' && (!team.sport || v.sport === team.sport)) : venues))
       .catch((err) => setError(err instanceof Error ? err.message : 'Could not load venues.'));
-  }, [api]);
+  }, [api, team?.id, team?.sport]);
 
   // One request per day for every venue's bookings; free hours are worked out here.
   useEffect(() => {
@@ -380,7 +384,9 @@ export function VenueBrowser({ mode }: { mode: 'public' | 'player' }) {
       <View style={[styles.page, phone && styles.pagePhone, mode === 'player' && styles.pageInApp]}>
         {/* In the app the top bar already says "Explore", so no second title (P2.2). */}
         {mode === 'public' && <Text style={[styles.title, phone && styles.titlePhone]}>Find a place to play</Text>}
-        <Text style={[styles.subtitle, mode === 'player' && styles.subtitleInApp]}>Pick a day to see the free times at every venue.</Text>
+        <Text style={[styles.subtitle, mode === 'player' && styles.subtitleInApp]}>
+          {team ? `Pick a day to see free times. Anything you book here is for ${team.name}.` : 'Pick a day to see the free times at every venue.'}
+        </Text>
 
         {/* Day strip: the main control on this page */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.strip}>
