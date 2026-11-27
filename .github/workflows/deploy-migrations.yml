@@ -36,4 +36,6 @@ jobs:
           version: latest
 
       - run: supabase link --project-ref $SUPABASE_PROJECT_ID
-      - run: supabase db push
+      # --linked: from CLI v3 a bare `db push` targets a local database
+      # (127.0.0.1:54322), which doesn't exist on the runner.
+      - run: supabase db push --linked
