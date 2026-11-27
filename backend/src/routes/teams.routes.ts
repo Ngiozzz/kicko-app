@@ -45,8 +45,8 @@ router.delete("/:id/members/:memberId", removeTeamMember);
 router.get("/:id/games", listTeamGames);
 router.get("/:id/plans", listTeamPlans);
 router.post("/:id/plans", sensitiveActionLimiter, createTeamPlan);
-router.post("/:id/plans/:planId/vote", voteTeamPlan);
-router.post("/:id/plans/:planId/book", sensitiveActionLimiter, bookTeamPlan);
+router.post("/:id/plans/:planId/options/:optionId/vote", voteTeamPlan);
+router.post("/:id/plans/:planId/options/:optionId/book", sensitiveActionLimiter, bookTeamPlan);
 router.post("/:id/plans/:planId/cancel", cancelTeamPlan);
 
 export default router;

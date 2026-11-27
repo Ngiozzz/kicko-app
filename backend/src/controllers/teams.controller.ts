@@ -402,12 +402,17 @@ async function pendingByTeam(userId: string, teamIds: string[]) {
     }
   }
 
-  const { data: openPlans } = await supabase.from("team_plans").select("id, team_id").in("team_id", teamIds).eq("status", "open").gt("start_at", new Date().toISOString());
+  // A plan is waiting on you while it's open, has an option still ahead, and you haven't answered any option.
+  const { data: openPlans } = await supabase.from("team_plans").select("id, team_id").in("team_id", teamIds).eq("status", "open");
   const planIds = (openPlans ?? []).map((p) => p.id);
   if (planIds.length > 0) {
-    const { data: myVotes } = await supabase.from("team_plan_votes").select("plan_id").eq("user_id", userId).in("plan_id", planIds);
+    const [{ data: future }, { data: myVotes }] = await Promise.all([
+      supabase.from("team_plan_options").select("plan_id").in("plan_id", planIds).gt("start_at", new Date().toISOString()),
+      supabase.from("team_plan_votes").select("plan_id").eq("user_id", userId).in("plan_id", planIds),
+    ]);
+    const live = new Set((future ?? []).map((o) => o.plan_id));
     const voted = new Set((myVotes ?? []).map((v) => v.plan_id));
-    for (const p of openPlans ?? []) if (!voted.has(p.id)) plans.set(p.team_id, (plans.get(p.team_id) ?? 0) + 1);
+    for (const p of openPlans ?? []) if (live.has(p.id) && !voted.has(p.id)) plans.set(p.team_id, (plans.get(p.team_id) ?? 0) + 1);
   }
   return { games, plans };
 }
@@ -471,133 +476,155 @@ export async function listTeamGames(req: Request, res: Response) {
   res.status(200).json({ games });
 }
 
-/** Open plans (and recently booked or cancelled ones) with every member's answer. */
+/** Open plans (and recent booked or called-off ones), each option with every member's answer. */
 export async function listTeamPlans(req: Request, res: Response) {
   const ctx = await loadTeamAsMember(req, res);
   if (!ctx) return;
-  const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
   const { data: plans, error } = await supabase
     .from("team_plans")
-    .select("*, venue:venues(id, name, location, sport, photos, price_peak), creator:users!team_plans_created_by_fkey(name)")
+    .select("*, creator:users!team_plans_created_by_fkey(name)")
     .eq("team_id", ctx.team.id)
-    .gte("start_at", since)
-    .order("start_at", { ascending: true });
+    .gte("created_at", new Date(Date.now() - 21 * 24 * 3600 * 1000).toISOString())
+    .order("created_at", { ascending: false });
   if (error) return res.status(500).json({ error: "Could not load plans." });
 
-  const ids = (plans ?? []).map((p) => p.id);
-  const [{ data: votes }, { data: members }] = await Promise.all([
-    ids.length ? supabase.from("team_plan_votes").select("plan_id, user_id, answer").in("plan_id", ids) : Promise.resolve({ data: [] as any[] }),
+  const planIds = (plans ?? []).map((p) => p.id);
+  const [{ data: options }, { data: votes }, { data: members }] = await Promise.all([
+    planIds.length
+      ? supabase.from("team_plan_options").select("*, venue:venues(id, name, location, sport, photos, price_peak)").in("plan_id", planIds).order("position", { ascending: true })
+      : Promise.resolve({ data: [] as any[] }),
+    planIds.length ? supabase.from("team_plan_votes").select("option_id, user_id, answer").in("plan_id", planIds) : Promise.resolve({ data: [] as any[] }),
     supabase.from("team_members").select("user_id, user:users!team_members_user_id_fkey(name)").eq("team_id", ctx.team.id).eq("status", "accepted"),
   ]);
   const nameOf = new Map((members ?? []).map((m: any) => [m.user_id, m.user?.name ?? "Player"]));
+  const person = (id: string) => ({ user_id: id, name: nameOf.get(id) });
 
   res.status(200).json({
     can_organize: ctx.canOrganize,
     member_count: (members ?? []).length,
-    plans: (plans ?? []).map((p: any) => {
-      const pv = (votes ?? []).filter((v) => v.plan_id === p.id && nameOf.has(v.user_id));
-      const answered = new Set(pv.map((v) => v.user_id));
-      return {
-        ...p,
-        in: pv.filter((v) => v.answer === "in").map((v) => ({ user_id: v.user_id, name: nameOf.get(v.user_id) })),
-        out: pv.filter((v) => v.answer === "out").map((v) => ({ user_id: v.user_id, name: nameOf.get(v.user_id) })),
-        no_answer: [...nameOf.entries()].filter(([id]) => !answered.has(id)).map(([user_id, name]) => ({ user_id, name })),
-        my_answer: pv.find((v) => v.user_id === req.user!.id)?.answer ?? null,
-      };
-    }),
+    plans: (plans ?? []).map((p: any) => ({
+      ...p,
+      options: (options ?? [])
+        .filter((o: any) => o.plan_id === p.id)
+        .map((o: any) => {
+          const ov = (votes ?? []).filter((v) => v.option_id === o.id && nameOf.has(v.user_id));
+          const answered = new Set(ov.map((v) => v.user_id));
+          return {
+            ...o,
+            in: ov.filter((v) => v.answer === "in").map((v) => person(v.user_id)),
+            out: ov.filter((v) => v.answer === "out").map((v) => person(v.user_id)),
+            no_answer: [...nameOf.keys()].filter((id) => !answered.has(id)).map(person),
+            my_answer: ov.find((v) => v.user_id === req.user!.id)?.answer ?? null,
+          };
+        }),
+    })),
   });
 }
 
-/** An organiser proposes a venue and time. Everyone on the team is asked In or Out. */
+/** An organiser proposes one to three options (venue + time). Everyone on the team is asked which ones work. */
 export async function createTeamPlan(req: Request, res: Response) {
   const ctx = await loadTeamAsMember(req, res);
   if (!ctx) return;
   if (!ctx.canOrganize) return res.status(403).json({ error: "Only the captain and organisers can plan games." });
 
-  const { venue_id, start_at, end_at, kind, note } = req.body ?? {};
-  if (typeof venue_id !== "string" || typeof start_at !== "string" || typeof end_at !== "string") {
-    return res.status(400).json({ error: "Pick a venue and a time." });
-  }
-  const start = new Date(start_at);
-  const end = new Date(end_at);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return res.status(400).json({ error: "That time doesn't work." });
-  if (start.getTime() < Date.now()) return res.status(400).json({ error: "That time has already started." });
+  const { options, kind, note } = req.body ?? {};
+  if (!Array.isArray(options) || options.length < 1 || options.length > 3) return res.status(400).json({ error: "Give one to three options." });
 
-  const { data: venue } = await supabase.from("venues").select("id, name, status").eq("id", venue_id).maybeSingle();
-  if (!venue || venue.status !== "verified") return res.status(404).json({ error: "Venue not found." });
+  const parsed: { venue_id: string; start: Date; end: Date }[] = [];
+  for (const o of options) {
+    if (!o || typeof o.venue_id !== "string" || typeof o.start_at !== "string" || typeof o.end_at !== "string") return res.status(400).json({ error: "Each option needs a venue and a time." });
+    const start = new Date(o.start_at);
+    const end = new Date(o.end_at);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return res.status(400).json({ error: "One of the times doesn't work." });
+    if (start.getTime() < Date.now()) return res.status(400).json({ error: "One of the times has already started." });
+    parsed.push({ venue_id: o.venue_id, start, end });
+  }
+  const venueIds = [...new Set(parsed.map((o) => o.venue_id))];
+  const { data: venues } = await supabase.from("venues").select("id, name, status").in("id", venueIds);
+  if ((venues ?? []).filter((v) => v.status === "verified").length !== venueIds.length) return res.status(404).json({ error: "Venue not found." });
+  const venueName = new Map((venues ?? []).map((v) => [v.id, v.name]));
 
   const { data: plan, error } = await supabase
     .from("team_plans")
-    .insert({
-      team_id: ctx.team.id,
-      created_by: req.user!.id,
-      venue_id,
-      start_at: start.toISOString(),
-      end_at: end.toISOString(),
-      kind: kind === "versus" ? "versus" : "team",
-      note: typeof note === "string" && note.trim() ? note.trim().slice(0, 200) : null,
-    })
+    .insert({ team_id: ctx.team.id, created_by: req.user!.id, kind: kind === "versus" ? "versus" : "team", note: typeof note === "string" && note.trim() ? note.trim().slice(0, 200) : null })
     .select("*")
     .single();
   if (error) return res.status(500).json({ error: "Could not save the plan." });
 
-  // The organiser is in by default.
-  await supabase.from("team_plan_votes").insert({ plan_id: plan.id, user_id: req.user!.id, answer: "in" });
+  const { data: rows, error: optError } = await supabase
+    .from("team_plan_options")
+    .insert(parsed.map((o, i) => ({ plan_id: plan.id, venue_id: o.venue_id, start_at: o.start.toISOString(), end_at: o.end.toISOString(), position: i })))
+    .select("id");
+  if (optError) {
+    await supabase.from("team_plans").delete().eq("id", plan.id);
+    return res.status(500).json({ error: "Could not save the plan." });
+  }
 
+  // The organiser is in for every option they offered.
+  await supabase.from("team_plan_votes").insert((rows ?? []).map((r) => ({ plan_id: plan.id, option_id: r.id, user_id: req.user!.id, answer: "in" })));
+
+  const first = parsed[0];
+  const title =
+    parsed.length === 1
+      ? `${ctx.team.name} · ${kenyaWhen(first.start.toISOString())} at ${venueName.get(first.venue_id)}?`
+      : `${ctx.team.name} · ${parsed.length} options for a game. Which work for you?`;
   const { data: members } = await supabase.from("team_members").select("user_id").eq("team_id", ctx.team.id).eq("status", "accepted").neq("user_id", req.user!.id);
   for (const m of members ?? []) {
-    await notify({
-      userId: m.user_id,
-      type: "team_invite",
-      title: `${ctx.team.name} · ${kenyaWhen(plan.start_at)} at ${venue.name}?`,
-      body: `${req.user!.name} is planning a game. Tap In or Out.`,
-      link: `/player/teams/${ctx.team.id}/plan`,
-    });
+    await notify({ userId: m.user_id, type: "team_invite", title, body: `${req.user!.name} is planning a game. Tap In or Out.`, link: `/player/teams/${ctx.team.id}/plan` });
   }
   res.status(201).json({ plan });
 }
 
-/** A member answers In or Out (and can change their mind) while the plan is open. */
+async function loadOpenOption(teamId: string, planId: string, optionId: string): Promise<{ error: string; status: number } | { plan: any; option: any }> {
+  const { data: plan } = await supabase.from("team_plans").select("*").eq("id", planId).eq("team_id", teamId).maybeSingle();
+  if (!plan) return { error: "Plan not found.", status: 404 };
+  if (plan.status !== "open") return { error: "This plan has already been booked or called off.", status: 400 };
+  const { data: option } = await supabase.from("team_plan_options").select("*").eq("id", optionId).eq("plan_id", plan.id).maybeSingle();
+  if (!option) return { error: "Option not found.", status: 404 };
+  return { plan, option };
+}
+
+/** A member answers In or Out on one option (and can change their mind) while the plan is open. */
 export async function voteTeamPlan(req: Request, res: Response) {
   const ctx = await loadTeamAsMember(req, res);
   if (!ctx) return;
   const { answer } = req.body ?? {};
   if (answer !== "in" && answer !== "out") return res.status(400).json({ error: "answer must be 'in' or 'out'." });
-  const { data: plan } = await supabase.from("team_plans").select("id, status").eq("id", req.params.planId).eq("team_id", ctx.team.id).maybeSingle();
-  if (!plan) return res.status(404).json({ error: "Plan not found." });
-  if (plan.status !== "open") return res.status(400).json({ error: "This plan is closed." });
+  const found = await loadOpenOption(ctx.team.id, req.params.planId, req.params.optionId);
+  if ("error" in found) return res.status(found.status).json({ error: found.error });
+  if (new Date(found.option.start_at).getTime() < Date.now()) return res.status(400).json({ error: "That time has passed." });
 
-  const { error } = await supabase.from("team_plan_votes").upsert({ plan_id: plan.id, user_id: req.user!.id, answer, updated_at: new Date().toISOString() }, { onConflict: "plan_id,user_id" });
+  const { error } = await supabase
+    .from("team_plan_votes")
+    .upsert({ plan_id: found.plan.id, option_id: found.option.id, user_id: req.user!.id, answer, updated_at: new Date().toISOString() }, { onConflict: "option_id,user_id" });
   if (error) return res.status(500).json({ error: "Could not save your answer." });
   res.status(200).json({ ok: true });
 }
 
-/** An organiser turns the plan into a real game, inviting exactly the members who said In. */
+/** An organiser books one option, inviting exactly the members who said In to it. */
 export async function bookTeamPlan(req: Request, res: Response) {
   const ctx = await loadTeamAsMember(req, res);
   if (!ctx) return;
   if (!ctx.canOrganize) return res.status(403).json({ error: "Only the captain and organisers can book." });
-  const { data: plan } = await supabase.from("team_plans").select("*").eq("id", req.params.planId).eq("team_id", ctx.team.id).maybeSingle();
-  if (!plan) return res.status(404).json({ error: "Plan not found." });
-  if (plan.status !== "open") return res.status(400).json({ error: "This plan has already been booked or cancelled." });
+  const found = await loadOpenOption(ctx.team.id, req.params.planId, req.params.optionId);
+  if ("error" in found) return res.status(found.status).json({ error: found.error });
+  const { plan, option } = found;
 
-  const { data: votes } = await supabase.from("team_plan_votes").select("user_id").eq("plan_id", plan.id).eq("answer", "in");
-  const inIds = (votes ?? []).map((v) => v.user_id);
-
+  const { data: votes } = await supabase.from("team_plan_votes").select("user_id").eq("option_id", option.id).eq("answer", "in");
   const result = await startSession({
-    venueId: plan.venue_id,
-    startAt: plan.start_at,
-    endAt: plan.end_at,
+    venueId: option.venue_id,
+    startAt: option.start_at,
+    endAt: option.end_at,
     organizer: { id: req.user!.id, name: req.user!.name },
     kind: plan.kind,
     isOpen: req.body?.is_open === true,
     format: null,
     teamId: ctx.team.id,
-    onlyUserIds: inIds,
+    onlyUserIds: (votes ?? []).map((v) => v.user_id),
   });
   if ("error" in result) return res.status(result.status).json({ error: result.error });
 
-  await supabase.from("team_plans").update({ status: "booked", session_id: result.session.id }).eq("id", plan.id);
+  await supabase.from("team_plans").update({ status: "booked", session_id: result.session.id, booked_option_id: option.id }).eq("id", plan.id);
   res.status(201).json({ session: result.session });
 }
 

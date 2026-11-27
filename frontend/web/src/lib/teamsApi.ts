@@ -50,23 +50,36 @@ export type TeamGame = {
 
 type Person = { user_id: string; name: string };
 
-export type TeamPlan = {
+// One choice in a plan: a venue and a time, with everyone's answer to it.
+export type TeamPlanOption = {
   id: string;
-  team_id: string;
+  plan_id: string;
   venue_id: string;
   start_at: string;
   end_at: string;
-  kind: 'team' | 'versus';
-  note: string | null;
-  status: 'open' | 'booked' | 'cancelled';
-  session_id: string | null;
+  position: number;
   venue: GameVenue & { price_peak: number };
-  creator: { name: string } | null;
   in: Person[];
   out: Person[];
   no_answer: Person[];
   my_answer: 'in' | 'out' | null;
 };
+
+// "Sat 16:00 at Test Turf, or Sun 10:00 at Kicko Arena?" One to three options.
+export type TeamPlan = {
+  id: string;
+  team_id: string;
+  kind: 'team' | 'versus';
+  note: string | null;
+  status: 'open' | 'booked' | 'cancelled';
+  session_id: string | null;
+  booked_option_id: string | null;
+  created_at: string;
+  creator: { name: string } | null;
+  options: TeamPlanOption[];
+};
+
+export type NewPlanOption = { venue_id: string; start_at: string; end_at: string };
 
 export type TeamMember = {
   id: string;
@@ -104,12 +117,12 @@ export const teamsApi = {
   remove: (id: string) => apiFetch<{ ok: true }>(`/api/teams/${id}`, { method: 'DELETE' }),
   games: (id: string) => apiFetch<{ games: TeamGame[] }>(`/api/teams/${id}/games`),
   plans: (id: string) => apiFetch<{ plans: TeamPlan[]; can_organize: boolean; member_count: number }>(`/api/teams/${id}/plans`),
-  createPlan: (id: string, input: { venue_id: string; start_at: string; end_at: string; kind: 'team' | 'versus'; note?: string }) =>
+  createPlan: (id: string, input: { options: NewPlanOption[]; kind: 'team' | 'versus'; note?: string }) =>
     apiFetch<{ plan: TeamPlan }>(`/api/teams/${id}/plans`, { method: 'POST', body: JSON.stringify(input) }),
-  vote: (id: string, planId: string, answer: 'in' | 'out') =>
-    apiFetch<{ ok: true }>(`/api/teams/${id}/plans/${planId}/vote`, { method: 'POST', body: JSON.stringify({ answer }) }),
-  bookPlan: (id: string, planId: string, isOpen = false) =>
-    apiFetch<{ session: { id: string } }>(`/api/teams/${id}/plans/${planId}/book`, { method: 'POST', body: JSON.stringify({ is_open: isOpen }) }),
+  vote: (id: string, planId: string, optionId: string, answer: 'in' | 'out') =>
+    apiFetch<{ ok: true }>(`/api/teams/${id}/plans/${planId}/options/${optionId}/vote`, { method: 'POST', body: JSON.stringify({ answer }) }),
+  bookPlan: (id: string, planId: string, optionId: string, isOpen = false) =>
+    apiFetch<{ session: { id: string } }>(`/api/teams/${id}/plans/${planId}/options/${optionId}/book`, { method: 'POST', body: JSON.stringify({ is_open: isOpen }) }),
   cancelPlan: (id: string, planId: string) => apiFetch<{ ok: true }>(`/api/teams/${id}/plans/${planId}/cancel`, { method: 'POST' }),
   joinInfo: (token: string) => apiFetch<TeamJoinInfo>(`/api/teams/join-info?token=${encodeURIComponent(token)}`),
   join: (token: string) => apiFetch<{ team_id: string; already: boolean }>('/api/teams/join', { method: 'POST', body: JSON.stringify({ token }) }),

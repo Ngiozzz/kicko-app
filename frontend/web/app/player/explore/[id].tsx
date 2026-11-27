@@ -490,6 +490,20 @@ export default function ExploreVenueDetail() {
                   {submitting ? 'Starting…' : mode === 'team' ? (pickedTeam ? `Invite ${pickedTeam.name}` : 'Pick a team') : pickedTeam ? `Start the game with ${pickedTeam.name}` : 'Start a versus game'}
                 </Text>
               </Pressable>
+              {/* Not sure who can make it: turn this venue and time into a team plan instead of booking now. */}
+              {pickedTeam && picked && (
+                <Pressable
+                  style={styles.askFirst}
+                  onPress={() =>
+                    router.push(
+                      `/player/teams/${pickedTeam.id}/plan?new=1&venue=${venue.id}&date=${selectedDate}&hour=${picked.start}&hours=${Math.max(1, picked.end - picked.start)}&kind=${mode === 'team' ? 'team' : 'versus'}` as any,
+                    )
+                  }
+                >
+                  <Text style={styles.askFirstTitle}>Not sure who can make it?</Text>
+                  <Text style={styles.askFirstLine}>Ask {pickedTeam.name} first. You can add other times or venues, then book the one most people can make.</Text>
+                </Pressable>
+              )}
             </>
           )}
         </>
@@ -714,6 +728,9 @@ const styles = StyleSheet.create({
   linkText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.accent },
 
   noTeam: { gap: 6, marginBottom: 4 },
+  askFirst: { marginTop: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent, gap: 2 },
+  askFirstTitle: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.text },
+  askFirstLine: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, lineHeight: 18 },
   payOptions: { gap: 8 },
   payOption: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
   payOptionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
