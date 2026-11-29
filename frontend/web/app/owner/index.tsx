@@ -266,7 +266,7 @@ export default function OwnerHome() {
             </View>
             {venueList.length === 0 ? (
               <Link href="/owner/venues/new" asChild>
-                <Pressable style={[styles.card, styles.cardEmpty]}>
+                <Pressable style={StyleSheet.flatten([styles.card, styles.cardEmpty])}>
                   <View style={styles.cardBody}>
                     <Text style={styles.cardTitle}>List your first venue</Text>
                     <Text style={styles.cardMeta}>Add your hours and prices. Players can book as soon as it's approved.</Text>

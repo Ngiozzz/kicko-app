@@ -1,37 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, AdminVenue } from '../../../src/lib/adminApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 
-type Filter = 'all' | 'pending' | 'verified' | 'suspended' | 'photo_assist';
-const TABS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'pending', label: 'Pending review' },
-  { key: 'verified', label: 'Verified' },
-  { key: 'suspended', label: 'Suspended' },
-  { key: 'photo_assist', label: 'Photo help requested' },
-];
+// Admin → Venues: every venue on Kicko. Search by venue, area or owner;
+// filter chips with counts; venues waiting for review always come first.
+// ?status=pending (from the Dashboard) opens "To review".
+// Gone: the stat cards, the five-column table, the 📷 emoji badge.
 
-const STATUS_LABEL: Record<AdminVenue['status'], string> = {
-  pending: 'Pending review',
-  verified: 'Verified',
-  suspended: 'Suspended',
-};
+type Filter = 'all' | 'pending' | 'verified' | 'suspended' | 'photos';
 
 export default function AdminVenues() {
-  const { status: statusParam } = useLocalSearchParams<{ status?: string }>();
+  const { status } = useLocalSearchParams<{ status?: string }>();
   const [venues, setVenues] = useState<AdminVenue[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
-    if (statusParam === 'pending' || statusParam === 'verified' || statusParam === 'suspended') {
-      setFilter(statusParam);
-    }
-  }, [statusParam]);
+    if (status === 'pending' || status === 'verified' || status === 'suspended') setFilter(status);
+  }, [status]);
 
   const load = useCallback(async () => {
     try {
@@ -45,118 +36,80 @@ export default function AdminVenues() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+    }, [load]),
   );
 
-  const counts = {
-    total: venues?.length ?? 0,
-    pending: venues?.filter((v) => v.status === 'pending').length ?? 0,
-    verified: venues?.filter((v) => v.status === 'verified').length ?? 0,
-    suspended: venues?.filter((v) => v.status === 'suspended').length ?? 0,
-    photoAssist: venues?.filter((v) => v.photo_assist_requested_at).length ?? 0,
-  };
-  const visible = venues?.filter((v) => (filter === 'all' ? true : filter === 'photo_assist' ? !!v.photo_assist_requested_at : v.status === filter)) ?? [];
+  const all = venues ?? [];
+  const match = (v: AdminVenue, f: Filter) => (f === 'all' ? true : f === 'photos' ? !!v.photo_assist_requested_at : v.status === f);
+  const count = (f: Filter) => all.filter((v) => match(v, f)).length;
+  const q = query.trim().toLowerCase();
+  const order = { pending: 0, suspended: 1, verified: 2 } as const;
+  const visible = all
+    .filter((v) => match(v, filter))
+    .filter((v) => !q || [v.name, v.location, v.owner?.name, v.owner?.email].some((x) => x?.toLowerCase().includes(q)))
+    .sort((a, b) => order[a.status] - order[b.status] || b.created_at.localeCompare(a.created_at));
+
+  const FILTERS: [Filter, string][] = [
+    ['all', 'All'],
+    ['pending', 'To review'],
+    ['verified', 'Live'],
+    ['suspended', 'Suspended'],
+    ...(count('photos') > 0 ? ([['photos', 'Photo help']] as [Filter, string][]) : []),
+  ];
 
   return (
-    <View>
-      <View style={styles.headRow}>
-        <View>
-          <Text style={styles.title}>Venues</Text>
-          <Text style={styles.subtitle}>Verify that a listed venue is real and its details are accurate before it goes live to players.</Text>
-        </View>
-        <View style={styles.tabs}>
-          {TABS.map((tab) => (
-            <Pressable key={tab.key} onPress={() => setFilter(tab.key)} style={[styles.tab, filter === tab.key && styles.tabActive]}>
-              <Text style={[styles.tabText, filter === tab.key && styles.tabTextActive]}>{tab.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+    <View style={styles.page}>
+      <Text style={styles.title}>Venues</Text>
+      {venues && <Text style={styles.subtitle}>Check each new venue is real and its details are right before players can book it.</Text>}
 
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Total venues</Text>
-          <Text style={styles.statValue}>{counts.total}</Text>
-        </View>
-        <View style={[styles.statCard, styles.statCardPriority]}>
-          <Text style={[styles.statLabel, styles.statLabelAccent]}>Pending review</Text>
-          <Text style={[styles.statValue, styles.statLabelAccent]}>{counts.pending}</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Verified</Text>
-          <Text style={styles.statValue}>{counts.verified}</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Suspended</Text>
-          <Text style={styles.statValue}>{counts.suspended}</Text>
-        </View>
-        {counts.photoAssist > 0 && (
-          <View style={[styles.statCard, styles.statCardPriority]}>
-            <Text style={[styles.statLabel, styles.statLabelAccent]}>Photo help requested</Text>
-            <Text style={[styles.statValue, styles.statLabelAccent]}>{counts.photoAssist}</Text>
-          </View>
-        )}
+      <TextInput value={query} onChangeText={setQuery} placeholder="Search venue, area or owner" placeholderTextColor={colors.textSoft} style={styles.search} autoCapitalize="none" />
+
+      <View style={styles.chips}>
+        {FILTERS.map(([key, label]) => {
+          const on = filter === key;
+          const n = venues ? count(key) : 0;
+          return (
+            <Pressable key={key} onPress={() => setFilter(key)} style={[styles.chip, on && styles.chipOn]}>
+              <Text style={[styles.chipText, on && styles.chipTextOn]}>
+                {label} <Text style={[styles.chipCount, key === 'pending' && n > 0 && styles.accent]}>{venues ? n : ''}</Text>
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {error && <Text style={styles.error}>{error}</Text>}
-      {venues === null && !error && (
+      {venues === null && !error ? (
         <View style={styles.loading}>
           <KickoLoader inline />
         </View>
-      )}
-      {venues && visible.length === 0 && <Text style={styles.emptyNote}>No venues match this filter.</Text>}
-
-      {visible.length > 0 && (
-        <View style={styles.tablePanel}>
-          <View style={styles.tableHeadRow}>
-            <Text style={[styles.tableHeadText, styles.colVenue]}>Venue</Text>
-            <Text style={[styles.tableHeadText, styles.colOwner]}>Owner</Text>
-            <Text style={[styles.tableHeadText, styles.colPrice]}>Price</Text>
-            <Text style={[styles.tableHeadText, styles.colStatus]}>Status</Text>
-            <Text style={[styles.tableHeadText, styles.colAction]}> </Text>
-          </View>
-          {visible.map((venue) => (
-            <Link key={venue.id} href={`/admin-dashboard/venues/${venue.id}`} asChild>
-              <Pressable style={styles.tableRow}>
-                <View style={[styles.venueCell, styles.colVenue]}>
-                  <View style={styles.thumbSm}>{venue.photos[0] && <Image source={{ uri: venue.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" />}</View>
-                  <View>
-                    <View style={styles.vNameRow}>
-                      <Text style={styles.vName}>{venue.name}</Text>
-                      {venue.photo_assist_requested_at && (
-                        <View style={styles.photoAssistBadge}>
-                          <Text style={styles.photoAssistBadgeText}>📷 Photo help</Text>
-                        </View>
-                      )}
-                    </View>
-                    <View style={styles.vMeta}>
-                      <SportIcon sport={venue.sport as Sport} size={12} />
-                      <Text style={styles.vMetaText}>
-                        {venue.sport} · {venue.location}
-                      </Text>
-                    </View>
-                  </View>
+      ) : visible.length === 0 ? (
+        <Text style={styles.empty}>{q ? `No venue matches "${query.trim()}".` : filter === 'pending' ? 'Nothing to review. All caught up.' : 'No venues here.'}</Text>
+      ) : (
+        <View style={styles.list}>
+          {visible.map((v, i) => (
+            <Link key={v.id} href={`/admin-dashboard/venues/${v.id}` as any} asChild>
+              <Pressable style={StyleSheet.flatten([styles.row, i < visible.length - 1 && styles.rowSep])}>
+                <View style={styles.thumb}>
+                  {v.photos[0] ? <Image source={{ uri: v.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <SportIcon sport={v.sport as Sport} size={20} />}
                 </View>
-                <Text style={[styles.ownerText, styles.colOwner]}>{venue.owner?.name ?? 'Unknown'}</Text>
-                <Text style={[styles.priceText, styles.colPrice]}>KES {venue.price_peak.toLocaleString()}/hr</Text>
-                <View style={styles.colStatus}>
-                  <View style={[styles.statusPill, venue.status === 'verified' && styles.statusVerified, venue.status === 'suspended' && styles.statusSuspended]}>
-                    <Text
-                      style={[
-                        styles.statusPillText,
-                        venue.status === 'verified' && styles.statusPillTextVerified,
-                        venue.status === 'suspended' && styles.statusPillTextSuspended,
-                      ]}
-                    >
-                      {STATUS_LABEL[venue.status]}
-                    </Text>
-                  </View>
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowTitle} numberOfLines={1}>
+                    {v.name}
+                  </Text>
+                  <Text style={styles.rowSub} numberOfLines={1}>
+                    <Text style={styles.cap}>{v.sport}</Text> · {v.location}
+                  </Text>
+                  <Text style={styles.rowSub} numberOfLines={1}>
+                    {v.owner?.name ?? 'Unknown owner'}
+                  </Text>
                 </View>
-                <View style={styles.colAction}>
-                  <View style={styles.manageBtn}>
-                    <Text style={styles.manageBtnText}>Manage</Text>
-                  </View>
+                <View style={styles.badges}>
+                  {v.status === 'pending' && <Text style={[styles.badge, styles.badgeWarn]}>To review</Text>}
+                  {v.status === 'suspended' && <Text style={[styles.badge, styles.badgeBad]}>Suspended</Text>}
+                  {v.photo_assist_requested_at && <Text style={[styles.badge, styles.badgeInfo]}>Photo help paid</Text>}
                 </View>
+                <Text style={styles.chev}>›</Text>
               </Pressable>
             </Link>
           ))}
@@ -167,57 +120,35 @@ export default function AdminVenues() {
 }
 
 const styles = StyleSheet.create({
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16, marginBottom: 8 },
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, marginBottom: 4 },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, maxWidth: 420 },
-
-  tabs: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  tab: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  tabActive: { backgroundColor: colors.accent, borderColor: 'transparent' },
-  tabText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
-  tabTextActive: { color: colors.accentText },
-
-  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginTop: 22, marginBottom: 30 },
-  statCard: { flexGrow: 1, flexBasis: 200, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 18 },
-  statCardPriority: { borderColor: colors.accent },
-  statLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.textSoft, marginBottom: 10 },
-  statLabelAccent: { color: colors.accent },
-  statValue: { fontFamily: fonts.serif, fontSize: 24, color: colors.text },
-
+  page: { width: '100%', maxWidth: 820 },
   loading: { paddingVertical: 40, alignItems: 'center' },
-  error: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.danger },
-  emptyNote: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, textAlign: 'center', paddingVertical: 30 },
+  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginBottom: 10 },
+  empty: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, paddingVertical: 20 },
+  cap: { textTransform: 'capitalize' },
+  accent: { color: colors.accent, fontFamily: fonts.sansBold },
 
-  tablePanel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 8 },
-  tableHeadRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
-  tableHeadText: { fontFamily: fonts.sansBold, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: colors.textSoft },
-  tableRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
+  title: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.text },
+  subtitle: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, marginTop: 2, marginBottom: 14, lineHeight: 18 },
+  search: { fontFamily: fonts.sans, fontSize: 14, color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 16, marginBottom: 12 },
 
-  colVenue: { flex: 2.4, minWidth: 220 },
-  colOwner: { flex: 1.2, minWidth: 130 },
-  colPrice: { flex: 1, minWidth: 100 },
-  colStatus: { flex: 1, minWidth: 110 },
-  colAction: { flex: 0.8, minWidth: 90, alignItems: 'flex-end' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  chipText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.textSoft },
+  chipTextOn: { color: colors.text, fontFamily: fonts.sansSemiBold },
+  chipCount: { fontFamily: fonts.sans, color: colors.textSoft },
 
-  venueCell: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  thumbSm: { width: 40, height: 40, borderRadius: 8, backgroundColor: colors.accentSoft, overflow: 'hidden' },
-  vNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  vName: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.text },
-  photoAssistBadge: { backgroundColor: 'rgba(212,160,60,0.16)', borderRadius: radius.pill, paddingVertical: 2, paddingHorizontal: 8 },
-  photoAssistBadgeText: { fontFamily: fonts.sansSemiBold, fontSize: 10.5, color: '#96731e' },
-  vMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
-  vMetaText: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, textTransform: 'capitalize' },
-
-  ownerText: { fontFamily: fonts.sans, fontSize: 13, color: colors.text },
-  priceText: { fontFamily: fonts.sans, fontSize: 13, color: colors.text },
-
-  statusPill: { alignSelf: 'flex-start', backgroundColor: colors.surface2, borderRadius: radius.pill, paddingVertical: 4, paddingHorizontal: 10 },
-  statusVerified: { backgroundColor: 'rgba(60,122,92,0.14)' },
-  statusSuspended: { backgroundColor: 'rgba(196,69,63,0.12)' },
-  statusPillText: { fontFamily: fonts.sansSemiBold, fontSize: 10.5, color: colors.textSoft },
-  statusPillTextVerified: { color: colors.good },
-  statusPillTextSuspended: { color: colors.danger },
-
-  manageBtn: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 7, paddingHorizontal: 14 },
-  manageBtnText: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.text },
+  list: { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 14 },
+  rowSep: { borderBottomWidth: 1, borderColor: colors.border },
+  thumb: { width: 52, height: 52, borderRadius: 10, backgroundColor: colors.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  rowMain: { flex: 1, minWidth: 0 },
+  rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14.5, color: colors.text },
+  rowSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1 },
+  badges: { alignItems: 'flex-end', gap: 4 },
+  badge: { fontFamily: fonts.sansSemiBold, fontSize: 11, paddingVertical: 3, paddingHorizontal: 8, borderRadius: radius.pill, overflow: 'hidden' },
+  badgeWarn: { backgroundColor: colors.accent, color: colors.accentText },
+  badgeBad: { backgroundColor: colors.danger, color: '#fff' },
+  badgeInfo: { backgroundColor: colors.surface2, color: colors.text },
+  chev: { fontSize: 18, color: colors.textSoft },
 });

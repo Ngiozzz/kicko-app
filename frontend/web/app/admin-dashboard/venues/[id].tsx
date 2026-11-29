@@ -1,135 +1,62 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, AdminVenue } from '../../../src/lib/adminApi';
 import { useVenueReviews } from '../../../src/lib/useVenueReviews';
-import { SportIcon, Sport } from '../../../src/components/SportIcon';
+import { Sport } from '../../../src/components/SportIcon';
 import { StarRating } from '../../../src/components/StarRating';
-import { ReviewCard, ReviewListPanel, LoadMoreButton } from '../../../src/components/ReviewList';
+import { ReviewCard, LoadMoreButton } from '../../../src/components/ReviewList';
+import { VenuePhotos } from '../../../src/components/VenuePhotos';
 import { VenuePhotoGallery } from '../../../src/components/owner/VenuePhotoGallery';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
+import { useIsMobile } from '../../../src/lib/useIsMobile';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 
-const STATUS_LABEL: Record<AdminVenue['status'], string> = {
-  pending: 'Pending review',
-  verified: 'Verified',
-  suspended: 'Suspended',
-};
+// Admin → one venue. Photos, who submitted it and when, the decision
+// (approve / reject or suspend with a reason / back to review / delete,
+// each behind its own confirm), paid photo help with the editor right there,
+// the listing details, the owner with contact buttons, and reviews with
+// flagged ones first.
+// Gone: four action buttons side by side at the top, the stat-card details,
+// the 📷 emoji.
 
-function fmtTime(t: string) {
-  const [h, m] = t.split(':').map(Number);
-  const period = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${String(m).padStart(2, '0')} ${period}`;
+const KTZ = 'Africa/Nairobi';
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-KE', { timeZone: KTZ, day: 'numeric', month: 'short', year: 'numeric' });
+
+function waNumber(phone: string): string {
+  const d = phone.replace(/\D/g, '');
+  return d.startsWith('0') ? `254${d.slice(1)}` : d;
 }
+
+type Panel = null | 'approve' | 'suspend' | 'pending' | 'delete' | 'photos';
 
 export default function AdminVenueDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const isMobile = useIsMobile();
   const [venue, setVenue] = useState<AdminVenue | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<Panel>(null);
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [rejecting, setRejecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  const [deleteConfirming, setDeleteConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [removingReviewId, setRemovingReviewId] = useState<string | null>(null);
-  const [dismissingFlagId, setDismissingFlagId] = useState<string | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
-  const [savingPhotos, setSavingPhotos] = useState(false);
-  const [photosError, setPhotosError] = useState<string | null>(null);
+  const [reviewBusy, setReviewBusy] = useState<string | null>(null);
   const { reviews, average, count, hasMore, loading: reviewsLoading, loaded: reviewsLoaded, loadMore, removeLocal, replaceLocal } = useVenueReviews(id);
 
-  async function handleRemoveReview(reviewId: string) {
-    setRemovingReviewId(reviewId);
-    try {
-      await adminApi.deleteReview(reviewId);
-      removeLocal(reviewId);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not remove this review.');
-    } finally {
-      setRemovingReviewId(null);
-    }
-  }
-
-  async function handleDismissFlag(reviewId: string) {
-    setDismissingFlagId(reviewId);
-    try {
-      const { review } = await adminApi.dismissReviewFlag(reviewId);
-      replaceLocal(review);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not dismiss this flag.');
-    } finally {
-      setDismissingFlagId(null);
-    }
-  }
-
   useEffect(() => {
-    (async () => {
-      try {
-        const { venue } = await adminApi.getVenue(id);
+    adminApi
+      .getVenue(id)
+      .then(({ venue }) => {
         setVenue(venue);
         setPhotos(venue.photos);
-      } catch (err) {
-        setLoadError(err instanceof Error ? err.message : 'Could not load this venue.');
-      }
-    })();
+      })
+      .catch((err) => setLoadError(err instanceof Error ? err.message : 'Could not load this venue.'));
   }, [id]);
 
-  async function handleSavePhotos() {
-    setSavingPhotos(true);
-    setPhotosError(null);
-    try {
-      const { venue: updated } = await adminApi.setVenuePhotos(id, photos);
-      setVenue(updated);
-      setPhotos(updated.photos);
-    } catch (err) {
-      setPhotosError(err instanceof Error ? err.message : 'Could not save these photos.');
-    } finally {
-      setSavingPhotos(false);
-    }
-  }
-
-  useBreadcrumb(
-    venue ? [{ label: 'Dashboard', href: '/admin-dashboard' }, { label: 'Venues', href: '/admin-dashboard/venues' }, { label: venue.name }] : null
-  );
-
-  async function handleSetStatus(status: 'verified' | 'suspended' | 'pending', reasonText?: string) {
-    setBusy(true);
-    setActionError(null);
-    try {
-      const { venue: updated } = await adminApi.setVenueStatus(id, status, reasonText);
-      setVenue(updated);
-      setRejecting(false);
-      setReason('');
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not update this venue.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleReject() {
-    if (!reason.trim()) {
-      setActionError('Give a reason for suspending this venue.');
-      return;
-    }
-    await handleSetStatus('suspended', reason);
-  }
-
-  async function handleDelete() {
-    setDeleting(true);
-    setActionError(null);
-    try {
-      await adminApi.deleteVenue(id);
-      router.replace('/admin-dashboard/venues');
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not delete this venue.');
-      setDeleting(false);
-    }
-  }
+  useBreadcrumb(venue ? [{ label: 'Dashboard', href: '/admin-dashboard' }, { label: 'Venues', href: '/admin-dashboard/venues' }, { label: venue.name }] : null);
 
   if (loadError) return <Text style={styles.error}>{loadError}</Text>;
   if (!venue) {
@@ -140,298 +67,376 @@ export default function AdminVenueDetail() {
     );
   }
 
+  function open(p: Panel) {
+    setError(null);
+    setNotice(null);
+    setReason('');
+    setPanel(panel === p ? null : p);
+  }
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const setStatus = (status: 'verified' | 'suspended' | 'pending', why?: string) =>
+    run(async () => {
+      if (status === 'suspended' && !why?.trim()) throw new Error('Say why, so the owner knows what to fix.');
+      const { venue: v } = await adminApi.setVenueStatus(venue.id, status, why?.trim());
+      setVenue(v);
+      setPanel(null);
+      setNotice(status === 'verified' ? 'Approved. Players can book it now.' : status === 'pending' ? 'Moved back to review. Players can’t book it until it’s approved again.' : 'Suspended. Players can’t book it, and the owner can see your reason.');
+    });
+  const savePhotos = () =>
+    run(async () => {
+      const { venue: v } = await adminApi.setVenuePhotos(venue.id, photos);
+      setVenue(v);
+      setPhotos(v.photos);
+      setPanel(null);
+      setNotice('Photos saved.');
+    });
+  const remove = () =>
+    run(async () => {
+      await adminApi.deleteVenue(venue.id);
+      router.replace('/admin-dashboard/venues');
+    });
+
+  async function reviewAction(reviewId: string, kind: 'remove' | 'dismiss') {
+    setReviewBusy(reviewId);
+    setError(null);
+    try {
+      if (kind === 'remove') {
+        await adminApi.deleteReview(reviewId);
+        removeLocal(reviewId);
+      } else {
+        const { review } = await adminApi.dismissReviewFlag(reviewId);
+        replaceLocal(review);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update this review.');
+    } finally {
+      setReviewBusy(null);
+    }
+  }
+
+  const pending = venue.status === 'pending';
+  const photosChanged = JSON.stringify(photos) !== JSON.stringify(venue.photos);
+  const sortedReviews = [...reviews].sort((a, b) => Number(!!b.flagged_at) - Number(!!a.flagged_at));
+  const flagged = reviews.filter((r) => r.flagged_at).length;
+  const owner = venue.owner;
+
+  const actionRow = ({ p, title, sub, danger, last }: { p: Panel; title: string; sub: string; danger?: boolean; last?: boolean }) => (
+    <Pressable onPress={() => open(p)} style={[styles.action, !(last && panel !== p) && styles.sep]}>
+      <View style={styles.flex}>
+        <Text style={[styles.actionTitle, danger && styles.red]}>{title}</Text>
+        <Text style={styles.sub}>{sub}</Text>
+      </View>
+      <Text style={styles.chev}>{panel === p ? '⌃' : '›'}</Text>
+    </Pressable>
+  );
+
+  const confirm = ({ text, label, onPress, danger, children, last }: { text: string; label: string; onPress: () => void; danger?: boolean; children?: React.ReactNode; last?: boolean }) => (
+    <View style={[styles.panel, !last && styles.sep]}>
+      <Text style={styles.panelText}>{text}</Text>
+      {children}
+      {error && <Text style={styles.error}>{error}</Text>}
+      <View style={styles.panelActions}>
+        <Pressable onPress={onPress} disabled={busy} style={[danger ? styles.dangerBtn : styles.primary, busy && styles.disabled]}>
+          <Text style={danger ? styles.dangerText : styles.primaryText}>{busy ? '…' : label}</Text>
+        </Pressable>
+        <Pressable onPress={() => setPanel(null)} style={styles.ghost}>
+          <Text style={styles.ghostText}>Cancel</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+
   return (
-    <View>
-      <View style={styles.headRow}>
-        <View style={{ flex: 1 }}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title}>{venue.name}</Text>
-            <View style={[styles.statusPill, venue.status === 'verified' && styles.statusVerified, venue.status === 'suspended' && styles.statusSuspended]}>
-              <Text
-                style={[
-                  styles.statusPillText,
-                  venue.status === 'verified' && styles.statusPillTextVerified,
-                  venue.status === 'suspended' && styles.statusPillTextSuspended,
-                ]}
+    <View style={styles.page}>
+      <VenuePhotos photos={venue.photos} sport={venue.sport as Sport} narrow={isMobile} venueName={venue.name} />
+
+      <View style={styles.head}>
+        <Text style={[styles.status, pending ? styles.statusWarn : venue.status === 'suspended' ? styles.statusBad : styles.statusGood]}>
+          {pending ? 'Waiting for review' : venue.status === 'suspended' ? 'Suspended' : 'Live'}
+        </Text>
+        <Text style={styles.title}>{venue.name}</Text>
+        <Text style={styles.meta}>
+          <Text style={styles.cap}>{venue.sport}</Text> · {venue.location}
+        </Text>
+        <Text style={styles.meta}>Submitted {dateOf(venue.created_at)}</Text>
+      </View>
+
+      {notice && <Text style={styles.notice}>{notice}</Text>}
+      {venue.status === 'suspended' && venue.rejection_reason && (
+        <View style={styles.reasonBox}>
+          <Text style={styles.reasonLabel}>Reason given to the owner</Text>
+          <Text style={styles.reasonText}>{venue.rejection_reason}</Text>
+        </View>
+      )}
+
+      {/* Decision */}
+      <View style={styles.section}>
+        <Text style={styles.secTitle}>{pending ? 'Your decision' : 'Status'}</Text>
+        {pending && <Text style={styles.sub}>Check the photos, area and prices look real. If you're not sure, call the owner first.</Text>}
+        {error && panel === null && <Text style={styles.error}>{error}</Text>}
+        <View style={styles.list}>
+          {venue.status !== 'verified' && actionRow({ p: 'approve', title: pending ? 'Approve' : 'Make live again', sub: 'Players can find and book it' })}
+          {panel === 'approve' && confirm({ text: `${venue.name} goes live for players straight away.`, label: 'Approve', onPress: () => setStatus('verified') })}
+
+          {venue.status !== 'suspended' && actionRow({ p: 'suspend', title: pending ? 'Reject' : 'Suspend', sub: 'Hide it from players and tell the owner why', danger: true })}
+          {panel === 'suspend' && (
+            confirm({
+              text: 'The owner sees this reason, so make it something they can fix.',
+              label: pending ? 'Reject' : 'Suspend',
+              onPress: () => setStatus('suspended', reason),
+              danger: true,
+              children: (
+              <TextInput
+                multiline
+                numberOfLines={3}
+                placeholder="e.g. The photos don't match the address. Please upload photos of the actual pitch."
+                placeholderTextColor={colors.textSoft}
+                value={reason}
+                onChangeText={setReason}
+                style={styles.textarea}
+              />
+              ),
+            })
+          )}
+
+          {!pending && actionRow({ p: 'pending', title: 'Move back to review', sub: "Take it off for players until it's checked again" })}
+          {panel === 'pending' && confirm({ text: "Players won't be able to book it until someone approves it again.", label: 'Move to review', onPress: () => setStatus('pending') })}
+
+          {actionRow({ p: 'delete', title: 'Delete venue', sub: 'Removes it from Kicko for good', danger: true, last: true })}
+          {panel === 'delete' && confirm({ text: `Delete ${venue.name}? This can't be undone. To hide it for a while, suspend it instead.`, label: 'Yes, delete', onPress: remove, danger: true, last: true })}
+        </View>
+      </View>
+
+      {/* Photos */}
+      <View style={styles.section}>
+        <View style={styles.secHead}>
+          <Text style={styles.secTitle}>Photos</Text>
+          {panel !== 'photos' && (
+            <Pressable onPress={() => open('photos')}>
+              <Text style={styles.link}>{venue.photos.length ? 'Edit' : 'Add photos'}</Text>
+            </Pressable>
+          )}
+        </View>
+        {venue.photo_assist_requested_at && (
+          <View style={styles.assist}>
+            <Text style={styles.assistTitle}>The owner paid KES 500 for us to add photos</Text>
+            <Text style={styles.sub}>Paid {dateOf(venue.photo_assist_requested_at)}. Upload them here once you have them.</Text>
+          </View>
+        )}
+        {panel === 'photos' ? (
+          <View style={[styles.card, styles.pad]}>
+            <VenuePhotoGallery ownerId={venue.owner_id} photos={photos} onChange={setPhotos} />
+            {error && <Text style={styles.error}>{error}</Text>}
+            <View style={styles.panelActions}>
+              <Pressable onPress={savePhotos} disabled={busy || !photosChanged} style={[styles.primary, (busy || !photosChanged) && styles.disabled]}>
+                <Text style={styles.primaryText}>{busy ? 'Saving…' : 'Save photos'}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setPhotos(venue.photos);
+                  setPanel(null);
+                }}
+                style={styles.ghost}
               >
-                {STATUS_LABEL[venue.status]}
-              </Text>
+                <Text style={styles.ghostText}>Cancel</Text>
+              </Pressable>
             </View>
           </View>
-          <Text style={styles.subtitle}>
-            {venue.sport} · {venue.location} · Submitted by {venue.owner?.name ?? 'Unknown owner'}
-          </Text>
-        </View>
-        {!rejecting && !deleteConfirming && (
-          <View style={styles.actions}>
-            {venue.status !== 'verified' && (
-              <Pressable onPress={() => handleSetStatus('verified')} disabled={busy} style={styles.approveBtn}>
-                <Text style={styles.approveBtnText}>{busy ? 'Working…' : 'Approve & verify'}</Text>
-              </Pressable>
-            )}
-            {venue.status !== 'pending' && (
-              <Pressable onPress={() => handleSetStatus('pending')} disabled={busy} style={styles.unverifyBtn}>
-                <Text style={styles.unverifyBtnText}>{busy ? 'Working…' : 'Unverify'}</Text>
-              </Pressable>
-            )}
-            {venue.status !== 'suspended' && (
-              <Pressable onPress={() => setRejecting(true)} disabled={busy} style={styles.rejectBtn}>
-                <Text style={styles.rejectBtnText}>{venue.status === 'pending' ? 'Reject' : 'Suspend'}</Text>
-              </Pressable>
-            )}
-            <Pressable onPress={() => setDeleteConfirming(true)} disabled={busy} style={styles.deleteBtn}>
-              <Text style={styles.deleteBtnText}>Delete</Text>
-            </Pressable>
-          </View>
-        )}
-        {deleteConfirming && (
-          <View style={styles.actions}>
-            <Text style={styles.deleteConfirmPrompt}>Delete this venue? This can't be undone.</Text>
-            <Pressable onPress={handleDelete} disabled={deleting} style={styles.confirmRejectBtn}>
-              <Text style={styles.confirmRejectBtnText}>{deleting ? 'Deleting…' : 'Confirm delete'}</Text>
-            </Pressable>
-            <Pressable onPress={() => setDeleteConfirming(false)} disabled={deleting}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-          </View>
+        ) : (
+          <Text style={styles.sub}>{venue.photos.length ? `${venue.photos.length} of 5 photos.` : 'No photos yet.'}</Text>
         )}
       </View>
 
-      {venue.status === 'suspended' && venue.rejection_reason && (
-        <View style={styles.reasonBanner}>
-          <Text style={styles.reasonBannerLabel}>Suspension reason</Text>
-          <Text style={styles.reasonBannerText}>{venue.rejection_reason}</Text>
-        </View>
-      )}
-
-      {rejecting && (
-        <View style={styles.rejectBox}>
-          <Text style={styles.rejectLabel}>{venue.status === 'pending' ? 'Reason for rejection' : 'Reason for suspension'}</Text>
-          <TextInput
-            multiline
-            numberOfLines={3}
-            placeholder="e.g. Photos don't match the listed address, missing safety details…"
-            placeholderTextColor={colors.textSoft}
-            value={reason}
-            onChangeText={setReason}
-            style={styles.rejectTextarea}
-          />
-          <View style={styles.rejectBoxActions}>
-            <Pressable onPress={handleReject} disabled={busy} style={styles.confirmRejectBtn}>
-              <Text style={styles.confirmRejectBtnText}>{busy ? 'Working…' : venue.status === 'pending' ? 'Confirm rejection' : 'Confirm suspension'}</Text>
-            </Pressable>
-            <Pressable onPress={() => setRejecting(false)} disabled={busy}>
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
+      {/* Details */}
+      <View style={styles.section}>
+        <Text style={styles.secTitle}>Listing</Text>
+        <View style={styles.card}>
+          <View style={styles.kv}>
+            <Text style={styles.k}>Open</Text>
+            <Text style={styles.v}>
+              {venue.opening_time.slice(0, 5)}–{venue.closing_time.slice(0, 5)} every day
+            </Text>
           </View>
-        </View>
-      )}
-
-      {actionError ? <Text style={styles.error}>{actionError}</Text> : null}
-
-      {venue.photo_assist_requested_at && (
-        <View style={styles.photoAssistBanner}>
-          <Text style={styles.photoAssistBannerText}>
-            📷 Owner paid KES 500 for admin to add photos, on {new Date(venue.photo_assist_requested_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}.
-          </Text>
-        </View>
-      )}
-
-      <View style={styles.photosHeadRow}>
-        <Text style={[styles.secTitle, { marginTop: 24, marginBottom: 0 }]}>Photos</Text>
-        {JSON.stringify(photos) !== JSON.stringify(venue.photos) && (
-          <Pressable onPress={handleSavePhotos} disabled={savingPhotos} style={styles.savePhotosBtn}>
-            <Text style={styles.savePhotosBtnText}>{savingPhotos ? 'Saving…' : 'Save photos'}</Text>
-          </Pressable>
-        )}
-      </View>
-      {photosError ? <Text style={styles.error}>{photosError}</Text> : null}
-      <View style={{ marginTop: 14, marginBottom: 8, maxWidth: 440 }}>
-        <VenuePhotoGallery ownerId={venue.owner_id} photos={photos} onChange={setPhotos} />
-      </View>
-
-      <Text style={styles.secTitle}>Listing details</Text>
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Sport</Text>
-          <SportIcon sport={venue.sport as Sport} size={18} />
-          <Text style={styles.statValueSm}>{venue.sport}</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Peak / off-peak</Text>
-          <Text style={styles.statValueSm}>
-            KES {venue.price_peak.toLocaleString()} / {venue.price_off_peak.toLocaleString()}
-          </Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Hours</Text>
-          <Text style={styles.statValueSm}>
-            {fmtTime(venue.opening_time)} – {fmtTime(venue.closing_time)}
-          </Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Submitted</Text>
-          <Text style={styles.statValueSm}>{new Date(venue.created_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}</Text>
-        </View>
-      </View>
-
-      <View style={styles.twoCol}>
-        <View style={{ flex: 1, minWidth: 260 }}>
-          <Text style={styles.secTitle}>Amenities</Text>
-          {venue.amenities.length === 0 ? (
-            <Text style={styles.emptyText}>No amenities listed.</Text>
-          ) : (
-            <View style={styles.amenityList}>
+          <View style={styles.kv}>
+            <Text style={styles.k}>Peak price</Text>
+            <Text style={styles.v}>KES {venue.price_peak.toLocaleString()}/hr</Text>
+          </View>
+          <View style={[styles.kv, venue.amenities.length === 0 && styles.kvLast]}>
+            <Text style={styles.k}>Off-peak price</Text>
+            <Text style={styles.v}>KES {venue.price_off_peak.toLocaleString()}/hr</Text>
+          </View>
+          {venue.amenities.length > 0 && (
+            <View style={styles.chips}>
               {venue.amenities.map((a) => (
-                <View key={a} style={styles.amenityChip}>
-                  <Text style={styles.amenityChipText}>{a}</Text>
-                </View>
+                <Text key={a} style={styles.chip}>
+                  {a}
+                </Text>
               ))}
             </View>
           )}
         </View>
-
-        <View style={{ flex: 1, minWidth: 260 }}>
-          <Text style={styles.secTitle}>Owner</Text>
-          <View style={styles.contactCard}>
-            <Text style={styles.ownerName}>{venue.owner?.name ?? 'Unknown owner'}</Text>
-            <Text style={styles.ownerContact}>
-              {venue.owner?.email}
-              {venue.owner?.phone ? ` · ${venue.owner.phone}` : ''}
-            </Text>
-          </View>
-        </View>
       </View>
 
-      <View style={styles.reviewsHead}>
-        <Text style={styles.secTitle}>Reviews</Text>
-        {count > 0 && (
-          <View style={styles.reviewsSummary}>
-            <StarRating value={average} size={14} />
-            <Text style={styles.reviewsSummaryText}>
-              {average} ({count} review{count === 1 ? '' : 's'})
-            </Text>
+      {/* Owner */}
+      <View style={styles.section}>
+        <Text style={styles.secTitle}>Owner</Text>
+        {owner ? (
+          <View style={styles.card}>
+            <Link href={`/admin-dashboard/users/${owner.id}` as any} asChild>
+              <Pressable style={StyleSheet.flatten([styles.ownerRow, styles.sep])}>
+                <View style={styles.flex}>
+                  <Text style={styles.ownerName}>{owner.name}</Text>
+                  <Text style={styles.sub}>{[owner.email, owner.phone].filter(Boolean).join(' · ')}</Text>
+                </View>
+                <Text style={styles.chev}>›</Text>
+              </Pressable>
+            </Link>
+            <View style={styles.contact}>
+              {owner.phone && (
+                <Pressable onPress={() => Linking.openURL(`tel:${owner.phone}`)} style={styles.contactBtn}>
+                  <Text style={styles.contactText}>Call</Text>
+                </Pressable>
+              )}
+              {owner.phone && (
+                <Pressable onPress={() => Linking.openURL(`https://wa.me/${waNumber(owner.phone!)}`)} style={styles.contactBtn}>
+                  <Text style={styles.contactText}>WhatsApp</Text>
+                </Pressable>
+              )}
+              <Pressable onPress={() => Linking.openURL(`mailto:${owner.email}`)} style={styles.contactBtn}>
+                <Text style={styles.contactText}>Email</Text>
+              </Pressable>
+            </View>
           </View>
+        ) : (
+          <Text style={styles.sub}>No owner on file.</Text>
         )}
       </View>
-      {!reviewsLoaded ? (
-        <KickoLoader inline />
-      ) : reviews.length === 0 ? (
-        <Text style={styles.emptyText}>No reviews yet.</Text>
-      ) : (
-        <>
-          <ReviewListPanel>
-            {reviews.map((r) => (
+
+      {/* Reviews */}
+      <View style={styles.section}>
+        <View style={styles.secHead}>
+          <Text style={styles.secTitle}>Reviews</Text>
+          {count > 0 && (
+            <View style={styles.rating}>
+              <StarRating value={average} size={13} />
+              <Text style={styles.sub}>
+                {average.toFixed(1)} · {count}
+              </Text>
+            </View>
+          )}
+        </View>
+        {flagged > 0 && (
+          <Text style={styles.flagNote}>
+            {flagged} flagged {flagged === 1 ? 'review' : 'reviews'} to look at
+          </Text>
+        )}
+        {!reviewsLoaded ? (
+          <KickoLoader inline />
+        ) : reviews.length === 0 ? (
+          <Text style={styles.sub}>No reviews yet.</Text>
+        ) : (
+          <View style={[styles.card, styles.pad]}>
+            {sortedReviews.map((r) => (
               <ReviewCard
                 key={r.id}
                 review={r}
                 actions={
                   <View style={styles.reviewActions}>
                     {r.flagged_at && (
-                      <Pressable onPress={() => handleDismissFlag(r.id)} disabled={dismissingFlagId === r.id}>
-                        <Text style={styles.dismissFlagText}>{dismissingFlagId === r.id ? 'Dismissing…' : 'Dismiss flag'}</Text>
+                      <Pressable onPress={() => reviewAction(r.id, 'dismiss')} disabled={reviewBusy === r.id}>
+                        <Text style={styles.link}>{reviewBusy === r.id ? '…' : 'Keep it'}</Text>
                       </Pressable>
                     )}
-                    <Pressable onPress={() => handleRemoveReview(r.id)} disabled={removingReviewId === r.id}>
-                      <Text style={styles.removeReviewText}>{removingReviewId === r.id ? 'Removing…' : 'Remove'}</Text>
+                    <Pressable onPress={() => reviewAction(r.id, 'remove')} disabled={reviewBusy === r.id}>
+                      <Text style={[styles.link, styles.red]}>{reviewBusy === r.id ? '…' : 'Remove'}</Text>
                     </Pressable>
                   </View>
                 }
               />
             ))}
-          </ReviewListPanel>
-          {hasMore && <LoadMoreButton onPress={loadMore} loading={reviewsLoading} />}
-        </>
-      )}
+            {hasMore && <LoadMoreButton onPress={loadMore} loading={reviewsLoading} />}
+          </View>
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { width: '100%', maxWidth: 820 },
   loading: { paddingVertical: 60, alignItems: 'center' },
-  error: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.danger, marginBottom: 16 },
+  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginBottom: 10 },
+  notice: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text, backgroundColor: colors.accentSoft, padding: 12, borderRadius: radius.md, overflow: 'hidden', marginTop: 14 },
+  flex: { flex: 1, minWidth: 0 },
+  cap: { textTransform: 'capitalize' },
+  red: { color: colors.danger },
+  sub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1, lineHeight: 17 },
+  link: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.accent },
+  chev: { fontSize: 18, color: colors.textSoft },
+  sep: { borderBottomWidth: 1, borderColor: colors.border },
 
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16, marginBottom: 10 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.text },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, marginTop: 6 },
+  head: { marginTop: 16, gap: 2 },
+  status: { alignSelf: 'flex-start', fontFamily: fonts.sansBold, fontSize: 11.5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, overflow: 'hidden', marginBottom: 6 },
+  statusWarn: { backgroundColor: colors.accent, color: colors.accentText },
+  statusBad: { backgroundColor: colors.danger, color: '#fff' },
+  statusGood: { backgroundColor: colors.accentSoft, color: colors.text },
+  title: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 32, color: colors.text },
+  meta: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
 
-  statusPill: { backgroundColor: colors.surface2, borderRadius: radius.pill, paddingVertical: 4, paddingHorizontal: 10 },
-  statusVerified: { backgroundColor: 'rgba(60,122,92,0.14)' },
-  statusSuspended: { backgroundColor: 'rgba(196,69,63,0.12)' },
-  statusPillText: { fontFamily: fonts.sansSemiBold, fontSize: 11, color: colors.textSoft },
-  statusPillTextVerified: { color: colors.good },
-  statusPillTextSuspended: { color: colors.danger },
+  reasonBox: { marginTop: 14, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.danger, gap: 3 },
+  reasonLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.danger },
+  reasonText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.text, lineHeight: 19 },
 
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  rejectBtn: { backgroundColor: colors.danger, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 18 },
-  rejectBtnText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#fff' },
-  approveBtn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 18 },
-  approveBtnText: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.accentText },
-  unverifyBtn: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 17 },
-  unverifyBtnText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
-  deleteBtn: { borderWidth: 1.5, borderColor: colors.danger, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 17 },
-  deleteBtnText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.danger },
-  deleteConfirmPrompt: { fontFamily: fonts.sans, fontSize: 13, color: colors.text },
-  cancelText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.textSoft },
+  section: { marginTop: 26, gap: 10 },
+  secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  secTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text },
 
-  reasonBanner: { backgroundColor: 'rgba(196,69,63,0.08)', borderWidth: 1, borderColor: 'rgba(196,69,63,0.25)', borderRadius: radius.md, padding: 16, marginTop: 16 },
-  reasonBannerLabel: { fontFamily: fonts.sansBold, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: colors.danger, marginBottom: 4 },
-  reasonBannerText: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.text },
+  list: { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14 },
+  actionTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14.5, color: colors.text },
+  panel: { padding: 14, backgroundColor: colors.bg },
+  panelText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, lineHeight: 19, marginBottom: 12 },
+  panelActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
+  textarea: { minHeight: 84, fontFamily: fonts.sans, fontSize: 14, color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12, marginBottom: 12, textAlignVertical: 'top' },
+  primary: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 20 },
+  primaryText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.accentText },
+  dangerBtn: { backgroundColor: colors.danger, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 20 },
+  dangerText: { fontFamily: fonts.sansBold, fontSize: 14, color: '#fff' },
+  ghost: { paddingVertical: 11, paddingHorizontal: 12 },
+  ghostText: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.textSoft },
+  disabled: { opacity: 0.5 },
 
-  rejectBox: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 18, marginTop: 16 },
-  rejectLabel: { fontFamily: fonts.sansSemiBold, fontSize: 11.5, color: colors.textSoft, marginBottom: 8 },
-  rejectTextarea: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-    borderRadius: radius.md,
-    padding: 12,
-    fontFamily: fonts.sans,
-    fontSize: 13.5,
-    color: colors.text,
-    minHeight: 80,
-    textAlignVertical: 'top',
-  },
-  rejectBoxActions: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12 },
-  confirmRejectBtn: { alignSelf: 'flex-start', backgroundColor: colors.danger, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 18 },
-  confirmRejectBtnText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#fff' },
+  assist: { padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface, gap: 2 },
+  assistTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
 
-  photoAssistBanner: {
-    marginTop: 16,
-    backgroundColor: 'rgba(212,160,60,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(212,160,60,0.35)',
-    borderRadius: radius.md,
-    padding: 14,
-  },
-  photoAssistBannerText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
-  photosHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
-  savePhotosBtn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 9, paddingHorizontal: 16 },
-  savePhotosBtnText: { fontFamily: fonts.sansBold, fontSize: 12.5, color: colors.accentText },
+  card: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: 14 },
+  pad: { paddingVertical: 14, gap: 12 },
+  kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderColor: colors.border },
+  kvLast: { borderBottomWidth: 0 },
+  k: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
+  v: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.text },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingVertical: 12 },
+  chip: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.text, backgroundColor: colors.surface2, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, overflow: 'hidden' },
 
-  secTitle: { fontFamily: fonts.serifMedium, fontSize: 17, color: colors.text, marginTop: 28, marginBottom: 14 },
-  emptyText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  ownerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  ownerName: { fontFamily: fonts.sansSemiBold, fontSize: 14.5, color: colors.text },
+  contact: { flexDirection: 'row', gap: 8, paddingVertical: 12 },
+  contactBtn: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border },
+  contactText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
 
-  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
-  statCard: { flexGrow: 1, flexBasis: 180, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 18, gap: 8 },
-  statLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.textSoft },
-  statValueSm: { fontFamily: fonts.serifMedium, fontSize: 15, color: colors.text, textTransform: 'capitalize' },
-
-  twoCol: { flexDirection: 'row', flexWrap: 'wrap', gap: 32 },
-  amenityList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  amenityChip: { backgroundColor: colors.surface2, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 12 },
-  amenityChipText: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.text },
-
-  contactCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 16 },
-  ownerName: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text, marginBottom: 4 },
-  ownerContact: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
-
-  reviewsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 28, marginBottom: 14 },
-  reviewsSummary: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  reviewsSummaryText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
-
-  reviewActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  dismissFlagText: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.textSoft },
-  removeReviewText: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.danger },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  flagNote: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.accentText, backgroundColor: colors.accent, padding: 10, borderRadius: radius.md, overflow: 'hidden' },
+  reviewActions: { flexDirection: 'row', gap: 14 },
 });
