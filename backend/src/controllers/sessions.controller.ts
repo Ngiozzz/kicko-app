@@ -198,10 +198,16 @@ function activeParticipantIds(participants: any[]): string[] {
 async function refundAllPaidParticipants(session: { id: string; start_at: string; created_at: string }, reason: string, settings: PlatformSettings) {
   const { data: participants } = await getParticipants(session.id);
   for (const participant of participants ?? []) {
-    if (!participant.paid) continue;
+    // A removed participant was already refunded when they left or were
+    // removed (removeParticipant); their row only stays to keep the fee in
+    // the accounts. Refunding them again here paid them twice.
+    if (!participant.paid || participant.status === "removed") continue;
     const totalPaid = await getParticipantPaidTotal(participant.id);
     if (totalPaid <= 0) continue;
-    const refundAmount = computeParticipantRefund(session, totalPaid, settings);
+    // Belt and braces: never refund more than is left after earlier refunds.
+    const { data: earlier } = await supabase.from("refunds").select("amount, status").eq("session_participant_id", participant.id);
+    const alreadyRefunded = (earlier ?? []).filter((r) => r.status !== "denied").reduce((sum, r) => sum + Number(r.amount), 0);
+    const refundAmount = Math.min(computeParticipantRefund(session, totalPaid, settings), +(totalPaid - alreadyRefunded).toFixed(2));
     if (refundAmount <= 0) continue;
     const { error } = await supabase.from("refunds").insert({
       session_participant_id: participant.id,
