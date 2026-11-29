@@ -1,6 +1,14 @@
 import { supabase } from "../config/supabase.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { notify } from "../services/notifications.service.js";
+import { hasPush } from "../services/push.service.js";
+import { sendSms } from "../services/sms.service.js";
+
+// SMS is the backup channel: only players with no device subscribed to push
+// (e.g. iPhone users who haven't added Kicko to their Home Screen) get a text,
+// so the SMS bill only covers people push can't reach. GAME_REMINDER_SMS=false
+// switches the texts off entirely.
+const SMS_BACKUP = process.env.GAME_REMINDER_SMS !== "false";
 
 const CHECK_INTERVAL_MS = 5 * 60_000;
 const REMINDER_WINDOW_MS = 60 * 60_000;
@@ -12,7 +20,7 @@ function formatWhen(startAt: string): string {
   return new Date(startAt).toLocaleString("en-KE", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
-type Recipient = { id: string; name: string; email: string | null; organizerName: string };
+type Recipient = { id: string; name: string; email: string | null; phone: string | null; organizerName: string };
 
 /** Every accepted participant on a session or split booking, or just the solo player otherwise — each paired with who organized the game, for the "organized by" line in the reminder email. */
 async function recipientsFor(booking: { id: string; booking_type: string; session_id: string | null; player_id: string }): Promise<Recipient[]> {
@@ -21,31 +29,31 @@ async function recipientsFor(booking: { id: string; booking_type: string; sessio
     const organizerName = (session as any)?.organizer?.name ?? "the organizer";
     const { data } = await supabase
       .from("session_participants")
-      .select("status, user:users!session_participants_user_id_fkey(id, name, email)")
+      .select("status, user:users!session_participants_user_id_fkey(id, name, email, phone)")
       .eq("session_id", booking.session_id);
     return (data ?? [])
       .filter((p: any) => p.status === "accepted" && p.user)
-      .map((p: any) => ({ id: p.user.id, name: p.user.name, email: p.user.email ?? null, organizerName }));
+      .map((p: any) => ({ id: p.user.id, name: p.user.name, email: p.user.email ?? null, phone: p.user.phone ?? null, organizerName }));
   }
 
   if (booking.booking_type === "split") {
     const { data } = await supabase
       .from("booking_participants")
-      .select("status, is_organizer, user:users!booking_participants_user_id_fkey(id, name, email)")
+      .select("status, is_organizer, user:users!booking_participants_user_id_fkey(id, name, email, phone)")
       .eq("booking_id", booking.id)
-      .returns<{ status: string; is_organizer: boolean; user: { id: string; name: string; email: string | null } | null }[]>();
+      .returns<{ status: string; is_organizer: boolean; user: { id: string; name: string; email: string | null; phone: string | null } | null }[]>();
     const rows = data ?? [];
     const organizerName = rows.find((p) => p.is_organizer)?.user?.name ?? "the organizer";
     return rows
       .filter((p) => p.status === "accepted" && p.user)
-      .map((p) => ({ id: p.user!.id, name: p.user!.name, email: p.user!.email, organizerName }));
+      .map((p) => ({ id: p.user!.id, name: p.user!.name, email: p.user!.email, phone: p.user!.phone, organizerName }));
   }
 
-  const { data: player } = await supabase.from("users").select("id, name, email").eq("id", booking.player_id).maybeSingle();
-  return player ? [{ id: player.id, name: player.name, email: player.email ?? null, organizerName: player.name }] : [];
+  const { data: player } = await supabase.from("users").select("id, name, email, phone").eq("id", booking.player_id).maybeSingle();
+  return player ? [{ id: player.id, name: player.name, email: player.email ?? null, phone: player.phone ?? null, organizerName: player.name }] : [];
 }
 
-/** Reminds everyone on a confirmed booking about an hour before kickoff � in-app + push (via notify) and email — solo bookings and funded sessions both land in `bookings`, so one pass covers both. */
+/** Reminds everyone on a confirmed booking about an hour before kickoff — in-app + push (via notify), email, and an SMS only when push can't reach them — solo bookings and funded sessions both land in `bookings`, so one pass covers both. */
 export async function runGameReminderOnce() {
   try {
     const now = Date.now();
@@ -70,6 +78,9 @@ export async function runGameReminderOnce() {
       const time = new Date(booking.start_at).toLocaleTimeString("en-KE", { timeZone: "Africa/Nairobi", hour: "numeric", minute: "2-digit" });
       for (const r of recipients) {
         await notify({ userId: r.id, type: "game_reminder", title: `Your game at ${venue.name} starts at ${time}`, body: "Tap for directions and your match code.", link });
+        if (SMS_BACKUP && r.phone && !(await hasPush(r.id))) {
+          await sendSms({ to: r.phone, message: `Kicko: Your game at ${venue.name.slice(0, 28)} starts at ${time}. Details: ${FRONTEND_URL.replace(/^https?:\/\//, "")}${link}` });
+        }
         if (!r.email) continue;
         await sendTemplatedEmail("game_reminder", r.email, {
           name: r.name,
