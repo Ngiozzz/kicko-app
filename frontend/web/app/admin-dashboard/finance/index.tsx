@@ -1,146 +1,133 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
-import { adminApi, FinanceOverview } from '../../../src/lib/adminApi';
+import { adminApi, FinanceOverview, VenueFinance } from '../../../src/lib/adminApi';
 import { useAdminRole } from '../../../src/lib/adminRoleContext';
+import { VenueFinanceList } from '../../../src/components/admin/VenueFinanceList';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { CeoOnlyNotice } from '../../../src/components/admin/CeoOnlyNotice';
 
-function StatCard({ label, value, sub, priority }: { label: string; value: string; sub?: string; priority?: boolean }) {
-  return (
-    <View style={[styles.statCard, priority && styles.statCardPriority]}>
-      <Text style={[styles.statLabel, priority && styles.statLabelAccent]}>{label}</Text>
-      <Text style={[styles.statValue, priority && styles.statLabelAccent]}>{value}</Text>
-      {sub ? <Text style={styles.statSub}>{sub}</Text> : null}
-    </View>
-  );
-}
+// Admin → Finance (CEO only): what Kicko itself has made. The service fee
+// is Kicko's: it's never paid out or refunded (admin.controller.ts
+// getFinanceOverview). Top: Kicko's earnings and where players' money went.
+// Then the venues that earn Kicko the most.
+// Gone: the four stat cards and the link cards.
+// A plain admin who guesses the URL sees a notice; the backend enforces it.
 
-function NavCard({ title, description, href }: { title: string; description: string; href: string }) {
-  return (
-    <Link href={href} asChild>
-      <Pressable style={styles.navCard}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.navCardTitle}>{title}</Text>
-          <Text style={styles.navCardDesc}>{description}</Text>
-        </View>
-        <Text style={styles.navCardArrow}>→</Text>
-      </Pressable>
-    </Link>
-  );
-}
-
-function kes(amount: number): string {
-  return `KES ${amount.toLocaleString('en-KE', { maximumFractionDigits: 0 })}`;
-}
-
-// This whole sector is reachable only via a nav link CEOs see (see
-// AdminShell's CEO_ITEMS) — this guard just covers a plain admin who
-// guesses the URL directly. The backend enforces the real boundary (see
-// admin.controller.ts#getFinanceOverview).
-function CeoOnlyNotice() {
-  return (
-    <View style={styles.notice}>
-      <Text style={styles.noticeTitle}>CEO access only</Text>
-      <Text style={styles.noticeBody}>This page shows Kicko's own revenue and profit — only a CEO account can view it.</Text>
-    </View>
-  );
-}
+const kes = (n: number) => `KES ${Math.round(n).toLocaleString()}`;
+const TOP = 5;
 
 export default function AdminFinance() {
   const role = useAdminRole();
   const [finance, setFinance] = useState<FinanceOverview | null>(null);
+  const [venues, setVenues] = useState<VenueFinance[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const data = await adminApi.financeOverview();
-      setFinance(data);
+      setFinance(await adminApi.financeOverview());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load business finances.');
+      setError(err instanceof Error ? err.message : 'Could not load finances.');
     }
+    adminApi
+      .financeByVenue()
+      .then(({ venues }) => setVenues(venues))
+      .catch(() => setVenues([]));
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       if (role === 'ceo') load();
-    }, [role, load])
+    }, [role, load]),
   );
 
   if (role !== 'ceo') return <CeoOnlyNotice />;
+  if (error) return <Text style={styles.error}>{error}</Text>;
+  if (!finance) {
+    return (
+      <View style={styles.loading}>
+        <KickoLoader inline />
+      </View>
+    );
+  }
+
+  const ownersShare = finance.totalRevenue - finance.platformProfit;
+  const steps = [
+    { label: 'Players paid', value: finance.totalRevenue, note: 'Slot prices plus Kicko’s fee' },
+    { label: 'Owners’ share', value: ownersShare, note: 'The slot prices' },
+    { label: 'Paid out to owners so far', value: finance.totalPayouts, note: 'Sent to owners’ M-Pesa' },
+    { label: 'Refunded to players', value: finance.totalRefunded, note: 'Slot price only; the fee is kept' },
+  ];
 
   return (
-    <View>
+    <View style={styles.page}>
       <Text style={styles.title}>Finance</Text>
-      <Text style={styles.subtitle}>Kicko's own numbers — what the platform has actually made, separate from what venues and players see.</Text>
+      <Text style={styles.subtitle}>What Kicko itself has made. Only CEOs see this page.</Text>
 
-      {error && <Text style={styles.error}>{error}</Text>}
-      {!finance && !error && (
-        <View style={styles.loading}>
+      <View style={styles.hero}>
+        <Text style={styles.label}>Kicko’s earnings, all time</Text>
+        <Text style={styles.big}>{kes(finance.platformProfit)}</Text>
+        <Text style={styles.heroSub}>Service fees on paid bookings. Kicko keeps these even when a booking is refunded.</Text>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.secTitle}>Where players’ money went</Text>
+        <View style={styles.list}>
+          {steps.map((s, i) => (
+            <View key={s.label} style={[styles.row, i < steps.length - 1 && styles.sep]}>
+              <View style={styles.main}>
+                <Text style={styles.rowTitle}>{s.label}</Text>
+                {s.note ? <Text style={styles.sub}>{s.note}</Text> : null}
+              </View>
+              <Text style={styles.amount}>{kes(s.value)}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.secHead}>
+          <Text style={styles.secTitle}>Top venues for Kicko</Text>
+          {venues && venues.length > TOP && (
+            <Link href="/admin-dashboard/finance/venues" style={styles.seeAll}>
+              All {venues.length} ›
+            </Link>
+          )}
+        </View>
+        {venues === null ? (
           <KickoLoader inline />
-        </View>
-      )}
-
-      {finance && (
-        <View style={styles.statsRow}>
-          <StatCard label="Total revenue" value={kes(finance.totalRevenue)} sub="Collected from players, all-time" />
-          <StatCard label="Platform profit" value={kes(finance.platformProfit)} sub="Kicko's service-fee cut — never paid out or refunded" priority />
-          <StatCard label="Paid to venues" value={kes(finance.totalPayouts)} sub="Payouts sent to owners" />
-          <StatCard label="Refunded" value={kes(finance.totalRefunded)} sub="Returned to players" />
-        </View>
-      )}
-
-      <Text style={styles.secTitle}>Go to</Text>
-
-      <NavCard
-        title="Revenue by venue"
-        description="Which venues are actually driving Kicko's revenue and profit, ranked highest first."
-        href="/admin-dashboard/finance/venues"
-      />
-      <NavCard
-        title="Transactions"
-        description="Every booking payment, payout, and refund, with the service fee — Kicko's cut — broken out per line."
-        href="/admin-dashboard/payments/transactions"
-      />
+        ) : venues.length === 0 ? (
+          <Text style={styles.sub}>No paid bookings yet.</Text>
+        ) : (
+          <VenueFinanceList venues={venues.slice(0, TOP)} />
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, marginBottom: 4 },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, maxWidth: 640 },
+  page: { width: '100%', maxWidth: 820 },
+  loading: { paddingVertical: 60, alignItems: 'center' },
+  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger },
+  title: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.text },
+  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, marginTop: 2, marginBottom: 16 },
 
-  loading: { paddingVertical: 30, alignItems: 'center', marginTop: 22 },
-  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginTop: 16 },
+  hero: { padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.surface },
+  label: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.textSoft },
+  big: { fontFamily: fonts.serif, fontSize: 32, lineHeight: 38, color: colors.text, marginTop: 2 },
+  heroSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 4, lineHeight: 17 },
 
-  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginTop: 22 },
-  statCard: { flexGrow: 1, flexBasis: 220, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 20 },
-  statCardPriority: { borderColor: colors.accent },
-  statLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.textSoft, marginBottom: 14 },
-  statLabelAccent: { color: colors.accent },
-  statValue: { fontFamily: fonts.serif, fontSize: 26, color: colors.text },
-  statSub: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 6 },
-
-  secTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text, marginTop: 36, marginBottom: 16 },
-
-  navCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    paddingVertical: 20,
-    paddingHorizontal: 22,
-    marginBottom: 14,
-    gap: 16,
-  },
-  navCardTitle: { fontFamily: fonts.serifMedium, fontSize: 15, color: colors.text, marginBottom: 4 },
-  navCardDesc: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, lineHeight: 18 },
-  navCardArrow: { color: colors.accent, fontSize: 20, flexShrink: 0 },
-
-  notice: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 28, marginTop: 22, maxWidth: 480 },
-  noticeTitle: { fontFamily: fonts.serifMedium, fontSize: 17, color: colors.text, marginBottom: 8 },
-  noticeBody: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, lineHeight: 20 },
+  section: { marginTop: 26, gap: 10 },
+  secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  secTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text },
+  seeAll: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
+  list: { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  sep: { borderBottomWidth: 1, borderColor: colors.border },
+  main: { flex: 1, minWidth: 0 },
+  rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  sub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1, lineHeight: 17 },
+  amount: { fontFamily: fonts.sansBold, fontSize: 14.5, color: colors.text },
 });

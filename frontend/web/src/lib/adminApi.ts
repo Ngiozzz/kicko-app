@@ -112,6 +112,25 @@ export type AdminSession = {
   capacity: number;
 };
 
+// One transaction in full, for the admin detail page (admin.controller.ts#getAdminTransaction).
+export type TxUser = { id: string; name: string; email: string | null; phone: string | null; role: string };
+export type TxPayment = { id: string; payer_id: string; purpose: string; amount: number; phone_number: string; provider: string; provider_reference: string | null; status: 'pending' | 'success' | 'failed' | 'cancelled'; initiated_at: string; completed_at: string | null; session_participant_id: string | null; result_desc: string | null };
+export type TxPayout = { id: string; amount: number; status: string; failure_reason: string | null; created_at: string; resolved_at: string | null; match_code_required: boolean | null; code_entered_at: string | null; code_entered_by: string | null; release_at: string | null; hold_reason: 'reported' | 'no_code' | null; held_at: string | null; reported_by: string | null; report_note: string | null; match_code_attempts: number | null; provider_reference: string | null };
+export type TxRefund = { id: string; amount: number; pct: number; reason: string | null; status: 'pending' | 'approved' | 'denied' | 'completed'; requested_by: string | null; resolved_by: string | null; resolved_at: string | null; created_at: string; session_participant_id: string | null };
+export type TxSplitPerson = { id: string; user_id: string | null; is_organizer: boolean; status: string; share_amount: number; paid: boolean; paid_amount: number; display_name?: string | null };
+export type TxSessionPerson = { id: string; user_id: string; side: 'home' | 'away'; is_captain: boolean; status: string; paid: boolean; paid_amount: number; joined_at: string };
+export type TxSession = { id: string; kind?: string; phase: string; total_cost: number; start_at: string; end_at: string; organizer_id: string; cancellation_reason: string | null; decision_reason?: string | null; created_at: string };
+export type AdminTransaction = {
+  booking: Booking & { player_id: string; venue: Booking['venue'] & { owner_id: string } };
+  payments: TxPayment[];
+  payouts: TxPayout[];
+  refunds: TxRefund[];
+  split: TxSplitPerson[];
+  session: TxSession | null;
+  sessionParticipants: TxSessionPerson[];
+  users: Record<string, TxUser>;
+};
+
 export const adminApi = {
   stats: () => apiFetch<AdminStats>('/api/admin/stats'),
   listUsers: (role?: string) => apiFetch<{ users: AdminUser[] }>(`/api/admin/users${role ? `?role=${role}` : ''}`),
@@ -138,5 +157,6 @@ export const adminApi = {
   financeOverview: () => apiFetch<FinanceOverview>('/api/admin/finance'),
   financeByVenue: () => apiFetch<{ venues: VenueFinance[] }>('/api/admin/finance/venues'),
   listTransactions: () => apiFetch<{ bookings: Booking[] }>('/api/admin/payments/transactions'),
+  getTransaction: (id: string) => apiFetch<AdminTransaction>(`/api/admin/payments/transactions/${id}`),
   listSessions: () => apiFetch<{ sessions: AdminSession[] }>('/api/admin/payments/sessions'),
 };

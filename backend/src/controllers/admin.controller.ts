@@ -720,3 +720,74 @@ export async function sendTestEmailTemplate(req: Request, res: Response) {
   await sendEmail({ to: recipient, ...rendered });
   res.status(200).json({ sentTo: recipient });
 }
+
+/**
+ * Everything about one transaction for the admin detail page: the booking,
+ * venue and owner, every M-Pesa attempt, the payout (with hold reason,
+ * report note and who entered the match code), every refund (with its
+ * reason and who asked / resolved it), split participants, and for a match
+ * session the session itself plus everyone in it with what they paid.
+ * User ids anywhere in there are resolved in one `users` map.
+ */
+export async function getAdminTransaction(req: Request, res: Response) {
+  if (!requireAdmin(req, res)) return;
+
+  const { data: booking, error } = await supabase
+    .from("bookings")
+    .select("*, venue:venues(id, name, location, sport, owner_id), player:users!bookings_player_id_fkey(id, name, email, phone)")
+    .eq("id", req.params.id)
+    .maybeSingle();
+  if (error) return res.status(500).json({ error: "Could not load this transaction." });
+  if (!booking) return res.status(404).json({ error: "Transaction not found." });
+
+  const sessionId: string | null = booking.session_id ?? null;
+
+  const [payoutsRes, bookingPaymentsRes, bookingRefundsRes, splitRes, sessionRes, sessionPeopleRes] = await Promise.all([
+    sessionId
+      ? supabase.from("payouts").select("*").or(`booking_id.eq.${booking.id},session_id.eq.${sessionId}`)
+      : supabase.from("payouts").select("*").eq("booking_id", booking.id),
+    supabase.from("payments").select("*").eq("booking_id", booking.id).order("initiated_at", { ascending: true }),
+    supabase.from("refunds").select("*").eq("booking_id", booking.id).order("created_at", { ascending: true }),
+    supabase.from("booking_participants").select("*").eq("booking_id", booking.id).order("created_at", { ascending: true }),
+    sessionId ? supabase.from("match_sessions").select("*").eq("id", sessionId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    sessionId ? supabase.from("session_participants").select("*").eq("session_id", sessionId).order("joined_at", { ascending: true }) : Promise.resolve({ data: [], error: null }),
+  ]);
+
+  const sessionPeople = (sessionPeopleRes.data ?? []) as { id: string; user_id: string }[];
+  const participantIds = sessionPeople.map((p) => p.id);
+  const [sessionPaymentsRes, sessionRefundsRes] = participantIds.length
+    ? await Promise.all([
+        supabase.from("payments").select("*").in("session_participant_id", participantIds).order("initiated_at", { ascending: true }),
+        supabase.from("refunds").select("*").in("session_participant_id", participantIds).order("created_at", { ascending: true }),
+      ])
+    : [{ data: [] }, { data: [] }];
+
+  const payments = [...(bookingPaymentsRes.data ?? []), ...(sessionPaymentsRes.data ?? [])];
+  const refunds = [...(bookingRefundsRes.data ?? []), ...(sessionRefundsRes.data ?? [])];
+  const payouts = payoutsRes.data ?? [];
+  const split = splitRes.data ?? [];
+  const session = sessionRes.data ?? null;
+
+  // Resolve every person mentioned anywhere into one map.
+  const ids = new Set<string>();
+  const add = (id: unknown) => typeof id === "string" && ids.add(id);
+  add(booking.player_id);
+  add(booking.venue?.owner_id);
+  add(session?.organizer_id);
+  for (const p of payments) add(p.payer_id);
+  for (const r of refunds) (add(r.requested_by), add(r.resolved_by));
+  for (const p of payouts) (add(p.code_entered_by), add(p.reported_by), add(p.owner_id));
+  for (const s of split) (add(s.user_id), add(s.invited_by));
+  for (const s of sessionPeople) add(s.user_id);
+  const { data: people } = ids.size ? await supabase.from("users").select("id, name, email, phone, role").in("id", [...ids]) : { data: [] };
+  const users: Record<string, { id: string; name: string; email: string | null; phone: string | null; role: string }> = {};
+  for (const u of people ?? []) users[u.id] = u;
+
+  // Drop the raw M-Pesa callback body (can be large) but keep its result text if any.
+  const slimPayments = payments.map(({ raw_callback, ...p }: Record<string, unknown>) => ({
+    ...p,
+    result_desc: (raw_callback as { Body?: { stkCallback?: { ResultDesc?: string } } } | null)?.Body?.stkCallback?.ResultDesc ?? null,
+  }));
+
+  res.status(200).json({ booking, payments: slimPayments, payouts, refunds, split, session, sessionParticipants: sessionPeople, users });
+}

@@ -20,6 +20,7 @@ import {
   getFinanceOverview,
   getFinanceByVenue,
   listAdminTransactions,
+  getAdminTransaction,
   listAdminSessions,
   listEmailTemplates,
   updateEmailTemplate,
@@ -42,6 +43,7 @@ router.get("/payments/overview", getPaymentsOverview);
 router.get("/finance", getFinanceOverview);
 router.get("/finance/venues", getFinanceByVenue);
 router.get("/payments/transactions", listAdminTransactions);
+router.get("/payments/transactions/:id", getAdminTransaction);
 router.get("/payments/sessions", listAdminSessions);
 router.get("/users", listUsers);
 router.get("/users/:id", getUserDetail);

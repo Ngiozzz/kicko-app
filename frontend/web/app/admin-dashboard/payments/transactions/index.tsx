@@ -1,16 +1,17 @@
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
-import { adminApi } from '../../../src/lib/adminApi';
-import { Booking } from '../../../src/lib/bookingsApi';
-import { formatKenyaDate, localDate } from '../../../src/lib/slots';
-import { KickoLoader } from '../../../src/components/KickoLoader';
+import { adminApi } from '../../../../src/lib/adminApi';
+import { Booking } from '../../../../src/lib/bookingsApi';
+import { formatKenyaDate, localDate } from '../../../../src/lib/slots';
+import { KickoLoader } from '../../../../src/components/KickoLoader';
 
 // Admin → Payments → Transactions: every paid booking on Kicko, grouped by
 // month. Each line: venue, date, player; what the player paid and Kicko's
 // fee; where the owner's payout is. Search plus filter chips.
 // ?filter=attention (from the overview) opens "Needs attention".
+// Each line opens the full story of that transaction (transactions/[id]).
 // Gone: the seven-column table.
 
 const KTZ = 'Africa/Nairobi';
@@ -111,7 +112,8 @@ export default function AdminTransactions() {
             <Text style={styles.monthTitle}>{formatKenyaDate(`${m.key}-15`, { month: 'long', year: 'numeric' })}</Text>
             <View style={styles.list}>
               {m.items.map(({ b, s }, i) => (
-                <View key={b.id} style={[styles.row, i < m.items.length - 1 && styles.rowSep]}>
+                <Link key={b.id} href={`/admin-dashboard/payments/transactions/${b.id}` as any} asChild>
+                <Pressable style={StyleSheet.flatten([styles.row, i < m.items.length - 1 && styles.rowSep])}>
                   <View style={styles.rowMain}>
                     <Text style={styles.rowTitle} numberOfLines={1}>
                       {b.venue?.name ?? 'Venue'}
@@ -127,7 +129,9 @@ export default function AdminTransactions() {
                     <Text style={styles.amount}>{kes(b.total_amount)}</Text>
                     <Text style={[styles.pill, s.tone === 'good' ? styles.pillGood : s.tone === 'warn' ? styles.pillWarn : s.tone === 'bad' ? styles.pillBad : styles.pillMuted]}>{s.label}</Text>
                   </View>
-                </View>
+                  <Text style={styles.chev}>›</Text>
+                </Pressable>
+                </Link>
               ))}
             </View>
           </View>
@@ -172,6 +176,7 @@ const styles = StyleSheet.create({
   pillWarn: { backgroundColor: colors.accent, color: colors.accentText },
   pillBad: { backgroundColor: colors.danger, color: '#fff' },
   pillMuted: { backgroundColor: colors.surface2, color: colors.textSoft },
+  chev: { fontSize: 18, color: colors.textSoft },
   more: { alignSelf: 'center', marginTop: 14, paddingVertical: 10, paddingHorizontal: 18, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border },
   moreText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
 });
