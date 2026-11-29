@@ -12,7 +12,8 @@ import { Sport } from '../../../../src/components/SportIcon';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { useIsMobile } from '../../../../src/lib/useIsMobile';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
-import { dateOptions, hourSlots, kenyaToday, localDate, slotRange } from '../../../../src/lib/slots';
+import { DaySchedule } from '../../../../src/components/venue/DaySchedule';
+import { dateOptions, kenyaToday, localDate } from '../../../../src/lib/slots';
 import { useNow } from '../../../../src/components/TimePicker';
 
 // Owner → one venue. Answers, top to bottom: what does it look like, is it
@@ -21,48 +22,8 @@ import { useNow } from '../../../../src/components/TimePicker';
 // The old page was four stat cards and two links.
 
 const KTZ = 'Africa/Nairobi';
-const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-KE', { timeZone: KTZ, hour: '2-digit', minute: '2-digit', hour12: false });
-const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 const kes = (n: number) => `KES ${Math.round(n).toLocaleString()}`;
 const isPaid = (b: Booking) => b.payment_status === 'paid' || b.payment_status === 'partially_refunded';
-
-type Row =
-  | { kind: 'game'; booking: Booking }
-  | { kind: 'free'; from: number; to: number; past: boolean };
-
-/** The day's hours as rows: each game once, runs of free hours merged. */
-function dayRows(venue: Venue, date: string, games: Booking[], now: number): Row[] {
-  const rows: Row[] = [];
-  const shown = new Set<string>();
-  for (const h of hourSlots(venue.opening_time, venue.closing_time)) {
-    const { start, end } = slotRange(date, h);
-    const game = games.find((b) => start < new Date(b.end_at) && end > new Date(b.start_at));
-    if (game) {
-      if (!shown.has(game.id)) {
-        shown.add(game.id);
-        rows.push({ kind: 'game', booking: game });
-      }
-      continue;
-    }
-    const past = start.getTime() < now;
-    const last = rows[rows.length - 1];
-    if (last && last.kind === 'free' && last.to === h && last.past === past) last.to = h + 1;
-    else rows.push({ kind: 'free', from: h, to: h + 1, past });
-  }
-  return rows;
-}
-
-function gameStatus(b: Booking, now: number): { label: string; tone: 'good' | 'warn' | 'bad' | 'muted' } {
-  if (b.status === 'pending_payment') return { label: 'Awaiting payment', tone: 'warn' };
-  const st = b.checkin?.state;
-  if (st === 'held' || st === 'holding') return { label: 'Payout on hold', tone: 'bad' };
-  if (st === 'paid' || st === 'releasing') return { label: 'Match code in', tone: 'good' };
-  if (now >= new Date(b.end_at).getTime()) return { label: 'Played', tone: 'muted' };
-  if (now >= new Date(b.start_at).getTime()) return { label: 'On now', tone: 'good' };
-  return { label: 'Paid', tone: 'good' };
-}
-
-const kindLabel = (b: Booking) => (b.is_walk_in ? 'Walk-in' : b.booking_type === 'session' ? 'Match session' : b.booking_type === 'split' ? 'Split with friends' : 'Single booking');
 
 function payoutLine(v: Venue): string | null {
   if (!v.payout_type || !v.payout_number) return null;
@@ -121,11 +82,6 @@ export default function VenueOverview() {
   }
 
   const live = bookings.filter((b) => b.status !== 'cancelled');
-  const dayGames = live.filter((b) => localDate(new Date(b.start_at)) === date).sort((a, b) => a.start_at.localeCompare(b.start_at));
-  const rows = dayRows(venue, date, dayGames, now);
-  const openHours = hourSlots(venue.opening_time, venue.closing_time).length;
-  const bookedHours = dayGames.reduce((s, b) => s + Math.round((new Date(b.end_at).getTime() - new Date(b.start_at).getTime()) / 3600000), 0);
-  const dayTakings = dayGames.filter(isPaid).reduce((s, b) => s + b.subtotal, 0);
   const gamesPerDay = (d: string) => live.filter((b) => localDate(new Date(b.start_at)) === d).length;
 
   const month = kenyaToday().slice(0, 7);
@@ -180,43 +136,7 @@ export default function VenueOverview() {
           })}
         </ScrollView>
 
-        <View style={styles.card}>
-          <Text style={styles.daySummary}>
-            {bookedHours} of {openHours} hours booked{dayTakings > 0 ? ` · ${kes(dayTakings)}` : ''}
-          </Text>
-          {rows.map((r) =>
-            r.kind === 'game' ? (
-              <View key={r.booking.id} style={[styles.row, styles.gameRow]}>
-                <View style={styles.rowTime}>
-                  <Text style={styles.rowStart}>{timeOf(r.booking.start_at)}</Text>
-                  <Text style={styles.rowEnd}>{timeOf(r.booking.end_at)}</Text>
-                </View>
-                <View style={styles.rowMain}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>
-                    {r.booking.is_walk_in ? 'Walk-in' : (r.booking.player?.name ?? 'Player')}
-                  </Text>
-                  <Text style={styles.rowSub} numberOfLines={1}>
-                    {kindLabel(r.booking)} · {kes(r.booking.subtotal)}
-                  </Text>
-                </View>
-                {(() => {
-                  const st = gameStatus(r.booking, now);
-                  return <Text style={[styles.pill, st.tone === 'good' ? styles.pillGood : st.tone === 'warn' ? styles.pillWarn : st.tone === 'bad' ? styles.pillBad : styles.pillMuted]}>{st.label}</Text>;
-                })()}
-              </View>
-            ) : (
-              <View key={`f${r.from}`} style={[styles.row, r.past && styles.rowPast]}>
-                <View style={styles.rowTime}>
-                  <Text style={[styles.rowStart, styles.freeTime]}>{hh(r.from)}</Text>
-                  <Text style={styles.rowEnd}>{hh(r.to)}</Text>
-                </View>
-                <Text style={styles.freeText}>
-                  {r.past ? 'Not booked' : 'Free'} · {r.to - r.from} {r.to - r.from === 1 ? 'hour' : 'hours'}
-                </Text>
-              </View>
-            ),
-          )}
-        </View>
+        <DaySchedule venue={venue} date={date} bookings={bookings} now={now} checkIn onChanged={load} />
       </View>
 
       {/* Numbers */}
