@@ -11,8 +11,6 @@ import { useIsMobile } from '../../lib/useIsMobile';
 import { MobileTabBar, MOBILE_TAB_BAR_HEIGHT } from '../MobileTabBar';
 import { MobileAccountMenu } from '../MobileAccountMenu';
 import { Avatar } from '../Avatar';
-import { isDemo, exitDemo } from '../../lib/demo';
-import { DemoBanner } from '../DemoBanner';
 import { RouteTransition } from '../RouteTransition';
 
 type NavItem = { label: string; href: string; icon: (p: { size?: number; color: string }) => ReactElement };
@@ -35,8 +33,8 @@ type Crumb = { label: string; href?: string };
 
 const BREADCRUMBS: Record<string, Crumb[]> = {
   '/owner': [{ label: 'Home' }],
-  '/owner/venues': [{ label: 'Home', href: '/owner' }, { label: 'My Venues' }],
-  '/owner/venues/new': [{ label: 'Home', href: '/owner' }, { label: 'My Venues', href: '/owner/venues' }, { label: 'Add venue' }],
+  '/owner/venues': [{ label: 'Home', href: '/owner' }, { label: 'Venues' }],
+  '/owner/venues/new': [{ label: 'Home', href: '/owner' }, { label: 'Venues', href: '/owner/venues' }, { label: 'Add venue' }],
   '/owner/bookings': [{ label: 'Home', href: '/owner' }, { label: 'Bookings' }],
   '/owner/tournaments': [{ label: 'Home', href: '/owner' }, { label: 'Tournaments' }],
   '/owner/tournaments/new': [{ label: 'Home', href: '/owner' }, { label: 'Tournaments', href: '/owner/tournaments' }, { label: 'New tournament' }],
@@ -51,13 +49,13 @@ const BREADCRUMBS: Record<string, Crumb[]> = {
 function breadcrumbFor(pathname: string): Crumb[] {
   if (BREADCRUMBS[pathname]) return BREADCRUMBS[pathname];
   if (pathname.match(/^\/owner\/venues\/[^/]+\/reviews$/)) {
-    return [{ label: 'Home', href: '/owner' }, { label: 'My Venues', href: '/owner/venues' }, { label: 'Venue' }, { label: 'Reviews' }];
+    return [{ label: 'Home', href: '/owner' }, { label: 'Venues', href: '/owner/venues' }, { label: 'Venue' }, { label: 'Reviews' }];
   }
   if (pathname.match(/^\/owner\/venues\/[^/]+\/edit$/)) {
-    return [{ label: 'Home', href: '/owner' }, { label: 'My Venues', href: '/owner/venues' }, { label: 'Venue' }, { label: 'Edit venue' }];
+    return [{ label: 'Home', href: '/owner' }, { label: 'Venues', href: '/owner/venues' }, { label: 'Venue' }, { label: 'Edit venue' }];
   }
   if (pathname.startsWith('/owner/venues/')) {
-    return [{ label: 'Home', href: '/owner' }, { label: 'My Venues', href: '/owner/venues' }, { label: 'Venue' }];
+    return [{ label: 'Home', href: '/owner' }, { label: 'Venues', href: '/owner/venues' }, { label: 'Venue' }];
   }
   if (pathname.startsWith('/owner/tournaments/')) {
     return [{ label: 'Home', href: '/owner' }, { label: 'Tournaments', href: '/owner/tournaments' }, { label: 'Tournament' }];
@@ -137,14 +135,7 @@ function OwnerShellInner({
   const settingsActive = isActive(pathname, '/owner/settings');
   const isMobile = useIsMobile();
 
-  const demo = isDemo();
-
   async function handleSignOut() {
-    if (demo) {
-      exitDemo();
-      router.replace('/');
-      return;
-    }
     await supabase.auth.signOut();
     router.replace('/sign-in?role=owner');
   }
@@ -261,7 +252,6 @@ function OwnerShellInner({
             style={styles.content}
             contentContainerStyle={isMobile ? [styles.contentInner, styles.contentInnerMobile] : styles.contentInner}
           >
-            {demo && <DemoBanner />}
             {children}
           </ScrollView>
 

@@ -108,13 +108,13 @@ export function VenuePhotoGallery({
 
           return (
             <div key={i} style={{ ...cellStyle, cursor: 'pointer' }} onClick={pickFiles}>
-              <Text style={styles.addText}>{i === 0 ? '📷 Add cover photo' : '+'}</Text>
+              <Text style={styles.addText}>{i === 0 ? 'Add cover photo' : '+'}</Text>
             </div>
           );
         })}
       </div>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Text style={styles.hint}>{photos.length}/{MAX_PHOTOS} photos · the first is your cover photo.</Text>
+      <Text style={styles.hint}>{photos.length} of {MAX_PHOTOS} photos added. The first is the cover.</Text>
     </View>
   );
 }

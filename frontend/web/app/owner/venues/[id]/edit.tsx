@@ -3,24 +3,16 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { VenueForm, VenueFormValue, venueInputFromForm } from '../../../../src/components/owner/VenueForm';
-import { VenuePreviewCard, PreviewStatusTone } from '../../../../src/components/owner/VenuePreviewCard';
 import { PhotoAssistCard } from '../../../../src/components/owner/PhotoAssistCard';
-import { venuesApi, Venue, VenueStatus } from '../../../../src/lib/venuesApi';
+import { venuesApi, Venue } from '../../../../src/lib/venuesApi';
 import { Sport } from '../../../../src/components/SportIcon';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
 
-const STATUS: Record<VenueStatus, { label: string; tone: PreviewStatusTone }> = {
-  pending: { label: 'Pending review', tone: 'pending' },
-  verified: { label: 'Verified', tone: 'verified' },
-  suspended: { label: 'Suspended', tone: 'suspended' },
-};
-
-const PAYOUT_LABEL: Record<'phone' | 'paybill' | 'till', string> = {
-  phone: 'M-Pesa · Personal number',
-  paybill: 'M-Pesa · Paybill',
-  till: 'M-Pesa · Till number',
-};
+// Owner → venue → Edit. One column of sections (see VenueForm) with a
+// sticky save bar, then "Delete this venue" at the very end. Gone: the
+// "Preview" card (the venue page itself is the preview now) and the payout
+// summary that repeated the Payouts section of the form.
 
 function formValueFromVenue(venue: Venue): VenueFormValue {
   return {
@@ -42,47 +34,43 @@ function formValueFromVenue(venue: Venue): VenueFormValue {
 export default function VenueEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [venue, setVenue] = useState<Venue | null>(null);
-  const [preview, setPreview] = useState<VenueFormValue | null>(null);
+  const [photosNow, setPhotosNow] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
       try {
         const { venue } = await venuesApi.get(id);
         setVenue(venue);
-        setPreview(formValueFromVenue(venue));
+        setPhotosNow(venue.photos.length);
       } catch (err) {
         setLoadError(err instanceof Error ? err.message : 'Could not load this venue.');
       }
     })();
   }, [id]);
 
-  useBreadcrumb(
-    venue
-      ? [{ label: 'Home', href: '/owner' }, { label: 'My Venues', href: '/owner/venues' }, { label: venue.name, href: `/owner/venues/${id}` }, { label: 'Edit venue' }]
-      : null
-  );
+  useBreadcrumb(venue ? [{ label: 'Home', href: '/owner' }, { label: 'Venues', href: '/owner/venues' }, { label: venue.name, href: `/owner/venues/${id}` }, { label: 'Edit' }] : null);
 
-  async function handleSubmit(form: VenueFormValue) {
+  async function handleSubmit(form: VenueFormValue): Promise<boolean> {
     const input = venueInputFromForm(form);
     if (!input) {
-      setSaveError('Fill in the venue name, location, sport, and a valid price per hour.');
-      return;
+      setSaveError(form.payoutType && !form.payoutNumber.trim() ? 'Add the payout number, or remove payout details.' : 'Fill in the name, area, sport and both prices.');
+      return false;
     }
     setSaveError(null);
-    setSaved(false);
     setSaving(true);
     try {
       const { venue } = await venuesApi.update(id, input);
       setVenue(venue);
-      setSaved(true);
+      return true;
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Could not save changes.');
+      setSaveError(err instanceof Error ? err.message : 'Could not save your changes.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -90,17 +78,18 @@ export default function VenueEdit() {
 
   async function handleDelete() {
     setDeleting(true);
+    setDeleteError(null);
     try {
       await venuesApi.remove(id);
       router.replace('/owner/venues');
     } catch (err) {
       setDeleting(false);
-      setSaveError(err instanceof Error ? err.message : 'Could not delete this venue.');
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete this venue.');
     }
   }
 
   if (loadError) return <Text style={styles.error}>{loadError}</Text>;
-  if (!venue || !preview) {
+  if (!venue) {
     return (
       <View style={styles.loading}>
         <KickoLoader inline />
@@ -108,168 +97,94 @@ export default function VenueEdit() {
     );
   }
 
-  const status = STATUS[venue.status];
+  // The "we'll add photos for you" offer: only while there are none, or once it's been paid for.
+  const showAssist = photosNow === 0 || !!venue.photo_assist_requested_at;
 
   return (
-    <View>
-      <View style={styles.headRow}>
-        <View style={{ flex: 1, minWidth: 240 }}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title}>Edit {venue.name}</Text>
-            <View style={[styles.statusPill, { backgroundColor: STATUS_PILL_BG[venue.status] }]}>
-              <Text style={[styles.statusPillText, { color: STATUS_PILL_COLOR[venue.status] }]}>{status.label}</Text>
-            </View>
-          </View>
-          <Text style={styles.subtitle}>Changes go live immediately for players browsing this venue.</Text>
+    <View style={styles.page}>
+      <View style={styles.head}>
+        <View style={styles.headText}>
+          <Text style={styles.title} numberOfLines={2}>
+            {venue.name}
+          </Text>
+          <Text style={styles.subtitle}>Changes show to players as soon as you save.</Text>
         </View>
-        <Link href={`/owner/venues/${id}`} asChild>
-          <Pressable style={styles.viewBtn}>
-            <Text style={styles.viewBtnText}>View venue</Text>
-          </Pressable>
+        <Link href={`/owner/venues/${id}` as any} style={styles.viewLink}>
+          View ›
         </Link>
       </View>
 
-      {saved && (
-        <View style={styles.savedBanner}>
-          <Text style={styles.savedBannerText}>✓ Saved</Text>
-        </View>
-      )}
+      {venue.status === 'pending' && <Text style={styles.note}>Waiting for Kicko to approve this venue. You can keep editing meanwhile.</Text>}
+      {venue.status === 'suspended' && <Text style={[styles.note, styles.noteBad]}>Suspended: hidden from players. Contact Kicko to get it back online.</Text>}
 
-      <View style={styles.twoCol}>
-        <View style={styles.formCol}>
-          <VenueForm
-            ownerId={venue.owner_id}
-            submitLabel="Save changes"
-            loading={saving}
-            error={saveError}
-            onSubmit={handleSubmit}
-            onChange={setPreview}
-            initial={preview}
-          />
-        </View>
+      <VenueForm
+        ownerId={venue.owner_id}
+        initial={formValueFromVenue(venue)}
+        submitLabel="Save"
+        loading={saving}
+        error={saveError}
+        onSubmit={handleSubmit}
+        onChange={(f) => setPhotosNow(f.photos.length)}
+        afterPhotos={
+          showAssist ? (
+            <View style={styles.assist}>
+              <PhotoAssistCard venueId={venue.id} requested={!!venue.photo_assist_requested_at} onConfirmed={setVenue} />
+            </View>
+          ) : null
+        }
+      />
 
-        <View style={styles.sideCol}>
-          <Text style={styles.secTitle}>Preview</Text>
-          <VenuePreviewCard form={preview} statusLabel={status.label} statusTone={status.tone} />
-          <Text style={styles.previewNote}>This is roughly how your listing appears to players right now.</Text>
-
-          <View style={{ marginTop: 20 }}>
-            <PhotoAssistCard venueId={venue.id} requested={!!venue.photo_assist_requested_at} onConfirmed={setVenue} />
-          </View>
-
-          <Text style={[styles.secTitle, { marginTop: 32 }]}>Payout</Text>
-          <View style={styles.payoutCard}>
-            {venue.payout_type ? (
-              <>
-                <View style={styles.payoutDot} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.payoutLabel}>{PAYOUT_LABEL[venue.payout_type]}</Text>
-                  <Text style={styles.payoutValue}>{venue.payout_number}</Text>
-                </View>
-              </>
-            ) : (
-              <>
-                <View style={[styles.payoutDot, styles.payoutDotOff]} />
-                <Text style={styles.payoutEmpty}>No payout method set — bookings will pile up unpaid until you add one below.</Text>
-              </>
-            )}
-          </View>
-
-          <Text style={[styles.secTitle, { marginTop: 32 }]}>Danger zone</Text>
-          <View style={styles.dangerCard}>
-            {!confirmingDelete ? (
-              <Pressable onPress={() => setConfirmingDelete(true)}>
-                <Text style={styles.deleteLink}>Delete this venue</Text>
+      <View style={styles.danger}>
+        <Text style={styles.dangerTitle}>Delete this venue</Text>
+        {!confirmingDelete ? (
+          <>
+            <Text style={styles.dangerSub}>Removes it from Kicko for good, with its schedule and reviews.</Text>
+            <Pressable onPress={() => setConfirmingDelete(true)} style={styles.dangerBtn}>
+              <Text style={styles.dangerBtnText}>Delete venue…</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={styles.dangerSub}>Delete “{venue.name}” permanently? This can't be undone.</Text>
+            <View style={styles.confirmRow}>
+              <Pressable onPress={handleDelete} disabled={deleting} style={styles.confirmBtn}>
+                <Text style={styles.confirmBtnText}>{deleting ? 'Deleting…' : 'Yes, delete it'}</Text>
               </Pressable>
-            ) : (
-              <View style={styles.confirmRow}>
-                <Text style={styles.confirmText}>Delete "{venue.name}" permanently? This can't be undone.</Text>
-                <View style={styles.confirmActions}>
-                  <Pressable onPress={handleDelete} disabled={deleting} style={styles.confirmDeleteBtn}>
-                    <Text style={styles.confirmDeleteText}>{deleting ? 'Deleting…' : 'Yes, delete'}</Text>
-                  </Pressable>
-                  <Pressable onPress={() => setConfirmingDelete(false)}>
-                    <Text style={styles.cancelText}>Cancel</Text>
-                  </Pressable>
-                </View>
-              </View>
-            )}
-          </View>
-        </View>
+              <Pressable onPress={() => setConfirmingDelete(false)} style={styles.cancelBtn}>
+                <Text style={styles.cancelText}>Keep it</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
+        {deleteError && <Text style={styles.error}>{deleteError}</Text>}
       </View>
     </View>
   );
 }
 
-const STATUS_PILL_BG: Record<VenueStatus, string> = {
-  pending: colors.surface2,
-  verified: 'rgba(60,122,92,0.14)',
-  suspended: 'rgba(196,69,63,0.12)',
-};
-const STATUS_PILL_COLOR: Record<VenueStatus, string> = {
-  pending: colors.textSoft,
-  verified: colors.good,
-  suspended: colors.danger,
-};
-
 const styles = StyleSheet.create({
+  page: { width: '100%', maxWidth: 640 },
   loading: { paddingVertical: 60, alignItems: 'center' },
-  error: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.danger },
+  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginTop: 8 },
 
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16, marginBottom: 20 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
-  title: { fontFamily: fonts.serif, fontSize: 28, color: colors.text },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, marginTop: 6 },
-  statusPill: { borderRadius: radius.pill, paddingVertical: 4, paddingHorizontal: 11 },
-  statusPillText: { fontFamily: fonts.sansSemiBold, fontSize: 11 },
-  viewBtn: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 20 },
-  viewBtnText: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.text },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 18 },
+  headText: { flex: 1, minWidth: 0 },
+  title: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 32, color: colors.text },
+  subtitle: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, marginTop: 2 },
+  viewLink: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.accent, marginTop: 8 },
+  note: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.text, backgroundColor: colors.surface2, padding: 12, borderRadius: radius.md, marginBottom: 18, overflow: 'hidden' },
+  noteBad: { color: colors.danger },
 
-  savedBanner: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(60,122,92,0.14)',
-    borderRadius: radius.pill,
-    paddingVertical: 7,
-    paddingHorizontal: 16,
-    marginBottom: 20,
-  },
-  savedBannerText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.good },
+  assist: { marginBottom: 12 },
 
-  twoCol: { flexDirection: 'row', flexWrap: 'wrap', gap: 32 },
-  formCol: { flex: 1.4, minWidth: 320 },
-  sideCol: { flex: 1, minWidth: 280 },
-
-  secTitle: { fontFamily: fonts.serifMedium, fontSize: 17, color: colors.text, marginBottom: 14 },
-  previewNote: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 10 },
-
-  payoutCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: 16,
-  },
-  payoutDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.good, marginTop: 4 },
-  payoutDotOff: { backgroundColor: colors.textSoft },
-  payoutLabel: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
-  payoutValue: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 2 },
-  payoutEmpty: { flex: 1, fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, lineHeight: 18 },
-
-  dangerCard: {
-    backgroundColor: 'rgba(196,69,63,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(196,69,63,0.25)',
-    borderRadius: radius.lg,
-    padding: 16,
-  },
-  deleteLink: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.danger },
-  confirmRow: { gap: 12 },
-  confirmText: { fontFamily: fonts.sans, fontSize: 13, color: colors.text, lineHeight: 19 },
-  confirmActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  confirmDeleteBtn: { backgroundColor: colors.danger, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 18 },
-  confirmDeleteText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFF' },
-  cancelText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.textSoft },
+  danger: { marginTop: 36, padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(196,69,63,0.35)', gap: 6 },
+  dangerTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14.5, color: colors.text },
+  dangerSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, lineHeight: 18 },
+  dangerBtn: { alignSelf: 'flex-start', marginTop: 6, borderWidth: 1.5, borderColor: colors.danger, borderRadius: radius.pill, paddingVertical: 9, paddingHorizontal: 16 },
+  dangerBtnText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.danger },
+  confirmRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
+  confirmBtn: { backgroundColor: colors.danger, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 18 },
+  confirmBtnText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#fff' },
+  cancelBtn: { paddingVertical: 10, paddingHorizontal: 12 },
+  cancelText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
 });

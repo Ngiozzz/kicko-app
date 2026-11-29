@@ -1,11 +1,19 @@
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
-import { Button, Field } from '../ui';
+import { Field } from '../ui';
 import { SportIcon, Sport } from '../SportIcon';
 import { PayoutType, VenueInput } from '../../lib/venuesApi';
 import { VenuePhotoGallery } from './VenuePhotoGallery';
 import { NumberField, TimeField } from './WebInput';
+import { useIsMobile } from '../../lib/useIsMobile';
+import { MOBILE_TAB_BAR_HEIGHT } from '../MobileTabBar';
+
+// The venue form, shared by Add venue and Edit venue. Laid out as sections
+// (Photos, About, Prices & hours, Amenities, Payouts), each in its own card,
+// with sentence-case labels. The save button sits in a bar that sticks to
+// the bottom of the screen while the form is on it, and only lights up when
+// something has changed.
 
 const SPORTS: { sport: Sport; label: string }[] = [
   { sport: 'football', label: 'Football' },
@@ -16,26 +24,32 @@ const SPORTS: { sport: Sport; label: string }[] = [
   { sport: 'rugby', label: 'Rugby' },
 ];
 
-const PAYOUT_TYPES: { type: PayoutType; label: string }[] = [
-  { type: 'phone', label: 'Personal number' },
-  { type: 'paybill', label: 'Paybill' },
-  { type: 'till', label: 'Till number' },
+const PAYOUT_TYPES: { type: PayoutType; label: string; sub: string }[] = [
+  { type: 'phone', label: 'M-Pesa number', sub: 'Straight to a phone' },
+  { type: 'paybill', label: 'Paybill', sub: 'Business paybill + account' },
+  { type: 'till', label: 'Till number', sub: 'Buy Goods till' },
 ];
 
 const AMENITIES = [
-  'Floodlit',
+  'Floodlights',
   'Parking',
   'Changing rooms',
-  'Water refill',
-  'Artificial turf',
-  'Seating',
   'Showers',
+  'Water refill',
+  'Seating',
+  'Artificial turf',
   'Equipment rental',
+  'Kiosk / snacks',
   'WiFi',
   'First aid kit',
   'Scoreboard',
-  'Kiosk / snacks',
 ];
+// Older venues were saved with these spellings; treat them as the same thing.
+const SAME_AS: Record<string, string> = { floodlit: 'floodlights' };
+const amenityKey = (a: string) => {
+  const k = a.trim().toLowerCase();
+  return SAME_AS[k] ?? k;
+};
 
 export type VenueFormValue = {
   name: string;
@@ -47,7 +61,7 @@ export type VenueFormValue = {
   closingTime: string;
   amenities: string[];
   photos: string[];
-  // Payout details are optional — an owner can add or change these later
+  // Payout details are optional: an owner can add or change these later
   // via Edit venue, so leaving payoutType null never blocks submission.
   payoutType: PayoutType | null;
   payoutNumber: string;
@@ -85,7 +99,7 @@ export function venueInputFromForm(form: VenueFormValue): VenueInput | null {
   ) {
     return null;
   }
-  // A picked payout type needs a number to go with it — but the whole
+  // A picked payout type needs a number to go with it, but the whole
   // section can be left blank entirely (payoutType stays null).
   if (form.payoutType && !form.payoutNumber.trim()) return null;
 
@@ -105,6 +119,25 @@ export function venueInputFromForm(form: VenueFormValue): VenueInput | null {
   };
 }
 
+function Section({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.secTitle}>{title}</Text>
+      {sub ? <Text style={styles.secSub}>{sub}</Text> : null}
+      <View style={styles.card}>{children}</View>
+    </View>
+  );
+}
+
+function Chip({ label, on, onPress, icon }: { label: string; on: boolean; onPress: () => void; icon?: ReactNode }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.chip, on && styles.chipOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
+      {icon}
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function VenueForm({
   ownerId,
   initial,
@@ -113,214 +146,208 @@ export function VenueForm({
   submitLabel,
   loading,
   error,
+  afterPhotos,
+  idleHint = 'No changes yet',
 }: {
   ownerId: string;
   initial?: Partial<VenueFormValue>;
-  onSubmit: (form: VenueFormValue) => void;
+  /** Resolve true when the save went through: the form then counts as unchanged again. */
+  onSubmit: (form: VenueFormValue) => void | Promise<boolean | void>;
   onChange?: (form: VenueFormValue) => void;
   submitLabel: string;
   loading: boolean;
   error: string | null;
+  /** Shown under the photos, e.g. the "we'll add photos for you" offer. */
+  afterPhotos?: ReactNode;
+  /** What the save bar says before anything has been touched. */
+  idleHint?: string;
 }) {
+  const isMobile = useIsMobile();
   const [form, setForm] = useState<VenueFormValue>({ ...EMPTY, ...initial });
+  const baseline = useRef(JSON.stringify(form));
+  const [justSaved, setJustSaved] = useState(false);
+  const dirty = JSON.stringify(form) !== baseline.current;
 
   useEffect(() => {
     onChange?.(form);
+    if (dirty) setJustSaved(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form]);
 
-  function toggleAmenity(value: string) {
+  const set = <K extends keyof VenueFormValue>(key: K, value: VenueFormValue[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  const hasAmenity = (a: string) => form.amenities.some((x) => amenityKey(x) === amenityKey(a));
+  function toggleAmenity(a: string) {
     setForm((f) => ({
       ...f,
-      amenities: f.amenities.includes(value) ? f.amenities.filter((a) => a !== value) : [...f.amenities, value],
+      amenities: f.amenities.some((x) => amenityKey(x) === amenityKey(a)) ? f.amenities.filter((x) => amenityKey(x) !== amenityKey(a)) : [...f.amenities, a],
     }));
   }
+  // Anything saved that isn't on the standard list still shows, so it can be removed.
+  const extraAmenities = form.amenities.filter((x) => !AMENITIES.some((a) => amenityKey(a) === amenityKey(x)));
+
+  async function save() {
+    const ok = await onSubmit(form);
+    if (ok === true) {
+      baseline.current = JSON.stringify(form);
+      setJustSaved(true);
+    }
+  }
+
+  const peak = Number(form.pricePeak);
+  const offPeak = Number(form.priceOffPeak);
+  const priceWarn = peak > 0 && offPeak > 0 && offPeak > peak ? 'Off-peak is usually the cheaper price. Check these aren’t swapped.' : null;
+  const hoursWarn = form.openingTime && form.closingTime && form.closingTime <= form.openingTime ? 'Closing time needs to be after opening time.' : null;
 
   return (
     <View style={styles.form}>
-      <View style={styles.field}>
-        <Text style={styles.label}>Photos</Text>
-        <VenuePhotoGallery ownerId={ownerId} photos={form.photos} onChange={(photos) => setForm((f) => ({ ...f, photos }))} />
-      </View>
+      <Section title="Photos" sub="Up to 5. The first one is the cover players see in the list.">
+        <VenuePhotoGallery ownerId={ownerId} photos={form.photos} onChange={(photos) => set('photos', photos)} />
+        {afterPhotos}
+      </Section>
 
-      <Field label="Venue name" placeholder="Parklands Turf" value={form.name} onChangeText={(name) => setForm((f) => ({ ...f, name }))} />
-      <Field
-        label="Location"
-        placeholder="Parklands, Nairobi"
-        value={form.location}
-        onChangeText={(location) => setForm((f) => ({ ...f, location }))}
-      />
-
-      <View style={styles.field}>
+      <Section title="About the venue">
+        <Field label="Venue name" placeholder="Parklands Turf" value={form.name} onChangeText={(v) => set('name', v)} />
+        <Field label="Area" placeholder="Parklands, Nairobi" value={form.location} onChangeText={(v) => set('location', v)} />
         <Text style={styles.label}>Sport</Text>
-        <View style={styles.sportRow}>
-          {SPORTS.map(({ sport, label }) => {
-            const active = form.sport === sport;
+        <View style={styles.chips}>
+          {SPORTS.map(({ sport, label }) => (
+            <Chip key={sport} label={label} on={form.sport === sport} onPress={() => set('sport', sport)} icon={<SportIcon sport={sport} size={16} />} />
+          ))}
+        </View>
+      </Section>
+
+      <Section title="Prices & hours" sub="Per hour, in KES.">
+        <View style={styles.pair}>
+          <View style={styles.pairItem}>
+            <NumberField label="Peak price" placeholder="2000" value={form.pricePeak} onChangeText={(v) => set('pricePeak', v)} />
+          </View>
+          <View style={styles.pairItem}>
+            <NumberField label="Off-peak price" placeholder="1500" value={form.priceOffPeak} onChangeText={(v) => set('priceOffPeak', v)} />
+          </View>
+        </View>
+        {priceWarn && <Text style={styles.warn}>{priceWarn}</Text>}
+        <View style={styles.pair}>
+          <View style={styles.pairItem}>
+            <TimeField label="Opens" value={form.openingTime} onChangeText={(v) => set('openingTime', v)} />
+          </View>
+          <View style={styles.pairItem}>
+            <TimeField label="Closes" value={form.closingTime} onChangeText={(v) => set('closingTime', v)} />
+          </View>
+        </View>
+        {hoursWarn && <Text style={styles.warnBad}>{hoursWarn}</Text>}
+      </Section>
+
+      <Section title="Amenities" sub="Tap everything players will find here.">
+        <View style={styles.chips}>
+          {AMENITIES.map((a) => (
+            <Chip key={a} label={a} on={hasAmenity(a)} onPress={() => toggleAmenity(a)} />
+          ))}
+          {extraAmenities.map((a) => (
+            <Chip key={a} label={a} on onPress={() => toggleAmenity(a)} />
+          ))}
+        </View>
+      </Section>
+
+      <Section title="Payouts" sub="Where your money for each game goes. M-Pesa only for now.">
+        <View style={styles.payoutOpts}>
+          {PAYOUT_TYPES.map(({ type, label, sub }) => {
+            const on = form.payoutType === type;
             return (
-              <Pressable key={sport} onPress={() => setForm((f) => ({ ...f, sport }))} style={[styles.sportChip, active && styles.sportChipActive]}>
-                <SportIcon sport={sport} size={20} />
-                <Text style={[styles.sportChipText, active && styles.sportChipTextActive]}>{label}</Text>
+              <Pressable key={type} onPress={() => set('payoutType', type)} style={[styles.payoutOpt, on && styles.payoutOptOn]} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+                <View style={[styles.radio, on && styles.radioOn]}>{on && <View style={styles.radioDot} />}</View>
+                <View style={styles.payoutOptText}>
+                  <Text style={styles.payoutOptLabel}>{label}</Text>
+                  <Text style={styles.payoutOptSub}>{sub}</Text>
+                </View>
               </Pressable>
             );
           })}
         </View>
-      </View>
-
-      <View style={styles.fieldRow}>
-        <View style={styles.fieldRowItem}>
-          <NumberField
-            label="Peak rate (KES/hr)"
-            placeholder="2000"
-            value={form.pricePeak}
-            onChangeText={(pricePeak) => setForm((f) => ({ ...f, pricePeak }))}
-          />
-        </View>
-        <View style={styles.fieldRowItem}>
-          <NumberField
-            label="Off-peak rate (KES/hr)"
-            placeholder="1600"
-            value={form.priceOffPeak}
-            onChangeText={(priceOffPeak) => setForm((f) => ({ ...f, priceOffPeak }))}
-          />
-        </View>
-      </View>
-
-      <View style={styles.fieldRow}>
-        <View style={styles.fieldRowItem}>
-          <TimeField
-            label="Opening time"
-            value={form.openingTime}
-            onChangeText={(openingTime) => setForm((f) => ({ ...f, openingTime }))}
-          />
-        </View>
-        <View style={styles.fieldRowItem}>
-          <TimeField
-            label="Closing time"
-            value={form.closingTime}
-            onChangeText={(closingTime) => setForm((f) => ({ ...f, closingTime }))}
-          />
-        </View>
-      </View>
-
-      <View style={styles.field}>
-        <Text style={styles.label}>Payout details</Text>
-        <Text style={styles.helperText}>
-          How you get paid for bookings at this venue. Mobile money only for now — you can add or change this anytime from Edit venue.
-        </Text>
-        <View style={styles.sportRow}>
-          {PAYOUT_TYPES.map(({ type, label }) => {
-            const active = form.payoutType === type;
-            return (
-              <Pressable key={type} onPress={() => setForm((f) => ({ ...f, payoutType: type }))} style={[styles.sportChip, active && styles.sportChipActive]}>
-                <Text style={[styles.sportChipText, active && styles.sportChipTextActive]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-          {form.payoutType && (
-            <Pressable onPress={() => setForm((f) => ({ ...f, payoutType: null, payoutNumber: '', payoutAccountRef: '' }))} style={styles.sportChip}>
-              <Text style={styles.sportChipText}>Clear</Text>
-            </Pressable>
-          )}
-        </View>
-
-        {form.payoutType && (
+        {form.payoutType ? (
           <View style={styles.payoutFields}>
             <Field
               label={form.payoutType === 'phone' ? 'M-Pesa number' : form.payoutType === 'paybill' ? 'Paybill number' : 'Till number'}
-              placeholder={form.payoutType === 'phone' ? '+254712345678' : '123456'}
+              placeholder={form.payoutType === 'phone' ? '0712 345 678' : '123456'}
+              keyboardType="phone-pad"
               value={form.payoutNumber}
-              onChangeText={(payoutNumber) => setForm((f) => ({ ...f, payoutNumber }))}
+              onChangeText={(v) => set('payoutNumber', v)}
             />
-            {form.payoutType === 'paybill' && (
-              <Field
-                label="Account number / reference"
-                placeholder="e.g. venue name or account ref"
-                value={form.payoutAccountRef}
-                onChangeText={(payoutAccountRef) => setForm((f) => ({ ...f, payoutAccountRef }))}
-              />
-            )}
+            {form.payoutType === 'paybill' && <Field label="Account number" placeholder="e.g. your venue name" value={form.payoutAccountRef} onChangeText={(v) => set('payoutAccountRef', v)} />}
+            <Pressable onPress={() => setForm((f) => ({ ...f, payoutType: null, payoutNumber: '', payoutAccountRef: '' }))} style={styles.removeLink}>
+              <Text style={styles.removeText}>Remove payout details</Text>
+            </Pressable>
           </View>
+        ) : (
+          <Text style={styles.warnBad}>Not set up. Bookings still come in, but we can't pay you until you add this.</Text>
         )}
+      </Section>
+
+      <View style={[styles.saveBar, { bottom: isMobile ? MOBILE_TAB_BAR_HEIGHT + 14 : 16 }]}>
+        <Text style={[styles.saveState, error ? styles.saveStateErr : null]} numberOfLines={2}>
+          {error ?? (loading ? 'Saving…' : dirty ? 'You have unsaved changes' : justSaved ? 'Saved ✓' : idleHint)}
+        </Text>
+        <Pressable onPress={save} disabled={loading || !dirty} style={[styles.saveBtn, (!dirty || loading) && styles.saveBtnOff]}>
+          <Text style={[styles.saveBtnText, (!dirty || loading) && styles.saveBtnTextOff]}>{loading ? 'Saving…' : submitLabel}</Text>
+        </Pressable>
       </View>
-
-      <View style={styles.field}>
-        <Text style={styles.label}>Amenities</Text>
-        <View style={styles.amenityGrid}>
-          {AMENITIES.map((a) => {
-            const checked = form.amenities.includes(a);
-            return (
-              <Pressable key={a} onPress={() => toggleAmenity(a)} style={styles.amenityRow}>
-                <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
-                  {checked && <Text style={styles.checkboxMark}>✓</Text>}
-                </View>
-                <Text style={styles.amenityLabel}>{a}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-
-      <Button title={loading ? 'Saving…' : submitLabel} onPress={() => onSubmit(form)} disabled={loading} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { maxWidth: 440 },
-  field: { marginBottom: 16 },
-  label: {
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 11,
-    color: colors.textSoft,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  helperText: { fontFamily: fonts.sans, fontSize: 11.5, color: colors.textSoft, marginTop: -2, marginBottom: 10, lineHeight: 16 },
-  payoutFields: { marginTop: 12, gap: 4 },
+  form: { width: '100%', maxWidth: 640 },
 
-  sportRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  sportChip: {
+  section: { marginBottom: 22 },
+  secTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text },
+  secSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 2 },
+  card: { marginTop: 10, padding: 14, paddingBottom: 2, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  label: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.text, marginBottom: 8 },
+
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 13 },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  chipText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.textSoft },
+  chipTextOn: { color: colors.text, fontFamily: fonts.sansSemiBold },
+
+  pair: { flexDirection: 'row', gap: 12 },
+  pairItem: { flex: 1, minWidth: 0 },
+  warn: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.accent, marginTop: -6, marginBottom: 12 },
+  warnBad: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.danger, marginTop: -2, marginBottom: 14, lineHeight: 18 },
+
+  payoutOpts: { gap: 8, marginBottom: 14 },
+  payoutOpt: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  payoutOptOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: colors.accent },
+  radioDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent },
+  payoutOptText: { flex: 1 },
+  payoutOptLabel: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  payoutOptSub: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft },
+  payoutFields: { gap: 0 },
+  removeLink: { alignSelf: 'flex-start', marginTop: -4, marginBottom: 14 },
+  removeText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.textSoft, textDecorationLine: 'underline' },
+
+  saveBar: {
+    position: 'sticky' as any,
+    zIndex: 5,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 12,
+    marginTop: 4,
+    paddingVertical: 10,
+    paddingLeft: 16,
+    paddingRight: 10,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.bg,
-    borderRadius: radius.pill,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    backgroundColor: colors.surface2,
+    boxShadow: '0 6px 24px rgba(0,0,0,0.35)' as any,
   },
-  sportChipActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  sportChipText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.textSoft },
-  sportChipTextActive: { color: colors.accent, fontFamily: fonts.sansSemiBold },
-
-  fieldRow: { flexDirection: 'row', gap: 12 },
-  fieldRowItem: { flex: 1 },
-
-  amenityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  amenityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    width: '47%',
-    paddingVertical: 4,
-  },
-  checkbox: {
-    width: 18,
-    height: 18,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxChecked: { backgroundColor: colors.accent, borderColor: colors.accent },
-  checkboxMark: { color: colors.accentText, fontSize: 12, fontFamily: fonts.sansBold, lineHeight: 13 },
-  amenityLabel: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.text },
-
-  error: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.danger, marginBottom: 4, lineHeight: 18 },
+  saveState: { flex: 1, fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
+  saveStateErr: { color: colors.danger },
+  saveBtn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 20 },
+  saveBtnOff: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  saveBtnText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.accentText },
+  saveBtnTextOff: { color: colors.textSoft },
 });

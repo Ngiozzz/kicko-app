@@ -1,28 +1,34 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { venuesApi, Venue } from '../../../src/lib/venuesApi';
+import { bookingsApi, Booking } from '../../../src/lib/bookingsApi';
+import { managersApi, Manager } from '../../../src/lib/managersApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { kenyaToday, localDate } from '../../../src/lib/slots';
 
-const STATUS_LABEL: Record<Venue['status'], string> = {
-  pending: 'Pending review',
-  verified: 'Verified',
-  suspended: 'Suspended',
-};
+// Owner → Venues: one card per venue with what an owner checks at a glance —
+// is it live, who runs it, how busy is it today, how is it rated, what does
+// it charge. Every number is real (the old page hard-coded "0 bookings
+// today" and a "Pending approvals" card that had nothing behind it).
+// Gone: the four stat cards, the Self-run/Manager-run tabs (the card says
+// who runs it), the 🔑 emoji, the "Manage" button inside a card that is
+// already a link.
 
-type Filter = 'all' | 'self' | 'managed';
-const TABS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'self', label: 'Self-run' },
-  { key: 'managed', label: 'Manager-run' },
-];
+// "1,000–1,500" (off-peak–peak), or one number when they're the same.
+function priceRange(v: Venue): string {
+  const lo = Math.min(v.price_off_peak, v.price_peak);
+  const hi = Math.max(v.price_off_peak, v.price_peak);
+  return lo === hi ? lo.toLocaleString() : `${lo.toLocaleString()}–${hi.toLocaleString()}`;
+}
 
 export default function OwnerVenues() {
   const [venues, setVenues] = useState<Venue[] | null>(null);
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [managers, setManagers] = useState<Manager[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>('all');
 
   const load = useCallback(async () => {
     try {
@@ -31,216 +37,172 @@ export default function OwnerVenues() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load your venues.');
     }
+    // Extras for the cards; the list still shows if either fails.
+    bookingsApi
+      .venue()
+      .then(({ bookings }) => setBookings(bookings))
+      .catch(() => {});
+    managersApi
+      .list()
+      .then(({ managers }) => setManagers(managers))
+      .catch(() => {});
   }, []);
 
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+    }, [load]),
   );
 
-  // No manager-assignment system exists yet, so every venue is
-  // self-run for now — the tab is honest, just always empty for
-  // "managed" until that feature ships.
-  const visible = venues?.filter((v) => (filter === 'managed' ? false : true)) ?? [];
-
-  // Weighted across venues (a venue with more reviews counts more), not a
-  // plain average-of-averages.
-  const overallRating = useMemo(() => {
-    const totalReviews = (venues ?? []).reduce((sum, v) => sum + v.review_count, 0);
-    if (totalReviews === 0) return null;
-    const weighted = (venues ?? []).reduce((sum, v) => sum + v.avg_rating * v.review_count, 0);
-    return +(weighted / totalReviews).toFixed(1);
-  }, [venues]);
+  const today = kenyaToday();
+  const gamesToday = (id: string) => bookings.filter((b) => b.venue_id === id && b.status !== 'cancelled' && localDate(new Date(b.start_at)) === today).length;
+  const runBy = (id: string) => managers.filter((m) => m.venue_id === id && !m.suspended).map((m) => m.name.trim().split(/\s+/)[0]);
 
   return (
-    <View>
-      <View style={styles.headRow}>
-        <View>
-          <Text style={styles.title}>My Venues</Text>
-          <Text style={styles.subtitle}>Every venue you own, self-run or delegated to a manager.</Text>
+    <View style={styles.page}>
+      <View style={styles.head}>
+        <View style={styles.headText}>
+          <Text style={styles.title}>Your venues</Text>
+          {venues && venues.length > 0 && (
+            <Text style={styles.subtitle}>
+              {venues.length} {venues.length === 1 ? 'venue' : 'venues'}
+              {venues.some((v) => v.status === 'pending') ? ` · ${venues.filter((v) => v.status === 'pending').length} waiting for approval` : ''}
+            </Text>
+          )}
         </View>
-        <View style={styles.headActions}>
-          <View style={styles.tabs}>
-            {TABS.map((tab) => (
-              <Pressable key={tab.key} onPress={() => setFilter(tab.key)} style={[styles.tab, filter === tab.key && styles.tabActive]}>
-                <Text style={[styles.tabText, filter === tab.key && styles.tabTextActive]}>{tab.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <Link href="/owner/venues/new" asChild>
-            <Pressable style={styles.btnSm}>
-              <Text style={styles.btnSmText}>+ Add venue</Text>
-            </Pressable>
-          </Link>
-        </View>
-      </View>
-
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>My venues</Text>
-          <Text style={styles.statValue}>{venues ? venues.length : '0'}</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Bookings today</Text>
-          <Text style={styles.statValue}>0</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Avg rating</Text>
-          <Text style={styles.statValue}>{overallRating ?? '—'}</Text>
-        </View>
-        <Link href="/owner/bookings?filter=pending" asChild>
-          <Pressable style={StyleSheet.flatten([styles.statCard, styles.statCardPriority])}>
-            <Text style={[styles.statLabel, styles.statLabelAccent]}>Pending approvals</Text>
-            <Text style={[styles.statValue, styles.statLabelAccent]}>0</Text>
-            <Text style={styles.statSub}>Bookings awaiting review →</Text>
+        <Link href="/owner/venues/new" asChild>
+          <Pressable style={styles.btn}>
+            <Text style={styles.btnText}>+ Add venue</Text>
           </Pressable>
         </Link>
       </View>
 
+      {error && <Text style={styles.error}>{error}</Text>}
       {venues === null && !error && (
         <View style={styles.loading}>
           <KickoLoader inline />
         </View>
       )}
-      {error && <Text style={styles.error}>{error}</Text>}
-      {venues && venues.length === 0 && <Text style={styles.emptyNote}>No venues yet — add your first one above.</Text>}
-      {venues && venues.length > 0 && visible.length === 0 && <Text style={styles.emptyNote}>No venues match this filter.</Text>}
+
+      {venues && venues.length === 0 && (
+        <Link href="/owner/venues/new" asChild>
+          <Pressable style={styles.empty}>
+            <Text style={styles.emptyTitle}>List your first venue</Text>
+            <Text style={styles.emptySub}>Add photos, opening hours and your prices. Players can book as soon as Kicko approves it.</Text>
+            <Text style={styles.emptyCta}>Add a venue ›</Text>
+          </Pressable>
+        </Link>
+      )}
 
       <View style={styles.grid}>
-        {visible.map((venue) => (
-          <Link key={venue.id} href={`/owner/venues/${venue.id}`} asChild>
-            <Pressable style={styles.card}>
-              <View style={styles.thumb}>
-                {venue.photos[0] && <Image source={{ uri: venue.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
-                {venue.photos.length > 1 && (
-                  <View style={styles.thumbCount}>
-                    <Text style={styles.thumbBadgeText}>+{venue.photos.length - 1}</Text>
-                  </View>
-                )}
-                {!venue.photos[0] && venue.amenities[0] && (
-                  <View style={styles.thumbBadge}>
-                    <Text style={styles.thumbBadgeText}>{venue.amenities[0]}</Text>
-                  </View>
-                )}
-              </View>
-              <View style={styles.vHead}>
-                <Text style={styles.vName}>{venue.name}</Text>
-                <View
-                  style={[
-                    styles.statusPill,
-                    venue.status === 'verified' && styles.statusVerified,
-                    venue.status === 'suspended' && styles.statusSuspended,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusPillText,
-                      venue.status === 'verified' && styles.statusPillTextVerified,
-                      venue.status === 'suspended' && styles.statusPillTextSuspended,
-                    ]}
-                  >
-                    {STATUS_LABEL[venue.status]}
+        {venues?.map((v) => {
+          const n = gamesToday(v.id);
+          const mgrs = runBy(v.id);
+          return (
+            <Link key={v.id} href={`/owner/venues/${v.id}` as any} asChild>
+              <Pressable style={styles.card}>
+                <View style={[styles.photo, !v.photos[0] && styles.photoNone]}>
+                  {v.photos[0] ? (
+                    <Image source={{ uri: v.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  ) : (
+                    <View style={styles.noPhoto}>
+                      <SportIcon sport={v.sport as Sport} size={22} />
+                      <Text style={styles.noPhotoText}>No photos yet. Players book more when they can see the pitch.</Text>
+                    </View>
+                  )}
+                  {v.photos.length > 1 && <Text style={styles.photoCount}>{v.photos.length} photos</Text>}
+                </View>
+
+                <View style={styles.body}>
+                  {v.status !== 'verified' && (
+                    <Text style={[styles.status, v.status === 'suspended' ? styles.statusBad : styles.statusWarn]}>{v.status === 'suspended' ? 'Suspended' : 'Waiting for approval'}</Text>
+                  )}
+                  <Text style={styles.name} numberOfLines={1}>
+                    {v.name}
                   </Text>
+                  <View style={styles.meta}>
+                    <SportIcon sport={v.sport as Sport} size={13} />
+                    <Text style={styles.metaText} numberOfLines={1}>
+                      <Text style={styles.cap}>{v.sport}</Text> · {v.location}
+                    </Text>
+                  </View>
+
+                  <View style={styles.facts}>
+                    <View style={styles.fact}>
+                      <Text style={[styles.factValue, n > 0 && styles.factAccent]}>{n}</Text>
+                      <Text style={styles.factLabel}>{n === 1 ? 'game today' : 'games today'}</Text>
+                    </View>
+                    <View style={[styles.fact, styles.factMid]}>
+                      <Text style={styles.factValue}>{v.review_count > 0 ? `★ ${v.avg_rating.toFixed(1)}` : '—'}</Text>
+                      <Text style={styles.factLabel}>{v.review_count > 0 ? `${v.review_count} ${v.review_count === 1 ? 'review' : 'reviews'}` : 'No reviews'}</Text>
+                    </View>
+                    <View style={styles.fact}>
+                      <Text style={styles.factValue}>{priceRange(v)}</Text>
+                      <Text style={styles.factLabel}>KES per hour</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.foot}>
+                    <Text style={styles.runBy} numberOfLines={1}>
+                      {mgrs.length > 0 ? `Run by ${mgrs.join(', ')}` : 'You run this venue'}
+                    </Text>
+                    <Text style={styles.open}>Open ›</Text>
+                  </View>
+                  {v.status === 'pending' && <Text style={styles.note}>Players can't book it until Kicko approves it.</Text>}
                 </View>
-              </View>
-              <Text style={styles.mgrTag}>🔑 You run this venue</Text>
-              <View style={styles.sportMeta}>
-                <SportIcon sport={venue.sport as Sport} size={13} />
-                <Text style={styles.sportMetaText}>
-                  {venue.sport} · {venue.location}
-                </Text>
-              </View>
-              <View style={styles.statLine}>
-                <Text style={styles.statLineText}>0 bookings today</Text>
-                <Text style={styles.statLineText}>{venue.review_count > 0 ? `★ ${venue.avg_rating} (${venue.review_count})` : '★ —'}</Text>
-              </View>
-              <View style={styles.foot}>
-                <Text style={styles.price}>From KES {venue.price_off_peak.toLocaleString()}/hr</Text>
-                <View style={styles.manageBtn}>
-                  <Text style={styles.manageBtnText}>Manage</Text>
-                </View>
-              </View>
-            </Pressable>
-          </Link>
-        ))}
+              </Pressable>
+            </Link>
+          );
+        })}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16, marginBottom: 8 },
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, marginBottom: 4 },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
-  headActions: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-
-  tabs: { flexDirection: 'row', gap: 8 },
-  tab: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  tabActive: { backgroundColor: colors.accent, borderColor: 'transparent' },
-  tabText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
-  tabTextActive: { color: colors.accentText },
-
-  btnSm: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 18 },
-  btnSmText: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.accentText },
-
-  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginTop: 22, marginBottom: 30 },
-  statCard: { flexGrow: 1, flexBasis: 200, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 18 },
-  statCardPriority: { borderColor: colors.accent },
-  statLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.textSoft, marginBottom: 10 },
-  statLabelAccent: { color: colors.accent },
-  statValue: { fontFamily: fonts.serif, fontSize: 24, color: colors.text },
-  statSub: { fontFamily: fonts.sans, fontSize: 11.5, color: colors.textSoft, marginTop: 4 },
+  page: { width: '100%', maxWidth: 1100 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 18 },
+  headText: { flex: 1, minWidth: 0 },
+  title: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.text },
+  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, marginTop: 2 },
+  btn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 16 },
+  btnText: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.accentText },
 
   loading: { paddingVertical: 40, alignItems: 'center' },
-  error: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.danger },
-  emptyNote: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, textAlign: 'center', paddingVertical: 30 },
+  error: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.danger, marginBottom: 12 },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 22 },
-  // flexBasis/flexGrow instead of a fixed width — a lone card on a phone
-  // fills the row properly instead of floating at a fixed 280px with dead
-  // space beside it, while maxWidth keeps it from stretching absurdly wide
-  // on a single-card row on a laptop/tablet screen.
-  card: { flexGrow: 1, flexBasis: 280, maxWidth: 360, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 20 },
-  thumb: {
-    height: 110,
-    borderRadius: radius.md,
-    backgroundColor: colors.accentSoft,
-    marginBottom: 16,
-    justifyContent: 'flex-start',
-    overflow: 'hidden',
-  },
-  thumbBadge: { alignSelf: 'flex-start', margin: 10, backgroundColor: 'rgba(30,33,38,0.55)', borderRadius: radius.pill, paddingVertical: 4, paddingHorizontal: 10 },
-  thumbBadgeText: { fontFamily: fonts.sansSemiBold, fontSize: 11, color: '#fff' },
-  thumbCount: {
-    position: 'absolute',
-    right: 10,
-    bottom: 10,
-    backgroundColor: 'rgba(30,33,38,0.55)',
-    borderRadius: radius.pill,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-  },
+  empty: { padding: 18, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, backgroundColor: colors.surface, gap: 4 },
+  emptyTitle: { fontFamily: fonts.serif, fontSize: 20, color: colors.text },
+  emptySub: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  emptyCta: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.accent, marginTop: 8 },
 
-  vHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 6 },
-  vName: { flex: 1, fontFamily: fonts.serifMedium, fontSize: 16, color: colors.text },
-  statusPill: { backgroundColor: colors.surface2, borderRadius: radius.pill, paddingVertical: 4, paddingHorizontal: 10 },
-  statusVerified: { backgroundColor: 'rgba(60,122,92,0.14)' },
-  statusSuspended: { backgroundColor: 'rgba(196,69,63,0.12)' },
-  statusPillText: { fontFamily: fonts.sansSemiBold, fontSize: 10.5, color: colors.textSoft },
-  statusPillTextVerified: { color: colors.good },
-  statusPillTextSuspended: { color: colors.danger },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  card: { flexGrow: 1, flexBasis: 300, maxWidth: 520, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
 
-  mgrTag: { fontFamily: fonts.sansSemiBold, fontSize: 11.5, color: colors.textSoft, marginBottom: 10 },
+  photo: { height: 150, backgroundColor: colors.surface2, overflow: 'hidden' },
+  photoNone: { height: 'auto' as any },
+  noPhoto: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 14 },
+  noPhotoText: { flex: 1, fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft },
+  status: { alignSelf: 'flex-start', marginBottom: 6, fontFamily: fonts.sansBold, fontSize: 11.5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: radius.pill, overflow: 'hidden' },
+  statusWarn: { backgroundColor: colors.accent, color: colors.accentText },
+  statusBad: { backgroundColor: colors.danger, color: '#fff' },
+  photoCount: { position: 'absolute', right: 10, bottom: 10, fontFamily: fonts.sansSemiBold, fontSize: 11, color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', paddingVertical: 3, paddingHorizontal: 9, borderRadius: radius.pill, overflow: 'hidden' },
 
-  sportMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 14 },
-  sportMetaText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, textTransform: 'capitalize' },
+  body: { padding: 14, gap: 2 },
+  name: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metaText: { flex: 1, fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  cap: { textTransform: 'capitalize' },
 
-  statLine: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 },
-  statLineText: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft },
+  facts: { flexDirection: 'row', marginTop: 12, paddingVertical: 10, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
+  fact: { flex: 1, alignItems: 'center' },
+  factMid: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.border },
+  factValue: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.text },
+  factAccent: { color: colors.accent },
+  factLabel: { fontFamily: fonts.sans, fontSize: 11.5, color: colors.textSoft, marginTop: 1 },
 
-  foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  price: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.accent },
-  manageBtn: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 7, paddingHorizontal: 16 },
-  manageBtnText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.text },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 10 },
+  runBy: { flex: 1, fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.text },
+  open: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.accent },
+  note: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 6 },
 });

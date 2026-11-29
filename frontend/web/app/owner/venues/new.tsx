@@ -3,141 +3,192 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { colors, fonts, radius, supabase } from '@kicko/shared';
 import { VenueForm, VenueFormValue, venueInputFromForm } from '../../../src/components/owner/VenueForm';
-import { VenuePreviewCard } from '../../../src/components/owner/VenuePreviewCard';
-import { venuesApi } from '../../../src/lib/venuesApi';
+import { venuesApi, Venue } from '../../../src/lib/venuesApi';
+import { KickoLoader } from '../../../src/components/KickoLoader';
 
-const CHECKLIST = [
-  "New listings are reviewed before they go live.",
-  'Add photos — listings with photos get more attention.',
-  "Can't add photos yourself? Once submitted, ask admin to add them for KES 500 from Edit venue.",
-  "You can edit pricing and amenities anytime after it's live.",
+// Owner → Add a venue. How listing works (three steps) up top, then the same
+// sectioned form as Edit venue with "Submit for review" in its sticky bar.
+// After submitting: a confirmation that points at whatever is still missing
+// (photos, payout details) instead of a dead end.
+// Gone: the Preview card, the side checklist, the ✅ emoji.
+
+const STEPS = [
+  { n: '1', title: 'Fill this in', sub: 'About 5 minutes' },
+  { n: '2', title: 'Kicko checks it', sub: 'Usually within a day' },
+  { n: '3', title: 'Players book', sub: 'Paid by M-Pesa' },
 ];
+
+/** Exactly what's missing, in the order the form asks for it. */
+function missingFields(f: VenueFormValue): string | null {
+  const miss: string[] = [];
+  if (!f.name.trim()) miss.push('a name');
+  if (!f.location.trim()) miss.push('the area');
+  if (!f.sport) miss.push('the sport');
+  if (!(Number(f.pricePeak) > 0)) miss.push('the peak price');
+  if (!(Number(f.priceOffPeak) > 0)) miss.push('the off-peak price');
+  if (miss.length > 0) return `Add ${miss.length === 1 ? miss[0] : `${miss.slice(0, -1).join(', ')} and ${miss[miss.length - 1]}`}.`;
+  if (f.payoutType && !f.payoutNumber.trim()) return 'Add the payout number, or remove payout details.';
+  if (f.closingTime <= f.openingTime) return 'Closing time needs to be after opening time.';
+  return null;
+}
 
 export default function NewVenue() {
   const [ownerId, setOwnerId] = useState<string | null>(null);
-  const [preview, setPreview] = useState<VenueFormValue>({
-    name: '',
-    location: '',
-    sport: null,
-    pricePeak: '',
-    priceOffPeak: '',
-    openingTime: '06:00',
-    closingTime: '22:00',
-    amenities: [],
-    photos: [],
-    payoutType: null,
-    payoutNumber: '',
-    payoutAccountRef: '',
-  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [created, setCreated] = useState<Venue | null>(null);
 
   useEffect(() => {
-    (async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      setOwnerId(session?.user.id ?? null);
-    })();
+    supabase.auth.getSession().then(({ data: { session } }) => setOwnerId(session?.user.id ?? null));
   }, []);
 
-  async function handleSubmit(form: VenueFormValue) {
+  async function handleSubmit(form: VenueFormValue): Promise<boolean> {
+    const missing = missingFields(form);
     const input = venueInputFromForm(form);
-    if (!input) {
-      setError('Fill in the venue name, location, sport, and a valid price per hour.');
-      return;
+    if (missing || !input) {
+      setError(missing ?? 'Check the form and try again.');
+      return false;
     }
     setError(null);
     setLoading(true);
     try {
-      await venuesApi.create(input);
-      setSubmitted(true);
+      const { venue } = await venuesApi.create(input);
+      setCreated(venue);
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create the venue.');
+      setError(err instanceof Error ? err.message : 'Could not add the venue.');
+      return false;
     } finally {
       setLoading(false);
     }
   }
 
-  if (submitted) {
+  if (created) {
+    const noPhotos = created.photos.length === 0;
+    const noPayout = !created.payout_type;
     return (
-      <View style={styles.successRoot}>
-        <Text style={styles.successIcon}>✅</Text>
-        <Text style={styles.successTitle}>Submitted for review</Text>
-        <Text style={styles.successBody}>Thanks — new listings are typically reviewed within a day. You'll be notified once it's live.</Text>
-        <Pressable onPress={() => router.replace('/owner/venues')} style={styles.primaryBtn}>
-          <Text style={styles.primaryBtnText}>Back to My Venues</Text>
-        </Pressable>
+      <View style={styles.page}>
+        <View style={styles.done}>
+          <View style={styles.doneMark}>
+            <Text style={styles.doneMarkText}>✓</Text>
+          </View>
+          <Text style={styles.doneTitle}>Sent for review</Text>
+          <Text style={styles.doneBody}>
+            Kicko will check <Text style={styles.doneStrong}>{created.name}</Text>, usually within a day. We'll let you know when players can book it.
+          </Text>
+        </View>
+
+        {(noPhotos || noPayout) && (
+          <View style={styles.todo}>
+            <Text style={styles.todoTitle}>While you wait</Text>
+            {noPhotos && (
+              <Link href={`/owner/venues/${created.id}/edit` as any} asChild>
+                <Pressable style={styles.todoRow}>
+                  <View style={styles.todoMain}>
+                    <Text style={styles.todoLabel}>Add photos</Text>
+                    <Text style={styles.todoSub}>Players book more when they can see the pitch. Or we can add them for KES 500.</Text>
+                  </View>
+                  <Text style={styles.chev}>›</Text>
+                </Pressable>
+              </Link>
+            )}
+            {noPayout && (
+              <Link href={`/owner/venues/${created.id}/edit` as any} asChild>
+                <Pressable style={StyleSheet.flatten([styles.todoRow, noPhotos && styles.todoRowSep])}>
+                  <View style={styles.todoMain}>
+                    <Text style={styles.todoLabel}>Add payout details</Text>
+                    <Text style={styles.todoSub}>Where your money for each game goes. We can't pay you without it.</Text>
+                  </View>
+                  <Text style={styles.chev}>›</Text>
+                </Pressable>
+              </Link>
+            )}
+          </View>
+        )}
+
+        <View style={styles.doneActions}>
+          <Pressable onPress={() => router.replace(`/owner/venues/${created.id}` as any)} style={styles.primaryBtn}>
+            <Text style={styles.primaryBtnText}>See the venue</Text>
+          </Pressable>
+          <Pressable onPress={() => router.replace('/owner/venues')} style={styles.ghostBtn}>
+            <Text style={styles.ghostBtnText}>All venues</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
 
-  if (!ownerId) return null;
+  if (!ownerId) {
+    return (
+      <View style={styles.loading}>
+        <KickoLoader inline />
+      </View>
+    );
+  }
 
   return (
-    <View>
-      <View style={styles.headRow}>
-        <View>
+    <View style={styles.page}>
+      <View style={styles.head}>
+        <View style={styles.headText}>
           <Text style={styles.title}>Add a venue</Text>
-          <Text style={styles.subtitle}>List a new venue for players to discover and book.</Text>
+          <Text style={styles.subtitle}>Free to list. You keep the full slot price.</Text>
         </View>
-        <Link href="/owner/venues" asChild>
-          <Pressable style={styles.cancelBtn}>
-            <Text style={styles.cancelBtnText}>Cancel</Text>
-          </Pressable>
+        <Link href="/owner/venues" style={styles.cancel}>
+          Cancel
         </Link>
       </View>
 
-      <View style={styles.twoCol}>
-        <View style={styles.formCol}>
-          <VenueForm ownerId={ownerId} onChange={setPreview} onSubmit={handleSubmit} submitLabel="Submit for review" loading={loading} error={error} />
-        </View>
-
-        <View style={styles.sideCol}>
-          <Text style={styles.secTitle}>Preview</Text>
-          <VenuePreviewCard form={preview} statusLabel="Pending review" statusTone="pending" />
-          <Text style={styles.previewNote}>This is roughly how your listing will appear to players once it's live.</Text>
-
-          <Text style={[styles.secTitle, { marginTop: 32 }]}>Before you submit</Text>
-          <View style={styles.checklistCard}>
-            {CHECKLIST.map((item) => (
-              <View key={item} style={styles.checklistRow}>
-                <Text style={styles.checklistBullet}>•</Text>
-                <Text style={styles.checklistText}>{item}</Text>
-              </View>
-            ))}
+      <View style={styles.steps}>
+        {STEPS.map((s, i) => (
+          <View key={s.n} style={[styles.step, i > 0 && styles.stepSep]}>
+            <Text style={styles.stepN}>{s.n}</Text>
+            <Text style={styles.stepTitle}>{s.title}</Text>
+            <Text style={styles.stepSub}>{s.sub}</Text>
           </View>
-        </View>
+        ))}
       </View>
+
+      <VenueForm ownerId={ownerId} onSubmit={handleSubmit} submitLabel="Submit for review" idleHint="Fill in the details, then submit" loading={loading} error={error} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16, marginBottom: 28 },
-  title: { fontFamily: fonts.serif, fontSize: 28, color: colors.text, marginBottom: 6 },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
-  cancelBtn: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 20 },
-  cancelBtnText: { fontFamily: fonts.sansBold, fontSize: 13.5, color: colors.text },
+  page: { width: '100%', maxWidth: 640 },
+  loading: { paddingVertical: 60, alignItems: 'center' },
 
-  twoCol: { flexDirection: 'row', flexWrap: 'wrap', gap: 32 },
-  formCol: { flex: 1.4, minWidth: 320 },
-  sideCol: { flex: 1, minWidth: 280 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 16 },
+  headText: { flex: 1, minWidth: 0 },
+  title: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.text },
+  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, marginTop: 2 },
+  cancel: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.textSoft, marginTop: 8 },
 
-  secTitle: { fontFamily: fonts.serifMedium, fontSize: 17, color: colors.text, marginBottom: 14 },
+  steps: { flexDirection: 'row', marginBottom: 24, paddingVertical: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  step: { flex: 1, paddingHorizontal: 10, alignItems: 'center' },
+  stepSep: { borderLeftWidth: 1, borderColor: colors.border },
+  stepN: { width: 24, height: 24, lineHeight: 24, borderRadius: 12, textAlign: 'center', backgroundColor: colors.accentSoft, color: colors.text, fontFamily: fonts.sansBold, fontSize: 12.5, overflow: 'hidden', marginBottom: 6 },
+  stepTitle: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text, textAlign: 'center' },
+  stepSub: { fontFamily: fonts.sans, fontSize: 11.5, color: colors.textSoft, textAlign: 'center', marginTop: 1 },
 
-  previewNote: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 10 },
+  done: { alignItems: 'center', paddingTop: 36, paddingBottom: 24, paddingHorizontal: 8 },
+  doneMark: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  doneMarkText: { fontFamily: fonts.sansBold, fontSize: 26, color: colors.accentText },
+  doneTitle: { fontFamily: fonts.serif, fontSize: 26, color: colors.text },
+  doneBody: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.textSoft, textAlign: 'center', maxWidth: 400, marginTop: 6 },
+  doneStrong: { fontFamily: fonts.sansSemiBold, color: colors.text },
 
-  checklistCard: { gap: 8 },
-  checklistRow: { flexDirection: 'row', gap: 8 },
-  checklistBullet: { fontFamily: fonts.sans, fontSize: 13, color: colors.accent },
-  checklistText: { flex: 1, fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, lineHeight: 20 },
+  todo: { gap: 10 },
+  todoTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text },
+  todoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  todoRowSep: {},
+  todoMain: { flex: 1, minWidth: 0 },
+  todoLabel: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  todoSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1, lineHeight: 18 },
+  chev: { fontSize: 18, color: colors.textSoft },
 
-  successRoot: { alignItems: 'center', justifyContent: 'center', paddingVertical: 80, paddingHorizontal: 20 },
-  successIcon: { fontSize: 40, marginBottom: 10 },
-  successTitle: { fontFamily: fonts.serifMedium, fontSize: 22, color: colors.text, marginBottom: 10 },
-  successBody: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft, textAlign: 'center', maxWidth: 380, lineHeight: 21, marginBottom: 22 },
-  primaryBtn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 13, paddingHorizontal: 26 },
+  doneActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 24, justifyContent: 'center' },
+  primaryBtn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 22 },
   primaryBtnText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.accentText },
+  ghostBtn: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 12, paddingHorizontal: 22 },
+  ghostBtnText: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
 });

@@ -89,12 +89,11 @@ export function TimeField({
 
 const styles = StyleSheet.create({
   field: { marginBottom: 16 },
+  // Sentence case, same as Field in ../ui (review 4.4 / P9.7).
   label: {
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 11,
-    color: colors.textSoft,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    color: colors.text,
     marginBottom: 6,
   },
 });
