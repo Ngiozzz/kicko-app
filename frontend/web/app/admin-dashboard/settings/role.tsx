@@ -4,6 +4,7 @@ import { apiFetch, colors, fonts, radius, supabase } from '@kicko/shared';
 import { Button, Field } from '../../../src/components/ui';
 import { isDarkMode, setDarkMode } from '../../../src/lib/theme';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { SignOutEverywhere } from '../../../src/components/SignOutEverywhere';
 
 type Account = { name: string; email: string; phone: string | null };
 
@@ -123,6 +124,7 @@ export default function AdminRoleSettings() {
         {passwordError ? <Text style={styles.error}>{passwordError}</Text> : null}
         {passwordSaved ? <Text style={styles.saved}>Password changed.</Text> : null}
         <Button title={passwordSaving ? 'Saving…' : 'Change password'} onPress={handleChangePassword} disabled={passwordSaving} />
+        <SignOutEverywhere signInHref="/admin" />
       </SettingsCard>
 
       <SettingsCard title="Appearance">

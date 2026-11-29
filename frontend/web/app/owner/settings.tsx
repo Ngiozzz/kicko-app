@@ -5,6 +5,7 @@ import { apiFetch, colors, fonts, radius, supabase } from '@kicko/shared';
 import { Field } from '../../src/components/ui';
 import { isDarkMode, setDarkMode } from '../../src/lib/theme';
 import { KickoLoader } from '../../src/components/KickoLoader';
+import { SignOutEverywhere } from '../../src/components/SignOutEverywhere';
 
 // Owner → Settings:
 //   1. Profile (name, phone; email shown with how they sign in)
@@ -200,6 +201,7 @@ export default function OwnerSettings() {
           </View>
         )}
         {!pwOpen && pwMsg && <Text style={[styles.msg, styles.msgPad, pwMsg.bad && styles.msgBad]}>{pwMsg.text}</Text>}
+        <SignOutEverywhere signInHref="/sign-in?role=owner" />
       </Section>
 
       {/* Emails */}

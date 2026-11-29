@@ -6,6 +6,7 @@ import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { getSportContent } from '../../src/content/sportContent';
 import { isDarkMode, setDarkMode } from '../../src/lib/theme';
 import { KickoLoader } from '../../src/components/KickoLoader';
+import { SignOutEverywhere } from '../../src/components/SignOutEverywhere';
 
 type Account = { name: string; email: string; phone: string | null; sport: string | null; position: string | null };
 
@@ -147,6 +148,7 @@ export default function PlayerSettings() {
             <Button title={saving ? 'Saving…' : 'Save changes'} onPress={handleSaveProfile} disabled={saving} />
           </>
         )}
+        <SignOutEverywhere signInHref="/sign-in?role=player" />
       </SettingsCard>
 
       {account && (

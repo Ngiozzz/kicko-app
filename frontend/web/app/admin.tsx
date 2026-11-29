@@ -6,6 +6,7 @@ import { apiFetch, fonts } from '@kicko/shared';
 import { supabase, supabaseConfigured } from '@kicko/shared';
 import { resolveHomeRoute } from '../src/lib/roleRoute';
 import { stashOAuthIntent } from '../src/lib/oauthIntent';
+import { SignedOutNotice } from '../src/components/SignedOutNotice';
 
 // Fixed dark palette, independent of the app-wide light/dark toggle — this
 // screen is a distinct "internal tool" identity, not a themed public page.
@@ -145,6 +146,7 @@ export default function AdminSignIn() {
         <Text style={styles.title}>Admin sign in</Text>
         <Text style={styles.subtitle}>Internal access only — sign in with your provisioned admin account.</Text>
 
+        <SignedOutNotice dark />
         <View style={styles.card}>
           <Pressable
             onPress={handleZoho}

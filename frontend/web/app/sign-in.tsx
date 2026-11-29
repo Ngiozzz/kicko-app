@@ -13,6 +13,7 @@ import { signInContent } from '../src/content/signInContent';
 import { publicVenuesApi, PublicVenue } from '../src/lib/venuesApi';
 import { formatKenyaDate } from '../src/lib/slots';
 import { hhmm } from '../src/components/TimePicker';
+import { SignedOutNotice } from '../src/components/SignedOutNotice';
 
 const ROLES: Role[] = ['player', 'owner', 'manager'];
 const ROLE_NAMES: Record<Role, string> = { player: 'Player', owner: 'Owner', manager: 'Manager' };
@@ -173,6 +174,7 @@ export default function SignIn() {
         {pick ? 'Sign in to finish your booking.' : usesPhone ? 'Sign in with the phone number your venue owner added.' : `Sign in to your ${copy.roleLabel.toLowerCase()} account.`}
       </Text>
 
+      <SignedOutNotice />
       {pick && <HeldPickCard pick={pick} />}
 
       {/* Google first for players and owners: one tap, no password to remember. */}
