@@ -791,3 +791,63 @@ export async function getAdminTransaction(req: Request, res: Response) {
 
   res.status(200).json({ booking, payments: slimPayments, payouts, refunds, split, session, sessionParticipants: sessionPeople, users });
 }
+
+/**
+ * Everything about one match session for the admin detail page — the shared
+ * game itself, which (unlike a booking) exists before and without any money
+ * changing hands: everyone who joined each side (including removed players),
+ * every M-Pesa attempt and refund per player with reasons, the booking it
+ * became if it was funded, and that booking's payout. Teams are named.
+ */
+export async function getAdminSession(req: Request, res: Response) {
+  if (!requireAdmin(req, res)) return;
+
+  const { data: session, error } = await supabase.from("match_sessions").select("*, venue:venues(id, name, location, sport, owner_id)").eq("id", req.params.id).maybeSingle();
+  if (error) return res.status(500).json({ error: "Could not load this session." });
+  if (!session) return res.status(404).json({ error: "Session not found." });
+
+  const [{ data: participants }, { data: bookings }, { data: settings }] = await Promise.all([
+    supabase.from("session_participants").select("*").eq("session_id", session.id).order("joined_at", { ascending: true }),
+    supabase.from("bookings").select("id, status, payment_status, subtotal, service_fee, total_amount, created_at, cancelled_at").eq("session_id", session.id),
+    supabase.from("platform_settings").select("session_max_per_side").eq("id", true).single(),
+  ]);
+  const people = participants ?? [];
+  const ids = people.map((p) => p.id);
+  const bookingIds = (bookings ?? []).map((b) => b.id);
+
+  const [{ data: payments }, { data: refunds }, { data: payouts }, { data: teams }] = await Promise.all([
+    ids.length ? supabase.from("payments").select("*").in("session_participant_id", ids).order("initiated_at", { ascending: true }) : Promise.resolve({ data: [] as any[] }),
+    ids.length ? supabase.from("refunds").select("*").in("session_participant_id", ids).order("created_at", { ascending: true }) : Promise.resolve({ data: [] as any[] }),
+    bookingIds.length ? supabase.from("payouts").select("*").or(`session_id.eq.${session.id},booking_id.in.(${bookingIds.join(",")})`) : supabase.from("payouts").select("*").eq("session_id", session.id),
+    supabase.from("teams").select("id, name").in("id", [session.home_team_id, session.away_team_id].filter(Boolean) as string[]),
+  ]);
+
+  const perSide = Number(settings?.session_max_per_side ?? 0);
+  const capacity = session.kind === "team" ? { home: perSide * 2, away: 0 } : { home: perSide, away: perSide };
+
+  const userIds = new Set<string>([session.organizer_id, session.venue?.owner_id].filter(Boolean));
+  for (const p of people) userIds.add(p.user_id);
+  for (const p of payments ?? []) userIds.add(p.payer_id);
+  for (const r of refunds ?? []) [r.requested_by, r.resolved_by].forEach((x: string | null) => x && userIds.add(x));
+  for (const p of payouts ?? []) [p.code_entered_by, p.reported_by].forEach((x: string | null) => x && userIds.add(x));
+  const { data: userRows } = await supabase.from("users").select("id, name, email, phone, role").in("id", [...userIds]);
+  const users: Record<string, unknown> = {};
+  for (const u of userRows ?? []) users[u.id] = u;
+
+  const slimPayments = (payments ?? []).map(({ raw_callback, ...p }: Record<string, unknown>) => ({
+    ...p,
+    result_desc: (raw_callback as { Body?: { stkCallback?: { ResultDesc?: string } } } | null)?.Body?.stkCallback?.ResultDesc ?? null,
+  }));
+
+  res.status(200).json({
+    session,
+    participants: people,
+    payments: slimPayments,
+    refunds: refunds ?? [],
+    bookings: bookings ?? [],
+    payouts: payouts ?? [],
+    teams: Object.fromEntries((teams ?? []).map((t) => [t.id, t.name])),
+    capacity,
+    users,
+  });
+}

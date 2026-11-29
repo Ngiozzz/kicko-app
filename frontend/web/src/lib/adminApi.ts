@@ -131,6 +131,19 @@ export type AdminTransaction = {
   users: Record<string, TxUser>;
 };
 
+// One match session in full, for the admin detail page (admin.controller.ts#getAdminSession).
+export type AdminSessionDetail = {
+  session: TxSession & { venue: { id: string; name: string; location: string; sport: string; owner_id: string } | null; phase_deadline: string; resplit_active: boolean; home_team_id: string | null; away_team_id: string | null; end_at: string };
+  participants: TxSessionPerson[];
+  payments: TxPayment[];
+  refunds: TxRefund[];
+  bookings: { id: string; status: string; payment_status: string; subtotal: number; service_fee: number; total_amount: number; created_at: string; cancelled_at: string | null }[];
+  payouts: TxPayout[];
+  teams: Record<string, string>;
+  capacity: { home: number; away: number };
+  users: Record<string, TxUser>;
+};
+
 export const adminApi = {
   stats: () => apiFetch<AdminStats>('/api/admin/stats'),
   listUsers: (role?: string) => apiFetch<{ users: AdminUser[] }>(`/api/admin/users${role ? `?role=${role}` : ''}`),
@@ -159,4 +172,5 @@ export const adminApi = {
   listTransactions: () => apiFetch<{ bookings: Booking[] }>('/api/admin/payments/transactions'),
   getTransaction: (id: string) => apiFetch<AdminTransaction>(`/api/admin/payments/transactions/${id}`),
   listSessions: () => apiFetch<{ sessions: AdminSession[] }>('/api/admin/payments/sessions'),
+  getSession: (id: string) => apiFetch<AdminSessionDetail>(`/api/admin/payments/sessions/${id}`),
 };

@@ -22,6 +22,7 @@ import {
   listAdminTransactions,
   getAdminTransaction,
   listAdminSessions,
+  getAdminSession,
   listEmailTemplates,
   updateEmailTemplate,
   resetEmailTemplate,
@@ -45,6 +46,7 @@ router.get("/finance/venues", getFinanceByVenue);
 router.get("/payments/transactions", listAdminTransactions);
 router.get("/payments/transactions/:id", getAdminTransaction);
 router.get("/payments/sessions", listAdminSessions);
+router.get("/payments/sessions/:id", getAdminSession);
 router.get("/users", listUsers);
 router.get("/users/:id", getUserDetail);
 router.patch("/users/:id/suspend", setUserSuspended);

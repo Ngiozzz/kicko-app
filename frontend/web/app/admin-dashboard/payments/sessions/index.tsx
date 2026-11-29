@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
-import { adminApi, AdminSession } from '../../../src/lib/adminApi';
-import { KickoLoader } from '../../../src/components/KickoLoader';
+import { adminApi, AdminSession } from '../../../../src/lib/adminApi';
+import { KickoLoader } from '../../../../src/components/KickoLoader';
 
 // Admin → Payments → Match sessions: shared games where players join and
 // split the cost. One line on how many fill; filter chips; each game shows
-// how full it got and where it ended up. Tapping a game shows its details
-// and, for cancelled ones, why.
+// how full it got and where it ended up. Each game opens its full story
+// (sessions/[id]).
 // Gone: the four stat cards, the table and the detail drawer.
 
 const KTZ = 'Africa/Nairobi';
@@ -28,7 +28,6 @@ export default function AdminMatchSessions() {
   const [sessions, setSessions] = useState<AdminSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
-  const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -100,9 +99,9 @@ export default function AdminMatchSessions() {
           {visible.map((s, i) => {
             const ph = PHASE[s.phase];
             const pct = s.capacity > 0 ? Math.min(100, Math.round((s.filled / s.capacity) * 100)) : 0;
-            const isOpen = open === s.id;
             return (
-              <Pressable key={s.id} onPress={() => setOpen(isOpen ? null : s.id)} style={[styles.row, i < visible.length - 1 && styles.rowSep]}>
+              <Link key={s.id} href={`/admin-dashboard/payments/sessions/${s.id}` as any} asChild>
+              <Pressable style={StyleSheet.flatten([styles.row, i < visible.length - 1 && styles.rowSep])}>
                 <View style={styles.rowTop}>
                   <View style={styles.rowMain}>
                     <Text style={styles.rowTitle} numberOfLines={1}>
@@ -122,21 +121,8 @@ export default function AdminMatchSessions() {
                     {s.filled} of {s.capacity}
                   </Text>
                 </View>
-                {isOpen && (
-                  <View style={styles.detail}>
-                    {s.phase === 'cancelled' && (
-                      <Text style={styles.reason}>
-                        <Text style={styles.reasonLabel}>Why it was cancelled: </Text>
-                        {s.cancellation_reason ?? 'No reason recorded.'}
-                      </Text>
-                    )}
-                    <Text style={styles.rowSub}>Created {whenOf(s.created_at)}</Text>
-                    <Text style={[styles.rowSub, styles.mono]} selectable>
-                      {s.id}
-                    </Text>
-                  </View>
-                )}
               </Pressable>
+              </Link>
             );
           })}
         </View>
