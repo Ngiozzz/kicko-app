@@ -1,20 +1,30 @@
-import { CSSProperties, ReactElement, useEffect, useRef, useState } from 'react';
+import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { Link, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius, supabase } from '@kicko/shared';
 import { Field } from '../../../../src/components/ui';
 import { emailTemplatesApi, EMAIL_TEMPLATE_LABELS, EmailTemplate, EmailTemplateKey } from '../../../../src/lib/emailTemplatesApi';
+import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
+import { useIsMobile } from '../../../../src/lib/useIsMobile';
+import { MOBILE_TAB_BAR_HEIGHT } from '../../../../src/components/MobileTabBar';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
+
+// Admin → Settings → Email templates → one email. Mobile first:
+//   - Write | Preview tabs on phones (side by side on wide screens). The old
+//     two columns needed ~900px and scrolled sideways on a phone.
+//   - Placeholders are chips that drop {{name}} in where the cursor is.
+//   - A sticky save bar that says when there are unsaved changes.
+//   - Send a test, Images and files, and Reset (behind a confirm) as their
+//     own small sections instead of five buttons in a row.
+// Everything else works as before: live preview through the real send path,
+// image upload, whole-template upload (HTML + its images), banner/footer switch.
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const PREVIEW_DEBOUNCE_MS = 500;
+const KTZ = 'Africa/Nairobi';
 
-// Storage filenames are prefixed with the template key (e.g.
-// "booking_confirmed_logo.png") instead of a timestamp/random suffix —
-// human-readable, and re-uploading the same filename for the same
-// template deliberately overwrites it (upsert) rather than piling up
-// duplicates, so iterating on a logo is a one-click re-upload.
+// Storage names are "<key>/<key>_<file>.<ext>": readable, and re-uploading the
+// same file for the same template overwrites it instead of piling up copies.
 function assetPath(templateKey: string, filename: string): string {
   const dot = filename.lastIndexOf('.');
   const base = dot > 0 ? filename.slice(0, dot) : filename;
@@ -23,138 +33,44 @@ function assetPath(templateKey: string, filename: string): string {
   return `${templateKey}/${templateKey}_${sanitizedBase}.${ext}`;
 }
 
-type IconProps = { size?: number; color: string };
-
-function SaveIcon({ size = 14, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
-      <Path d="M8 3v6h7V3" />
-      <Rect x={7.5} y={13} width={9} height={7} />
-    </Svg>
-  );
-}
-
-function ImageIcon({ size = 14, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Rect x={3} y={4} width={18} height={16} rx={2} />
-      <Circle cx={8.5} cy={9.5} r={1.4} />
-      <Path d="M21 16l-5.5-5.5L4 21" />
-    </Svg>
-  );
-}
-
-function SendIcon({ size = 14, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M22 2 11 13" />
-      <Path d="M22 2 15 22l-4-9-9-4z" />
-    </Svg>
-  );
-}
-
-function ResetIcon({ size = 14, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M3 12a9 9 0 1 0 3-6.7" />
-      <Path d="M3 4v5h5" />
-    </Svg>
-  );
-}
-
-function UploadIcon({ size = 14, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M12 16V4" />
-      <Path d="M6 10l6-6 6 6" />
-      <Path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-    </Svg>
-  );
-}
-
-function ExternalLinkIcon({ size = 14, color }: IconProps) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" />
-      <Path d="M15 3h6v6" />
-      <Path d="M10 14 21 3" />
-    </Svg>
-  );
-}
-
-// A small icon+label action bar, replacing the plain text buttons that
-// used to sit here — Save reads as the one clearly primary action, Reset
-// reads as the one clearly destructive one, and the rest sit between.
-type ActionVariant = 'primary' | 'outline' | 'ghost';
-
-function ActionButton({
-  icon,
-  label,
-  onPress,
-  disabled,
-  variant = 'outline',
-}: {
-  icon: (p: IconProps) => ReactElement;
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  variant?: ActionVariant;
-}) {
-  const Icon = icon;
-  const iconColor = variant === 'primary' ? colors.accentText : variant === 'ghost' ? colors.textSoft : colors.accent;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        actionStyles.btn,
-        actionStyles[`btn_${variant}` as const],
-        disabled && actionStyles.btnDisabled,
-        pressed && !disabled && actionStyles.btnPressed,
-      ]}
-    >
-      <Icon size={14} color={iconColor} />
-      <Text style={[actionStyles.btnText, actionStyles[`btnText_${variant}` as const]]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const actionStyles = StyleSheet.create({
-  btn: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1 },
-  btn_primary: { backgroundColor: colors.accent, borderColor: colors.accent },
-  btn_outline: { backgroundColor: colors.accentSoft, borderColor: colors.border },
-  btn_ghost: { backgroundColor: 'transparent', borderColor: colors.border },
-  btnDisabled: { opacity: 0.5 },
-  btnPressed: { opacity: 0.82 },
-  btnText: { fontFamily: fonts.sansSemiBold, fontSize: 13 },
-  btnText_primary: { color: colors.accentText },
-  btnText_outline: { color: colors.accent },
-  btnText_ghost: { color: colors.textSoft },
-});
+const AUDIENCE: Partial<Record<EmailTemplateKey, string>> = {
+  new_booking: 'venue owners and managers',
+  payout_paid: 'venue owners',
+  payout_failed: 'venue owners',
+  payout_details_missing: 'venue owners',
+  venue_verified: 'venue owners',
+  venue_suspended: 'venue owners',
+  new_review: 'venue owners',
+  venue_submitted: 'Kicko admins',
+  fixture_scheduled: 'tournament teams',
+  tournament_withdrawal: 'tournament organisers',
+};
 
 export default function AdminEmailTemplateEditor() {
   const { key } = useLocalSearchParams<{ key: EmailTemplateKey }>();
+  const isMobile = useIsMobile();
 
   const [template, setTemplate] = useState<EmailTemplate | null>(null);
   const [subject, setSubject] = useState('');
   const [html, setHtml] = useState('');
   const [useWrapper, setUseWrapper] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'write' | 'preview'>('write');
 
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewSubject, setPreviewSubject] = useState<string | null>(null);
   const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selection = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
 
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [testSentTo, setTestSentTo] = useState<string | null>(null);
   const [testEmail, setTestEmail] = useState('');
+  const [testSentTo, setTestSentTo] = useState<string | null>(null);
   const [sendingTest, setSendingTest] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
-  const [uploadingImage, setUploadingImage] = useState(false);
-  const [bundleMessage, setBundleMessage] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (!key) return;
@@ -167,13 +83,23 @@ export default function AdminEmailTemplateEditor() {
         setSubject(t.subject);
         setHtml(t.html);
         setUseWrapper(t.useWrapper);
+        selection.current = { start: t.html.length, end: t.html.length };
       })
       .catch((err) => setLoadError(err instanceof Error ? err.message : 'Could not load this template.'));
   }, [key]);
 
-  // Live preview — re-renders the draft (through the same path a real send
-  // uses) a short beat after the admin stops typing, so the pane always
-  // shows what saving/sending would actually produce.
+  useBreadcrumb(
+    template
+      ? [
+          { label: 'Dashboard', href: '/admin-dashboard' },
+          { label: 'Settings', href: '/admin-dashboard/settings' },
+          { label: 'Email templates', href: '/admin-dashboard/settings/emails' },
+          { label: EMAIL_TEMPLATE_LABELS[template.key] ?? 'Email' },
+        ]
+      : null,
+  );
+
+  // Live preview through the same path a real send uses, a beat after typing stops.
   useEffect(() => {
     if (!key || !template) return;
     if (previewTimer.current) clearTimeout(previewTimer.current);
@@ -185,55 +111,62 @@ export default function AdminEmailTemplateEditor() {
           setPreviewHtml(res.html);
         })
         .catch(() => {
-          // A broken draft (e.g. mid-edit unbalanced HTML) just leaves the
-          // last good preview on screen rather than clearing it.
+          // A half-typed draft keeps the last good preview on screen.
         });
     }, PREVIEW_DEBOUNCE_MS);
     return () => {
       if (previewTimer.current) clearTimeout(previewTimer.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, template, subject, html, useWrapper]);
 
-  async function handleSave() {
+  const dirty = !!template && (subject !== template.subject || html !== template.html || useWrapper !== template.useWrapper);
+
+  function insertVar(v: string) {
+    const token = `{{${v}}}`;
+    const { start, end } = selection.current;
+    const s = Math.min(start, html.length);
+    const e = Math.min(end, html.length);
+    const next = html.slice(0, s) + token + html.slice(e);
+    setHtml(next);
+    selection.current = { start: s + token.length, end: s + token.length };
+  }
+
+  async function save() {
     if (!key) return;
     setSaving(true);
     setActionError(null);
-    setSaved(false);
+    setNotice(null);
     try {
       const res = await emailTemplatesApi.update(key, subject, html, useWrapper);
-      setTemplate((t) =>
-        t ? { ...t, subject: res.template.subject, html: res.template.html, useWrapper: res.template.useWrapper, updated_at: res.template.updated_at, isDefault: false } : t
-      );
-      setSaved(true);
+      setTemplate((t) => (t ? { ...t, subject: res.template.subject, html: res.template.html, useWrapper: res.template.useWrapper, updated_at: res.template.updated_at, isDefault: false } : t));
+      setNotice('Saved. The next email of this kind uses it.');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not save this template.');
+      setActionError(err instanceof Error ? err.message : 'Could not save this email.');
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleReset() {
+  async function reset() {
     if (!key) return;
     setResetting(true);
     setActionError(null);
-    setSaved(false);
     try {
       const res = await emailTemplatesApi.reset(key);
-      setTemplate((t) =>
-        t ? { ...t, subject: res.template.subject, html: res.template.html, useWrapper: res.template.useWrapper, updated_at: res.template.updated_at, isDefault: true } : t
-      );
+      setTemplate((t) => (t ? { ...t, subject: res.template.subject, html: res.template.html, useWrapper: res.template.useWrapper, updated_at: res.template.updated_at, isDefault: true } : t));
       setSubject(res.template.subject);
       setHtml(res.template.html);
       setUseWrapper(res.template.useWrapper);
+      setConfirmReset(false);
+      setNotice('Back to the built-in wording.');
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not reset this template.');
+      setActionError(err instanceof Error ? err.message : 'Could not reset this email.');
     } finally {
       setResetting(false);
     }
   }
 
-  async function handleSendTest() {
+  async function sendTest() {
     if (!key) return;
     setSendingTest(true);
     setActionError(null);
@@ -250,50 +183,47 @@ export default function AdminEmailTemplateEditor() {
 
   function openPreviewInNewTab() {
     if (!previewHtml) return;
-    const blob = new Blob([previewHtml], { type: 'text/html' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([previewHtml], { type: 'text/html' }));
     window.open(url, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
   function pickImage() {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || !key) return;
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
-      if (file.size > MAX_IMAGE_BYTES) {
-        setActionError('Image must be under 4MB.');
-        return;
-      }
+      if (file.size > MAX_IMAGE_BYTES) return setActionError('Images must be under 4MB.');
       setActionError(null);
-      setUploadingImage(true);
+      setUploading(true);
       try {
         const path = assetPath(key, file.name);
-        const { error: uploadError } = await supabase.storage.from('email-assets').upload(path, file, { upsert: true });
-        if (uploadError) throw uploadError;
+        const { error } = await supabase.storage.from('email-assets').upload(path, file, { upsert: true });
+        if (error) throw error;
         const { data } = supabase.storage.from('email-assets').getPublicUrl(path);
-        setHtml((h) => `${h}\n<img src="${data.publicUrl}" alt="" style="max-width:100%;display:block;margin:12px 0;" />`);
+        const tag = `<img src="${data.publicUrl}" alt="" style="max-width:100%;display:block;margin:12px 0;" />`;
+        const { start } = selection.current;
+        const at = Math.min(start, html.length);
+        setHtml((h) => h.slice(0, at) + tag + h.slice(at));
+        setNotice('Image added where your cursor was.');
       } catch (err) {
         setActionError(err instanceof Error ? err.message : 'Could not upload this image.');
       } finally {
-        setUploadingImage(false);
+        setUploading(false);
       }
     };
     input.click();
   }
 
-  // Bring in a whole template built elsewhere: pick one .html file plus
-  // every image it references, in one go. Each image gets uploaded under
-  // this template's key-prefixed name (see assetPath), then any
-  // <img src="logo.png">-style reference in the HTML — matched by
-  // filename only, ignoring whatever local path preceded it — gets
-  // rewritten to the real hosted URL. Replaces the whole body (same as
-  // "Reset to default" already does), so unsaved manual edits are lost.
+  // A whole design built elsewhere: one .html file plus the images it uses.
+  // Images upload under this email's name; <img src="logo.png"> references
+  // are matched by filename and rewritten to the hosted address. Replaces
+  // the body.
   function pickTemplateBundle() {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || !key) return;
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.html,text/html,image/*';
@@ -301,171 +231,218 @@ export default function AdminEmailTemplateEditor() {
     input.onchange = async () => {
       const files = Array.from(input.files ?? []);
       if (files.length === 0) return;
-
       const htmlFiles = files.filter((f) => f.name.toLowerCase().endsWith('.html') || f.type === 'text/html');
-      const imageFiles = files.filter((f) => !htmlFiles.includes(f));
-
-      if (htmlFiles.length !== 1) {
-        setActionError(htmlFiles.length === 0 ? 'Select one .html file along with your images.' : 'Select only one .html file at a time.');
-        return;
-      }
-      const oversized = imageFiles.find((f) => f.size > MAX_IMAGE_BYTES);
-      if (oversized) {
-        setActionError(`${oversized.name} is over 4MB.`);
-        return;
-      }
-
+      const images = files.filter((f) => !htmlFiles.includes(f));
+      if (htmlFiles.length !== 1) return setActionError(htmlFiles.length === 0 ? 'Pick one .html file along with its images.' : 'Pick only one .html file at a time.');
+      const big = images.find((f) => f.size > MAX_IMAGE_BYTES);
+      if (big) return setActionError(`${big.name} is over 4MB.`);
       setActionError(null);
-      setBundleMessage(null);
-      setUploadingImage(true);
+      setUploading(true);
       try {
-        const urlByFilename = new Map<string, string>();
-        for (const img of imageFiles) {
+        const urlByName = new Map<string, string>();
+        for (const img of images) {
           const path = assetPath(key, img.name);
-          const { error: uploadError } = await supabase.storage.from('email-assets').upload(path, img, { upsert: true });
-          if (uploadError) throw uploadError;
-          const { data } = supabase.storage.from('email-assets').getPublicUrl(path);
-          urlByFilename.set(img.name.toLowerCase(), data.publicUrl);
+          const { error } = await supabase.storage.from('email-assets').upload(path, img, { upsert: true });
+          if (error) throw error;
+          urlByName.set(img.name.toLowerCase(), supabase.storage.from('email-assets').getPublicUrl(path).data.publicUrl);
         }
-
-        const rawHtml = await htmlFiles[0].text();
+        const raw = await htmlFiles[0].text();
         let matched = 0;
-        const rewritten = rawHtml.replace(/(src\s*=\s*["'])([^"']*)(["'])/gi, (whole, prefix, srcValue, suffix) => {
-          const filename = srcValue.split('/').pop()?.toLowerCase() ?? '';
-          const url = urlByFilename.get(filename);
+        const rewritten = raw.replace(/(src\s*=\s*["'])([^"']*)(["'])/gi, (whole, pre, src, post) => {
+          const url = urlByName.get(src.split('/').pop()?.toLowerCase() ?? '');
           if (!url) return whole;
           matched += 1;
-          return `${prefix}${url}${suffix}`;
+          return `${pre}${url}${post}`;
         });
-
         setHtml(rewritten);
-        // A full document (its own <html>/<head>) should never be nested
-        // inside Kicko's wrapper div — force the toggle off so it renders
-        // exactly as uploaded, rather than leaving that for the admin to
-        // notice via a broken-looking preview.
-        const isFullDocument = /<html[\s>]/i.test(rawHtml) || /<!doctype/i.test(rawHtml);
-        if (isFullDocument) setUseWrapper(false);
-
-        const uploadNote =
-          imageFiles.length === 0
-            ? 'Loaded your HTML template.'
-            : `Uploaded ${imageFiles.length} image${imageFiles.length === 1 ? '' : 's'}, matched ${matched} reference${matched === 1 ? '' : 's'} in your HTML.`;
-        setBundleMessage(isFullDocument ? `${uploadNote} Detected a full HTML document, so Kicko's banner/footer was switched off.` : uploadNote);
+        // A full HTML document must not sit inside Kicko's frame.
+        const full = /<html[\s>]/i.test(raw) || /<!doctype/i.test(raw);
+        if (full) setUseWrapper(false);
+        setNotice(
+          `${images.length ? `Uploaded ${images.length} image${images.length === 1 ? '' : 's'} and linked ${matched}.` : 'Loaded your HTML.'}${full ? ' It’s a full page, so Kicko’s banner and footer were switched off.' : ''} Check the preview, then save.`,
+        );
       } catch (err) {
         setActionError(err instanceof Error ? err.message : 'Could not upload this template.');
       } finally {
-        setUploadingImage(false);
+        setUploading(false);
       }
     };
     input.click();
   }
 
-  if (loadError) {
+  if (loadError) return <Text style={styles.error}>{loadError}</Text>;
+  if (!template || !key) {
     return (
-      <View>
-        <Text style={styles.title}>Email template</Text>
-        <Text style={styles.error}>{loadError}</Text>
+      <View style={styles.loading}>
+        <KickoLoader inline />
       </View>
     );
   }
-  if (!template) {
-    return <KickoLoader inline />;
-  }
+
+  const label = EMAIL_TEMPLATE_LABELS[template.key] ?? template.key;
+  const audience = AUDIENCE[template.key] ?? 'players';
+  const savedAt = template.updated_at ? new Date(template.updated_at).toLocaleDateString('en-KE', { timeZone: KTZ, day: 'numeric', month: 'short', year: 'numeric' }) : null;
+  const showWrite = !isMobile || tab === 'write';
+  const showPreview = !isMobile || tab === 'preview';
+
+  const preview = (
+    <View style={styles.previewCard}>
+      <View style={styles.previewHead}>
+        <Text style={styles.previewFrom}>From Kicko &lt;no-reply@kicko-app.co.ke&gt;</Text>
+        <Text style={styles.previewSubject}>{previewSubject ?? subject}</Text>
+      </View>
+      <View style={styles.previewBody}>{previewHtml ? <iframe srcDoc={previewHtml} style={iframeStyle} sandbox="" title="Email preview" /> : <KickoLoader inline />}</View>
+      <Text style={styles.hint}>Sample details are filled in for the placeholders.</Text>
+      <Pressable onPress={openPreviewInNewTab} disabled={!previewHtml}>
+        <Text style={styles.link}>Open full size ›</Text>
+      </Pressable>
+    </View>
+  );
 
   return (
-    <View>
-      <Text style={styles.title}>{EMAIL_TEMPLATE_LABELS[template.key]}</Text>
+    <View style={styles.page}>
+      <Text style={styles.title}>{label}</Text>
       <Text style={styles.subtitle}>
-        {template.isDefault ? "Using the built-in default — edit and save to customize it." : 'Customized.'} Sent to whoever
-        triggers this event; no login required to receive it.
+        Sent to {audience}. {template.isDefault ? 'Using the built-in wording.' : `Edited${savedAt ? ` · saved ${savedAt}` : ''}.`}
       </Text>
 
+      {isMobile && (
+        <View style={styles.tabs}>
+          {(['write', 'preview'] as const).map((t) => (
+            <Pressable key={t} onPress={() => setTab(t)} style={[styles.tab, tab === t && styles.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === t }}>
+              <Text style={[styles.tabText, tab === t && styles.tabTextOn]}>{t === 'write' ? 'Write' : 'Preview'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      {notice && <Text style={styles.notice}>{notice}</Text>}
+      {actionError && <Text style={styles.errorBox}>{actionError}</Text>}
+
       <View style={styles.columns}>
-        <View style={styles.editorCard}>
-          <Field label="Subject" value={subject} onChangeText={setSubject} placeholder="Email subject line" />
-          <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Body (HTML)</Text>
-            <TextInput
-              value={html}
-              onChangeText={setHtml}
-              placeholder="<h2>...</h2><p>...</p>"
-              placeholderTextColor={colors.textSoft}
-              multiline
-              numberOfLines={14}
-              style={[styles.input, styles.htmlInput]}
-            />
-          </View>
-
-          <Pressable style={styles.wrapperToggleRow} onPress={() => setUseWrapper((v) => !v)}>
-            <View style={[styles.switchTrack, useWrapper && styles.switchTrackOn]}>
-              <View style={[styles.switchThumb, useWrapper && styles.switchThumbOn]} />
+        {showWrite && (
+          <View style={styles.writeCol}>
+            <View style={styles.card}>
+              <Field label="Subject" value={subject} onChangeText={setSubject} placeholder="Email subject line" />
+              <Text style={styles.label}>Body</Text>
+              <TextInput
+                value={html}
+                onChangeText={setHtml}
+                onSelectionChange={(e) => (selection.current = e.nativeEvent.selection)}
+                placeholder="<h2>…</h2><p>…</p>"
+                placeholderTextColor={colors.textSoft}
+                multiline
+                numberOfLines={14}
+                style={styles.htmlInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {template.vars.length > 0 && (
+                <>
+                  <Text style={[styles.label, styles.labelGap]}>Tap to insert at the cursor</Text>
+                  <View style={styles.chips}>
+                    {template.vars.map((v) => (
+                      <Pressable key={v} onPress={() => insertVar(v)} style={styles.chip}>
+                        <Text style={styles.chipText}>{`{{${v}}}`}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              )}
+              <Pressable style={styles.switchRow} onPress={() => setUseWrapper((w) => !w)} accessibilityRole="switch" accessibilityState={{ checked: useWrapper }}>
+                <View style={[styles.track, useWrapper && styles.trackOn]}>
+                  <View style={[styles.thumb, useWrapper && styles.thumbOn]} />
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.switchLabel}>Kicko banner and footer</Text>
+                  <Text style={styles.hint}>{useWrapper ? 'On: the Kicko logo goes above your text and the address line below.' : 'Off: sent exactly as written. Use this for a full custom design.'}</Text>
+                </View>
+              </Pressable>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.switchLabel}>Use Kicko&apos;s banner &amp; footer</Text>
-              <Text style={styles.switchHint}>
-                {useWrapper
-                  ? 'On — your HTML sits inside the standard Kicko frame (logo banner above, address line below).'
-                  : "Off — sent exactly as your HTML, no banner or footer added. Use this for a fully custom uploaded design."}
-              </Text>
+
+            <View style={styles.section}>
+              <Text style={styles.secTitle}>Send a test</Text>
+              <View style={styles.testRow}>
+                <TextInput
+                  value={testEmail}
+                  onChangeText={setTestEmail}
+                  placeholder="Your own email if left empty"
+                  placeholderTextColor={colors.textSoft}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  style={styles.testInput}
+                />
+                <Pressable onPress={sendTest} disabled={sendingTest} style={[styles.ghostBtn, sendingTest && styles.disabled]}>
+                  <Text style={styles.ghostBtnText}>{sendingTest ? 'Sending…' : 'Send'}</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.hint}>{testSentTo ? `Sent to ${testSentTo}. It uses what's on screen, saved or not.` : "Sends what's on screen, even if you haven't saved."}</Text>
             </View>
-          </Pressable>
 
-          <View style={styles.varsBox}>
-            <Text style={styles.varsLabel}>Placeholders available in this email</Text>
-            <Text style={styles.varsList}>{template.vars.map((v) => `{{${v}}}`).join('   ')}</Text>
-          </View>
+            <View style={styles.section}>
+              <Text style={styles.secTitle}>Images and files</Text>
+              <View style={styles.list}>
+                <Pressable onPress={pickImage} disabled={uploading} style={[styles.row, styles.sep]}>
+                  <View style={styles.flex}>
+                    <Text style={styles.rowTitle}>{uploading ? 'Uploading…' : 'Add an image'}</Text>
+                    <Text style={styles.hint}>Goes in where your cursor is. Under 4MB.</Text>
+                  </View>
+                  <Text style={styles.chev}>›</Text>
+                </Pressable>
+                <Pressable onPress={pickTemplateBundle} disabled={uploading} style={styles.row}>
+                  <View style={styles.flex}>
+                    <Text style={styles.rowTitle}>Upload a finished design</Text>
+                    <Text style={styles.hint}>One .html file plus its images. Replaces the body.</Text>
+                  </View>
+                  <Text style={styles.chev}>›</Text>
+                </Pressable>
+              </View>
+              <Link href="/admin-dashboard/settings/emails/guide" style={styles.link}>
+                Design guide ›
+              </Link>
+            </View>
 
-          {actionError ? <Text style={styles.error}>{actionError}</Text> : null}
-          {saved ? <Text style={styles.saved}>Saved.</Text> : null}
-          {testSentTo ? <Text style={styles.saved}>Test sent to {testSentTo}.</Text> : null}
-          {bundleMessage ? <Text style={styles.saved}>{bundleMessage}</Text> : null}
-
-          <View style={styles.testRow}>
-            <TextInput
-              value={testEmail}
-              onChangeText={setTestEmail}
-              placeholder="Send test to… (defaults to your own account)"
-              placeholderTextColor={colors.textSoft}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              style={styles.testInput}
-            />
-          </View>
-
-          <View style={styles.actions}>
-            <ActionButton icon={SaveIcon} label={saving ? 'Saving…' : 'Save changes'} onPress={handleSave} disabled={saving} variant="primary" />
-            <ActionButton
-              icon={UploadIcon}
-              label={uploadingImage ? 'Uploading…' : 'Upload template'}
-              onPress={pickTemplateBundle}
-              disabled={uploadingImage}
-            />
-            <ActionButton icon={ImageIcon} label={uploadingImage ? 'Uploading…' : 'Add image'} onPress={pickImage} disabled={uploadingImage} />
-            <ActionButton icon={SendIcon} label={sendingTest ? 'Sending…' : 'Send me a test'} onPress={handleSendTest} disabled={sendingTest} />
             {!template.isDefault && (
-              <ActionButton icon={ResetIcon} label={resetting ? 'Resetting…' : 'Reset to default'} onPress={handleReset} disabled={resetting} variant="ghost" />
+              <View style={styles.section}>
+                <View style={styles.list}>
+                  {!confirmReset ? (
+                    <Pressable onPress={() => setConfirmReset(true)} style={styles.row}>
+                      <View style={styles.flex}>
+                        <Text style={[styles.rowTitle, styles.red]}>Go back to the built-in wording</Text>
+                        <Text style={styles.hint}>Throws away the edits to this email.</Text>
+                      </View>
+                      <Text style={styles.chev}>›</Text>
+                    </Pressable>
+                  ) : (
+                    <View style={styles.confirm}>
+                      <Text style={styles.hint}>Replace this email with Kicko's built-in wording? Your edits are lost.</Text>
+                      <View style={styles.confirmRow}>
+                        <Pressable onPress={reset} disabled={resetting} style={[styles.dangerBtn, resetting && styles.disabled]}>
+                          <Text style={styles.dangerText}>{resetting ? 'Resetting…' : 'Yes, reset'}</Text>
+                        </Pressable>
+                        <Pressable onPress={() => setConfirmReset(false)} style={styles.plainBtn}>
+                          <Text style={styles.plainText}>Keep my edits</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              </View>
             )}
           </View>
-        </View>
+        )}
 
-        <View style={styles.previewCard}>
-          <View style={styles.previewHead}>
-            <Text style={styles.previewFrom}>Kicko &lt;no-reply@kicko-app.co.ke&gt;</Text>
-            <Text style={styles.previewSubject}>{previewSubject ?? subject}</Text>
-          </View>
-          <View style={styles.previewBody}>
-            {previewHtml ? (
-              // Sandboxed, styles-isolated — the only reliable way to show
-              // this app's dark UI next to genuine, white-background email
-              // markup without the two bleeding into each other.
-              <iframe srcDoc={previewHtml} style={iframeStyle} sandbox="" title="Email preview" />
-            ) : (
-              <KickoLoader inline />
-            )}
-          </View>
-          <ActionButton icon={ExternalLinkIcon} label="Open in new tab" onPress={openPreviewInNewTab} disabled={!previewHtml} />
-        </View>
+        {showPreview && <View style={styles.previewCol}>{preview}</View>}
+      </View>
+
+      <View style={[styles.saveBar, { bottom: isMobile ? MOBILE_TAB_BAR_HEIGHT + 14 : 16 }]}>
+        <Text style={styles.saveState} numberOfLines={1}>
+          {saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'All saved'}
+        </Text>
+        <Pressable onPress={save} disabled={!dirty || saving} style={[styles.saveBtn, (!dirty || saving) && styles.saveBtnOff]}>
+          <Text style={[styles.saveText, (!dirty || saving) && styles.saveTextOff]}>Save</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -474,89 +451,89 @@ export default function AdminEmailTemplateEditor() {
 const iframeStyle: CSSProperties = { width: '100%', height: '100%', border: 0, backgroundColor: '#fff' };
 
 const styles = StyleSheet.create({
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, marginBottom: 4 },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, maxWidth: 900, lineHeight: 19, marginBottom: 26 },
-  error: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.danger, marginBottom: 12 },
-  saved: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.good, marginBottom: 12 },
+  page: { width: '100%', maxWidth: 1100 },
+  loading: { paddingVertical: 60, alignItems: 'center' },
+  error: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.danger },
+  flex: { flex: 1, minWidth: 0 },
+  red: { color: colors.danger },
+  title: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 32, color: colors.text },
+  subtitle: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, marginTop: 2, marginBottom: 14, lineHeight: 18 },
+  notice: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text, backgroundColor: colors.accentSoft, padding: 12, borderRadius: radius.md, overflow: 'hidden', marginBottom: 12, lineHeight: 18 },
+  errorBox: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.danger, borderWidth: 1, borderColor: colors.danger, padding: 12, borderRadius: radius.md, marginBottom: 12 },
 
-  field: { marginBottom: 16 },
-  fieldLabel: { fontFamily: fonts.sansSemiBold, fontSize: 11, color: colors.textSoft, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-    borderRadius: radius.md,
-    paddingVertical: 13,
-    paddingHorizontal: 16,
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    color: colors.text,
-  },
+  tabs: { flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginBottom: 14 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: radius.pill },
+  tabOn: { backgroundColor: colors.accent },
+  tabText: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.textSoft },
+  tabTextOn: { color: colors.accentText },
 
-  columns: { flexDirection: 'row', gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' },
+  columns: { flexDirection: 'row', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' },
+  writeCol: { flexGrow: 1, flexBasis: 360, minWidth: 0, maxWidth: 600 },
+  previewCol: { flexGrow: 1, flexBasis: 340, minWidth: 0, maxWidth: 520 },
 
-  editorCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderTopWidth: 3,
-    borderTopColor: colors.accent,
-    borderRadius: radius.lg,
-    padding: 24,
-    flexGrow: 1,
-    flexBasis: 460,
-    maxWidth: 560,
-  },
-  htmlInput: { minHeight: 260, textAlignVertical: 'top', fontFamily: 'monospace' as any, fontSize: 12.5 },
+  card: { padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  label: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.text, marginBottom: 6 },
+  labelGap: { marginTop: 14 },
+  htmlInput: { minHeight: 280, textAlignVertical: 'top', fontFamily: 'monospace' as any, fontSize: 12.5, lineHeight: 18, color: colors.text, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg },
+  chipText: { fontFamily: 'monospace' as any, fontSize: 12, color: colors.text },
 
-  wrapperToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
-  switchTrack: { width: 38, height: 22, borderRadius: radius.pill, backgroundColor: colors.border, padding: 2, justifyContent: 'center' },
-  switchTrackOn: { backgroundColor: colors.accent },
-  switchThumb: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' },
-  switchThumbOn: { transform: [{ translateX: 16 }] },
-  switchLabel: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text, marginBottom: 2 },
-  switchHint: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, lineHeight: 16 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 },
+  track: { width: 40, height: 24, borderRadius: 12, backgroundColor: colors.border, padding: 2, justifyContent: 'center' },
+  trackOn: { backgroundColor: colors.accent },
+  thumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
+  thumbOn: { transform: [{ translateX: 16 }] },
+  switchLabel: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  hint: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, lineHeight: 17, marginTop: 2 },
 
-  varsBox: { backgroundColor: colors.accentSoft, borderRadius: radius.md, padding: 12, marginBottom: 18 },
-  varsLabel: { fontFamily: fonts.sansSemiBold, fontSize: 10, color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 },
-  varsList: { fontFamily: 'monospace' as any, fontSize: 12, color: colors.text },
+  section: { marginTop: 22, gap: 8 },
+  secTitle: { fontFamily: fonts.serifMedium, fontSize: 17, color: colors.text },
+  testRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  testInput: { flex: 1, minWidth: 0, fontFamily: fonts.sans, fontSize: 14, color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 14 },
+  ghostBtn: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 18 },
+  ghostBtnText: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.text },
+  disabled: { opacity: 0.5 },
 
-  testRow: { marginBottom: 12 },
-  testInput: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-    borderRadius: radius.pill,
-    paddingVertical: 9,
-    paddingHorizontal: 16,
-    fontFamily: fonts.sans,
-    fontSize: 12.5,
-    color: colors.text,
-  },
+  list: { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  sep: { borderBottomWidth: 1, borderColor: colors.border },
+  rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  chev: { fontSize: 18, color: colors.textSoft },
+  link: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.accent, marginTop: 4 },
+  confirm: { padding: 14, gap: 10 },
+  confirmRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dangerBtn: { backgroundColor: colors.danger, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 18 },
+  dangerText: { fontFamily: fonts.sansBold, fontSize: 13.5, color: '#fff' },
+  plainBtn: { paddingVertical: 10, paddingHorizontal: 12 },
+  plainText: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.textSoft },
 
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  previewCard: { padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, gap: 10 },
+  previewHead: { gap: 2 },
+  previewFrom: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft },
+  previewSubject: { fontFamily: fonts.sansSemiBold, fontSize: 15, color: colors.text },
+  previewBody: { height: 520, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
 
-  previewCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: 16,
-    flexGrow: 1,
-    flexBasis: 420,
-    maxWidth: 520,
-    gap: 12,
-  },
-  previewHead: { paddingHorizontal: 4 },
-  previewFrom: { fontFamily: fonts.sans, fontSize: 11.5, color: colors.textSoft, marginBottom: 4 },
-  previewSubject: { fontFamily: fonts.serifMedium, fontSize: 15, color: colors.text },
-  previewBody: {
-    height: 460,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: '#fff',
+  saveBar: {
+    position: 'sticky' as any,
+    zIndex: 5,
+    marginTop: 24,
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+    paddingLeft: 16,
+    paddingRight: 10,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface2,
+    boxShadow: '0 6px 24px rgba(0,0,0,0.35)' as any,
+    maxWidth: 600,
   },
+  saveState: { flex: 1, fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
+  saveBtn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 22 },
+  saveBtnOff: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  saveText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.accentText },
+  saveTextOff: { color: colors.textSoft },
 });

@@ -20,8 +20,8 @@ Rules you must follow:
 9. If I've given you an image URL below, use it directly in an <img src="..."> — don't invent a placeholder image.
 
 Here's the design: [ describe your Canva layout, or attach the export/screenshot ]
-Image URL to use, if any: [ paste the URL from Kicko's "Add image" upload ]
-Placeholders this email needs: [ list them, from the editor's "Placeholders available" box ]`;
+Image URL to use, if any: [ paste the URL from Kicko's "Add an image" upload ]
+Placeholders this email needs: [ list them, from the buttons under the editor's Body box ]`;
 
 function SectionHead({ title, subtitle }: { title: string; subtitle: string }) {
   return (
@@ -127,10 +127,10 @@ export default function EmailTemplateGuide() {
         <SectionHead title="How the template system works" subtitle="Three things worth knowing before you open Canva." />
         <View style={styles.factRow}>
           <Fact label="Where you edit">
-            Settings → Email templates. Eight templates, one per event (booking confirmed, payout sent, etc.), with a live preview beside the editor.
+            Settings → Email templates. One template per event (booking confirmed, payout sent and so on), grouped by who receives it. The editor has a live preview: beside it on a computer, under the Preview tab on a phone.
           </Fact>
           <Fact label="What you fill in">
-            {'Each template has its own placeholders, like {{venueName}} or {{amount}} — shown right in the editor. Real data drops in when the email actually sends.'}
+            {'Each template has its own placeholders, like {{venueName}} or {{amount}}. In the editor they sit under the body as buttons: tap one to drop it in where your cursor is. Real details replace them when the email sends.'}
           </Fact>
           <Fact label="What's automatic">
             The logo banner, outer spacing, and "Kicko · Nairobi, Kenya" footer wrap around every email on their own. You only ever design what goes in between.
@@ -149,7 +149,7 @@ export default function EmailTemplateGuide() {
             steps={[
               'Design at 1200×400px in Canva (2× a 600px display width, so it stays sharp)',
               'Download → PNG',
-              "In the template editor, click Add image — it uploads and drops the tag in for you",
+              "In the editor, open Images and files → Add an image. It uploads and drops it in where your cursor is",
             ]}
           />
           <PathCard
@@ -159,7 +159,17 @@ export default function EmailTemplateGuide() {
             steps={[
               'Design and finish your layout in Canva as normal',
               "Don't export Canva's own HTML — see below for why",
-              'Feed the design + the prompt below to an AI, paste its output into the HTML box',
+              'Feed the design + the prompt below to an AI, paste its output into the Body box',
+            ]}
+          />
+          <PathCard
+            tag="Already have the files"
+            title="Upload a finished design"
+            desc="Best when someone has already built the email as an .html file with its images next to it."
+            steps={[
+              'In the editor, open Images and files → Upload a finished design',
+              'Pick the .html file and all of its images together',
+              'Kicko uploads the images, links them up, and switches off its own banner if the file is a full page. Check Preview, then Save',
             ]}
           />
         </View>
@@ -225,10 +235,10 @@ export default function EmailTemplateGuide() {
         <SectionHead title="Before you paste it in" subtitle="" />
         <View style={styles.checkList}>
           <CheckItem>No {'<html>'}, {'<head>'}, or {'<body>'} tags in what you're pasting — just the inner content</CheckItem>
-          <CheckItem>Every placeholder the "Placeholders available" box lists is used somewhere</CheckItem>
+          <CheckItem>Every placeholder shown under the Body box is used somewhere</CheckItem>
           <CheckItem>No placeholder was renamed or misspelled — they must match exactly</CheckItem>
           <CheckItem>Any image URL is the real one from Kicko's upload, not a placeholder</CheckItem>
-          <CheckItem>You've hit "Send me a test" and checked it lands looking right</CheckItem>
+          <CheckItem>You've used Send a test and checked it arrives looking right</CheckItem>
         </View>
       </View>
 
@@ -236,8 +246,8 @@ export default function EmailTemplateGuide() {
         <Text style={styles.bannerNoteText}>
           The logo banner at the top of every email is set centrally, once, for the whole platform — not per
           template. It's already live. If you want to replace it with a new version, that's a one-line code
-          change, not something to redo per template. Images you add via each template's own{' '}
-          <Text style={{ fontFamily: fonts.sansSemiBold }}>Add image</Text> button are separate — those are for
+          change, not something to redo per template. Images you add with each template's own{' '}
+          <Text style={{ fontFamily: fonts.sansSemiBold }}>Add an image</Text> are separate — those are for
           one specific email, like a one-off promo graphic.
         </Text>
       </View>
@@ -246,7 +256,7 @@ export default function EmailTemplateGuide() {
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, marginBottom: 4 },
+  title: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 32, color: colors.text, marginBottom: 4 },
   lede: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSoft, maxWidth: 720, lineHeight: 20, marginBottom: 32 },
 
   section: { marginBottom: 36, maxWidth: 900 },
@@ -255,7 +265,7 @@ const styles = StyleSheet.create({
 
   factRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   fact: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 16, flexGrow: 1, flexBasis: 220, maxWidth: 300 },
-  factLabel: { fontFamily: fonts.sansSemiBold, fontSize: 10, color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 6 },
+  factLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.accent, marginBottom: 6 },
   factBody: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.text, lineHeight: 18 },
 
   pathRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
@@ -263,7 +273,7 @@ const styles = StyleSheet.create({
   pathRecommended: { borderColor: colors.accent },
   pathTag: { alignSelf: 'flex-start', backgroundColor: colors.surface2, borderRadius: radius.pill, paddingVertical: 3, paddingHorizontal: 9, marginBottom: 12 },
   pathTagRecommended: { backgroundColor: colors.accent },
-  pathTagText: { fontFamily: fonts.sansBold, fontSize: 9.5, color: colors.textSoft, textTransform: 'uppercase', letterSpacing: 0.5 },
+  pathTagText: { fontFamily: fonts.sansSemiBold, fontSize: 11.5, color: colors.textSoft },
   pathTagTextRecommended: { color: colors.accentText },
   pathTitle: { fontFamily: fonts.serifMedium, fontSize: 16, color: colors.text, marginBottom: 6 },
   pathDesc: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, lineHeight: 18, marginBottom: 12 },
