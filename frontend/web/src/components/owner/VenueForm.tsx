@@ -66,6 +66,8 @@ export type VenueFormValue = {
   payoutType: PayoutType | null;
   payoutNumber: string;
   payoutAccountRef: string;
+  // Football only: players a side including the keeper (5, 7, 8-a-side…). null = not set.
+  playersPerSide: number | null;
 };
 
 const EMPTY: VenueFormValue = {
@@ -81,6 +83,7 @@ const EMPTY: VenueFormValue = {
   payoutType: null,
   payoutNumber: '',
   payoutAccountRef: '',
+  playersPerSide: null,
 };
 
 export function venueInputFromForm(form: VenueFormValue): VenueInput | null {
@@ -116,6 +119,7 @@ export function venueInputFromForm(form: VenueFormValue): VenueInput | null {
     payout_type: form.payoutType,
     payout_number: form.payoutType ? form.payoutNumber.trim() : null,
     payout_account_ref: form.payoutType === 'paybill' && form.payoutAccountRef.trim() ? form.payoutAccountRef.trim() : null,
+    players_per_side: form.sport === 'football' ? form.playersPerSide : null,
   };
 }
 
@@ -216,6 +220,17 @@ export function VenueForm({
           ))}
         </View>
       </Section>
+
+      {form.sport === 'football' && (
+        <Section title="Pitch size" sub="Players a side, keeper included. Decides how many can join a shared game here (plus subs).">
+          <View style={styles.chips}>
+            {[5, 6, 7, 8, 9, 11].map((n) => (
+              <Chip key={n} label={`${n}-a-side`} on={form.playersPerSide === n} onPress={() => set('playersPerSide', form.playersPerSide === n ? null : n)} />
+            ))}
+          </View>
+          {!form.playersPerSide && <Text style={styles.warn}>Not set, so Kicko uses 5-a-side.</Text>}
+        </Section>
+      )}
 
       <Section title="Prices & hours" sub="Per hour, in KES.">
         <View style={styles.pair}>

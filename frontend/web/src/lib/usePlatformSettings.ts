@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { settingsApi, PlatformSettings, ServiceFeeTier, RefundTier } from './settingsApi';
+import { settingsApi, PlatformSettings, ServiceFeeTier, RefundTier, SideLimit } from './settingsApi';
 
 // Shared by every /admin-dashboard/settings/* page that edits
 // platform_settings (fees, refunds, match windows) — each page mounts its
@@ -28,6 +28,8 @@ export type PlatformFormState = {
   setCodeEntryMin: (v: string) => void;
   holdMin: string;
   setHoldMin: (v: string) => void;
+  sideLimits: Record<string, SideLimit>;
+  setSideLimits: React.Dispatch<React.SetStateAction<Record<string, SideLimit>>>;
   saving: boolean;
   saved: boolean;
   error: string | null;
@@ -46,6 +48,7 @@ export function usePlatformSettings(): PlatformFormState {
   const [codeShowMin, setCodeShowMin] = useState('');
   const [codeEntryMin, setCodeEntryMin] = useState('');
   const [holdMin, setHoldMin] = useState('');
+  const [sideLimits, setSideLimits] = useState<Record<string, SideLimit>>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +68,7 @@ export function usePlatformSettings(): PlatformFormState {
         setCodeShowMin(String(settings.match_code_show_before_minutes));
         setCodeEntryMin(String(settings.match_code_entry_after_minutes));
         setHoldMin(String(settings.payout_hold_minutes));
+        setSideLimits(settings.sport_side_limits ?? {});
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Could not load platform settings.'));
   }, []);
@@ -85,6 +89,7 @@ export function usePlatformSettings(): PlatformFormState {
         match_code_show_before_minutes: Number(codeShowMin),
         match_code_entry_after_minutes: Number(codeEntryMin),
         payout_hold_minutes: Number(holdMin),
+        ...(Object.keys(sideLimits).length ? { sport_side_limits: sideLimits } : {}),
       });
       setSettings(updated);
       setSaved(true);
@@ -117,6 +122,8 @@ export function usePlatformSettings(): PlatformFormState {
     setCodeEntryMin,
     holdMin,
     setHoldMin,
+    sideLimits,
+    setSideLimits,
     saving,
     saved,
     error,

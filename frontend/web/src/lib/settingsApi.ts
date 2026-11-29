@@ -2,6 +2,7 @@ import { apiFetch } from '@kicko/shared';
 
 export type ServiceFeeTier = { max: number | null; fee: number };
 export type RefundTier = { min_hours: number; pct: number };
+export type SideLimit = { players: number; subs: number };
 
 export type PlatformSettings = {
   service_fee_tiers: ServiceFeeTier[];
@@ -14,6 +15,8 @@ export type PlatformSettings = {
   match_code_show_before_minutes: number;
   match_code_entry_after_minutes: number;
   payout_hold_minutes: number;
+  // Per sport: players on the field and subs a side may add (backend sideSize.service.ts).
+  sport_side_limits?: Record<string, SideLimit>;
   updated_at: string;
 };
 

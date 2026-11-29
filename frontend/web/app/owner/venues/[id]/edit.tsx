@@ -28,6 +28,7 @@ function formValueFromVenue(venue: Venue): VenueFormValue {
     payoutType: venue.payout_type,
     payoutNumber: venue.payout_number ?? '',
     payoutAccountRef: venue.payout_account_ref ?? '',
+    playersPerSide: venue.players_per_side ?? null,
   };
 }
 

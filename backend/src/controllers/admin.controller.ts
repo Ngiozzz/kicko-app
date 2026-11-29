@@ -2,6 +2,8 @@ import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { getLogs, type LogLevel } from "../services/logs.service.js";
 import { notify } from "../services/notifications.service.js";
+import { getPlatformSettings } from "../services/settings.service.js";
+import { sideCapacity } from "../services/sideSize.service.js";
 import { sendEmail, sendTemplatedEmail, renderEmailTemplate, SAMPLE_VARS, FALLBACK_TEMPLATES, FRONTEND_URL, SUPPORT_EMAIL_URL, wrapper, escapeHtml, type EmailTemplateKey } from "../services/email.service.js";
 
 // 'ceo' is a full admin-equivalent account — same access, distinct label.
@@ -603,12 +605,11 @@ export async function listAdminTransactions(req: Request, res: Response) {
 export async function listAdminSessions(req: Request, res: Response) {
   if (!requireAdmin(req, res)) return;
 
-  const { data: settings } = await supabase.from("platform_settings").select("session_max_per_side").eq("id", true).single();
-  const capacity = (settings?.session_max_per_side ?? 0) * 2;
+  const settings = await getPlatformSettings();
 
   const { data, error } = await supabase
     .from("match_sessions")
-    .select("id, phase, cancellation_reason, start_at, created_at, venue:venues(id, name), organizer:users(id, name), session_participants(id, status)")
+    .select("id, phase, kind, format, cancellation_reason, start_at, created_at, venue:venues(id, name, sport, players_per_side), organizer:users(id, name), session_participants(id, status)")
     .order("created_at", { ascending: false })
     .limit(200);
 
@@ -616,6 +617,7 @@ export async function listAdminSessions(req: Request, res: Response) {
 
   const sessions = (data ?? []).map((s) => {
     const { session_participants, ...rest } = s;
+    const capacity = sideCapacity(s as any, "home", settings) + sideCapacity(s as any, "away", settings);
     return { ...rest, filled: (session_participants ?? []).filter((p) => p.status === "accepted").length, capacity };
   });
 
@@ -802,14 +804,14 @@ export async function getAdminTransaction(req: Request, res: Response) {
 export async function getAdminSession(req: Request, res: Response) {
   if (!requireAdmin(req, res)) return;
 
-  const { data: session, error } = await supabase.from("match_sessions").select("*, venue:venues(id, name, location, sport, owner_id)").eq("id", req.params.id).maybeSingle();
+  const { data: session, error } = await supabase.from("match_sessions").select("*, venue:venues(id, name, location, sport, owner_id, players_per_side)").eq("id", req.params.id).maybeSingle();
   if (error) return res.status(500).json({ error: "Could not load this session." });
   if (!session) return res.status(404).json({ error: "Session not found." });
 
-  const [{ data: participants }, { data: bookings }, { data: settings }] = await Promise.all([
+  const [{ data: participants }, { data: bookings }, settings] = await Promise.all([
     supabase.from("session_participants").select("*").eq("session_id", session.id).order("joined_at", { ascending: true }),
     supabase.from("bookings").select("id, status, payment_status, subtotal, service_fee, total_amount, created_at, cancelled_at").eq("session_id", session.id),
-    supabase.from("platform_settings").select("session_max_per_side").eq("id", true).single(),
+    getPlatformSettings(),
   ]);
   const people = participants ?? [];
   const ids = people.map((p) => p.id);
@@ -822,8 +824,7 @@ export async function getAdminSession(req: Request, res: Response) {
     supabase.from("teams").select("id, name").in("id", [session.home_team_id, session.away_team_id].filter(Boolean) as string[]),
   ]);
 
-  const perSide = Number(settings?.session_max_per_side ?? 0);
-  const capacity = session.kind === "team" ? { home: perSide * 2, away: 0 } : { home: perSide, away: perSide };
+  const capacity = { home: sideCapacity(session, "home", settings), away: sideCapacity(session, "away", settings) };
 
   const userIds = new Set<string>([session.organizer_id, session.venue?.owner_id].filter(Boolean));
   for (const p of people) userIds.add(p.user_id);

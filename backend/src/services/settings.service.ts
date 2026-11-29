@@ -12,10 +12,12 @@ export type PlatformSettings = {
   match_code_show_before_minutes: number;
   match_code_entry_after_minutes: number;
   payout_hold_minutes: number;
+  // Per sport: players on the field + subs a side may add (sideSize.service.ts).
+  sport_side_limits?: Record<string, { players: number; subs: number }>;
 };
 
 export const SETTINGS_COLUMNS =
-  "service_fee_tiers, refund_tiers, walk_in_refund_pct, session_join_window_minutes, session_pay_window_minutes, session_decision_grace_minutes, session_max_per_side, match_code_show_before_minutes, match_code_entry_after_minutes, payout_hold_minutes, updated_at";
+  "service_fee_tiers, refund_tiers, walk_in_refund_pct, session_join_window_minutes, session_pay_window_minutes, session_decision_grace_minutes, session_max_per_side, match_code_show_before_minutes, match_code_entry_after_minutes, payout_hold_minutes, sport_side_limits, updated_at";
 
 const CACHE_MS = 30_000;
 let cached: { value: PlatformSettings; expiresAt: number } | null = null;

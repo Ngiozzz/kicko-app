@@ -3,6 +3,24 @@ import { colors, fonts } from '@kicko/shared';
 import { usePlatformSettings } from '../../../src/lib/usePlatformSettings';
 import { PanelCard, PanelLoading, SaveRow, TileGrid, StatTile, TileStat } from '../../../src/components/admin/settingsPanel';
 
+// Same defaults as the backend (sideSize.service.ts), shown until saved.
+const DEFAULTS: Record<string, { players: number; subs: number }> = {
+  football: { players: 5, subs: 5 },
+  basketball: { players: 5, subs: 3 },
+  volleyball: { players: 6, subs: 2 },
+  rugby: { players: 15, subs: 5 },
+  tennis: { players: 2, subs: 0 },
+  padel: { players: 2, subs: 0 },
+};
+const SPORTS = [
+  { key: 'football', label: 'Football' },
+  { key: 'basketball', label: 'Basketball' },
+  { key: 'volleyball', label: 'Volleyball' },
+  { key: 'rugby', label: 'Rugby' },
+  { key: 'tennis', label: 'Tennis' },
+  { key: 'padel', label: 'Padel' },
+];
+
 export default function AdminMatchWindows() {
   const {
     settings,
@@ -20,6 +38,8 @@ export default function AdminMatchWindows() {
     setCodeEntryMin,
     holdMin,
     setHoldMin,
+    sideLimits,
+    setSideLimits,
     saving,
     saved,
     error,
@@ -30,7 +50,7 @@ export default function AdminMatchWindows() {
     { title: 'Join window', value: joinMin, setValue: setJoinMin, unit: 'min', hint: 'How long invited players have to accept before the roster locks.' },
     { title: 'Pay window', value: payMin, setValue: setPayMin, unit: 'min', hint: 'How long everyone has to pay their share once the roster is set.' },
     { title: 'Decision grace', value: graceMin, setValue: setGraceMin, unit: 'min', hint: 'How long the organizer has to resplit, top up, or cancel a stalled session.' },
-    { title: 'Max per side', value: maxPerSide, setValue: setMaxPerSide, unit: 'players', hint: 'The most players either side of a match session can hold.' },
+    { title: 'Ceiling for any side', value: maxPerSide, setValue: setMaxPerSide, unit: 'people', hint: 'A safety limit above every sport. Each sport’s own size (below) applies first.' },
   ];
 
   const codeTiles = [
@@ -58,6 +78,30 @@ export default function AdminMatchWindows() {
 
           <SaveRow error={error} saved={saved} saving={saving} label="Save match windows" onPress={handleSave} />
         </PanelCard>
+      )}
+
+      {settings && (
+        <View style={styles.gap}>
+          <PanelCard
+            title="Players per side"
+            subtitle="How many people one side of a shared game can hold: players on the field (including the keeper) plus subs. A football venue's own size (5, 7, 8-a-side…) replaces the football number. Rugby uses 7, 15 or 6 for sevens, fifteens or touch."
+          >
+            <TileGrid>
+              {SPORTS.map(({ key, label }) => {
+                const limit = { ...DEFAULTS[key], ...(sideLimits[key] ?? {}) };
+                const set = (field: 'players' | 'subs', text: string) =>
+                  setSideLimits((all) => ({ ...DEFAULTS, ...all, [key]: { ...limit, [field]: Number(text.replace(/\D/g, '')) || 0 } }));
+                return (
+                  <StatTile key={key} title={`${label} · up to ${limit.players + limit.subs} a side`}>
+                    <TileStat subLabel="players" value={String(limit.players)} onChangeText={(t) => set('players', t)} unit="on field" />
+                    <TileStat subLabel="subs" value={String(limit.subs)} onChangeText={(t) => set('subs', t)} unit="extra" />
+                  </StatTile>
+                );
+              })}
+            </TileGrid>
+            <SaveRow error={error} saved={saved} saving={saving} label="Save players per side" onPress={handleSave} />
+          </PanelCard>
+        </View>
       )}
 
       {settings && (

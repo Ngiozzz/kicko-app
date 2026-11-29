@@ -30,6 +30,8 @@ export type Venue = {
   payout_type: PayoutType | null;
   payout_number: string | null;
   payout_account_ref: string | null;
+  // Football venues: 5, 7, 8-a-side… (keeper included). Sets the side size of shared games here.
+  players_per_side?: number | null;
 };
 
 export type VenueInput = {
@@ -45,6 +47,8 @@ export type VenueInput = {
   payout_type: PayoutType | null;
   payout_number: string | null;
   payout_account_ref: string | null;
+  // Football venues: 5, 7, 8-a-side… (keeper included). Sets the side size of shared games here.
+  players_per_side?: number | null;
 };
 
 export type VenueStats = { totalBookings: number; totalRevenue: number };
@@ -56,7 +60,7 @@ export type VenueStats = { totalBookings: number; totalRevenue: number };
 // public venue has fields it doesn't.
 export type PublicVenue = Omit<
   Venue,
-  'owner_id' | 'payout_type' | 'payout_number' | 'payout_account_ref' | 'status' | 'updated_at' | 'photo_assist_requested_at'
+  'owner_id' | 'payout_type' | 'payout_number' | 'payout_account_ref' | 'players_per_side' | 'status' | 'updated_at' | 'photo_assist_requested_at'
 >;
 
 // Owner-initiated: pay a flat KES 500 for admin to add photos to a venue

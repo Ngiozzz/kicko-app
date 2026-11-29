@@ -62,6 +62,14 @@ function validateVenueInput(body: Record<string, unknown>) {
     errors.payout_type = "Pick a payout type for this number.";
   }
 
+  // Football venues say their own format (5, 7, 11-a-side…); it sets how many
+  // players a side of a shared game can hold there (sideSize.service.ts).
+  if (body.players_per_side !== undefined && body.players_per_side !== null) {
+    if (typeof body.players_per_side !== "number" || !Number.isInteger(body.players_per_side) || body.players_per_side < 2 || body.players_per_side > 15) {
+      errors.players_per_side = "Players per side must be a whole number from 2 to 15.";
+    }
+  }
+
   return errors;
 }
 
@@ -184,7 +192,7 @@ export async function createVenue(req: Request, res: Response) {
   const errors = validateVenueInput(req.body);
   if (Object.keys(errors).length > 0) return res.status(400).json({ errors });
 
-  const { name, location, sport, price_peak, price_off_peak, opening_time, closing_time, amenities, photos, payout_type, payout_number, payout_account_ref } =
+  const { name, location, sport, price_peak, price_off_peak, opening_time, closing_time, amenities, photos, payout_type, payout_number, payout_account_ref, players_per_side } =
     req.body;
 
   const { data, error } = await supabase
@@ -204,6 +212,7 @@ export async function createVenue(req: Request, res: Response) {
       payout_type: payout_type ?? null,
       payout_number: payout_number ?? null,
       payout_account_ref: payout_account_ref ?? null,
+      ...(players_per_side !== undefined ? { players_per_side: players_per_side ?? null } : {}),
     })
     .select()
     .single();
@@ -253,7 +262,7 @@ export async function updateVenue(req: Request, res: Response) {
   const errors = validateVenueInput(req.body);
   if (Object.keys(errors).length > 0) return res.status(400).json({ errors });
 
-  const { name, location, sport, price_peak, price_off_peak, opening_time, closing_time, amenities, photos, payout_type, payout_number, payout_account_ref } =
+  const { name, location, sport, price_peak, price_off_peak, opening_time, closing_time, amenities, photos, payout_type, payout_number, payout_account_ref, players_per_side } =
     req.body;
 
   const { data, error } = await supabase
@@ -271,6 +280,7 @@ export async function updateVenue(req: Request, res: Response) {
       payout_type: payout_type ?? null,
       payout_number: payout_number ?? null,
       payout_account_ref: payout_account_ref ?? null,
+      ...(players_per_side !== undefined ? { players_per_side: players_per_side ?? null } : {}),
     })
     .eq("id", req.params.id)
     .eq("owner_id", req.user!.id)

@@ -52,9 +52,25 @@ export async function updateSettings(req: Request, res: Response) {
     matchCodeFields[key] = value;
   }
 
+  // Per-sport side sizes: optional in the body (older admin screens don't send it).
+  const extra: Record<string, unknown> = {};
+  if (req.body.sport_side_limits !== undefined) {
+    const limits = req.body.sport_side_limits;
+    const ok =
+      limits &&
+      typeof limits === "object" &&
+      !Array.isArray(limits) &&
+      Object.values(limits).every(
+        (l: any) => l && Number.isInteger(l.players) && l.players >= 1 && l.players <= 15 && Number.isInteger(l.subs) && l.subs >= 0 && l.subs <= 10,
+      );
+    if (!ok) return res.status(400).json({ error: "Each sport needs whole numbers: 1–15 players and 0–10 subs." });
+    extra.sport_side_limits = limits;
+  }
+
   const { data, error } = await supabase
     .from("platform_settings")
     .update({
+      ...extra,
       service_fee_tiers,
       refund_tiers,
       walk_in_refund_pct,

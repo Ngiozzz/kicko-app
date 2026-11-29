@@ -7,8 +7,9 @@ import { initiateStkPush } from "../services/stk.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { notify } from "../services/notifications.service.js";
 import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
+import { sideCapacity } from "../services/sideSize.service.js";
 
-const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status";
+const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status, players_per_side";
 const SESSION_SELECT = `*, venue:venues(${VENUE_COLUMNS}), organizer:users(name), home_team:teams!match_sessions_home_team_id_fkey(id, name), away_team:teams!match_sessions_away_team_id_fkey(id, name)`;
 // Two FKs into users once invited_by exists — must name the one we mean.
 const PARTICIPANT_SELECT = "*, user:users!session_participants_user_id_fkey(id, name, email, phone)";
@@ -86,11 +87,10 @@ function findCaptain(participants: any[], side: Side) {
 // The live per-person share and funding target for a session right now —
 // never stored, since it depends on current headcount (or, once a resplit
 // is active, current paid-headcount).
-// How many players a side can hold. A team game ('team') has no away side,
-// so its one side gets both sides' room.
-function sideCap(session: { kind?: string | null }, side: Side, settings: PlatformSettings): number {
-  if (session.kind === "team") return side === "home" ? settings.session_max_per_side * 2 : 0;
-  return settings.session_max_per_side;
+// How many players a side can hold: the sport's (or venue's, or rugby
+// format's) players plus subs. See services/sideSize.service.ts.
+function sideCap(session: any, side: Side, settings: PlatformSettings): number {
+  return sideCapacity(session, side, settings);
 }
 
 // Whether the caller may bring this team to a game: captain, or a member
