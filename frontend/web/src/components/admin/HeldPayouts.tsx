@@ -51,7 +51,7 @@ export function HeldPayouts() {
     <View>
       <Text style={styles.secTitle}>Payouts needing a decision</Text>
       {error && <Text style={styles.error}>{error}</Text>}
-      {payouts && payouts.length === 0 && <Text style={styles.empty}>Nothing on hold. Every checked-in game has paid out on its own.</Text>}
+      {payouts && payouts.length === 0 && <Text style={styles.empty}>Nothing on hold right now.</Text>}
 
       {payouts?.map((p) => {
         const game = p.session ?? p.booking;

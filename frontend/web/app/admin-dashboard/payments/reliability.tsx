@@ -1,90 +1,50 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
 
+// Admin → Payments → M-Pesa reliability. Nothing is measured yet: live STK
+// collections and B2C payouts are waiting on Safaricom (Daraja) approval, so
+// this page says so plainly instead of showing a grid of "—". The previous
+// version was hard-coded dashes with no data behind them.
+
+const PLANNED = [
+  { title: 'How many payment prompts succeed', sub: 'Paid, timed out, cancelled by the player, or no answer from Safaricom' },
+  { title: 'How long Safaricom takes to confirm', sub: 'Time from the prompt to the confirmation arriving' },
+  { title: 'By venue', sub: 'So a venue with a lot of failed payments stands out' },
+];
+
 export default function AdminReliability() {
   return (
-    <View>
-      <Text style={styles.title}>M-Pesa STK push reliability</Text>
-      <Text style={styles.subtitle}>How reliably players are able to pay via STK push. Trailing 7 days.</Text>
+    <View style={styles.page}>
+      <Text style={styles.title}>M-Pesa reliability</Text>
 
-      <Text style={styles.secTitle}>Push outcomes</Text>
-      <Text style={styles.secSub}>Of all STK pushes sent to players' phones</Text>
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Success rate</Text>
-          <Text style={styles.statValue}>—</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Timeout rate</Text>
-          <Text style={styles.statValue}>—</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Cancelled rate</Text>
-          <Text style={styles.statValue}>—</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>No callback</Text>
-          <Text style={styles.statValue}>—</Text>
-        </View>
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Not measured yet</Text>
+        <Text style={styles.text}>Live M-Pesa payments are waiting on Safaricom's approval, so there's nothing real to measure. Payments today go through the test confirmation instead.</Text>
       </View>
 
-      <Text style={styles.secTitle}>Callback lag</Text>
-      <Text style={styles.secSub}>Time between push accepted and Safaricom's callback landing</Text>
-      <View style={styles.statsRow}>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Average</Text>
-          <Text style={styles.statValue}>—</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>Median</Text>
-          <Text style={styles.statValue}>—</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statLabel}>P95</Text>
-          <Text style={styles.statValue}>—</Text>
-        </View>
-      </View>
-
-      <Text style={styles.secTitle}>By venue</Text>
-      <Text style={styles.secSub}>Push outcomes broken down per venue, trailing 7 days</Text>
-      <View style={styles.tablePanel}>
-        <View style={styles.tableHeadRow}>
-          {['Venue', 'Pushes sent', 'Success rate', 'Timeout rate', 'Avg callback lag'].map((c) => (
-            <Text key={c} style={styles.tableHeadCell}>
-              {c}
-            </Text>
-          ))}
-        </View>
-        <View style={styles.emptyRow}>
-          <Text style={styles.emptyText}>No STK push data yet.</Text>
-        </View>
+      <Text style={styles.secTitle}>What this page will show</Text>
+      <View style={styles.list}>
+        {PLANNED.map((p, i) => (
+          <View key={p.title} style={[styles.row, i < PLANNED.length - 1 && styles.rowSep]}>
+            <Text style={styles.rowTitle}>{p.title}</Text>
+            <Text style={styles.rowSub}>{p.sub}</Text>
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, marginBottom: 4 },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
-
-  secTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text, marginTop: 32, marginBottom: 2 },
-  secSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginBottom: 16 },
-
-  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
-  statCard: { flexGrow: 1, flexBasis: 160, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 18 },
-  statLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.textSoft, marginBottom: 10 },
-  statValue: { fontFamily: fonts.serif, fontSize: 24, color: colors.text },
-
-  tablePanel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 22 },
-  tableHeadRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 12, gap: 16 },
-  tableHeadCell: {
-    flex: 1,
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 11.5,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    color: colors.textSoft,
-  },
-  emptyRow: { paddingVertical: 30 },
-  emptyText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, textAlign: 'center' },
+  page: { width: '100%', maxWidth: 820 },
+  title: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.text, marginBottom: 14 },
+  card: { padding: 16, borderRadius: radius.lg, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, gap: 4 },
+  cardTitle: { fontFamily: fonts.serif, fontSize: 19, color: colors.text },
+  text: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, lineHeight: 20 },
+  secTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text, marginTop: 26, marginBottom: 10 },
+  list: { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  row: { paddingVertical: 12, paddingHorizontal: 14 },
+  rowSep: { borderBottomWidth: 1, borderColor: colors.border },
+  rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  rowSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1, lineHeight: 17 },
 });

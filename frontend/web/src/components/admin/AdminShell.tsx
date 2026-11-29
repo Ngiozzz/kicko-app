@@ -76,7 +76,7 @@ const BREADCRUMBS: Record<string, Crumb[]> = {
   '/admin-dashboard/payments/reliability': [
     { label: 'Dashboard', href: '/admin-dashboard' },
     { label: 'Payments', href: '/admin-dashboard/payments' },
-    { label: 'M-Pesa STK push reliability' },
+    { label: 'M-Pesa reliability' },
   ],
   '/admin-dashboard/payments/sessions': [
     { label: 'Dashboard', href: '/admin-dashboard' },

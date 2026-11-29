@@ -1,37 +1,44 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi } from '../../../src/lib/adminApi';
 import { Booking } from '../../../src/lib/bookingsApi';
+import { formatKenyaDate, localDate } from '../../../src/lib/slots';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 
-// Mirrors owner/payments.tsx's table exactly, just platform-wide via
-// adminApi.listTransactions() instead of one owner's bookingsApi.venue().
-type Filter = 'all' | 'attention' | 'payout' | 'refund';
-const TABS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'attention', label: 'Needs attention' },
-  { key: 'payout', label: 'Payouts' },
-  { key: 'refund', label: 'Refunds' },
-];
+// Admin → Payments → Transactions: every paid booking on Kicko, grouped by
+// month. Each line: venue, date, player; what the player paid and Kicko's
+// fee; where the owner's payout is. Search plus filter chips.
+// ?filter=attention (from the overview) opens "Needs attention".
+// Gone: the seven-column table.
 
-const COLUMNS = ['Venue', 'Date', 'Player', 'Amount', 'Service fee', 'Payout', 'Refund'];
+const KTZ = 'Africa/Nairobi';
+const kes = (n: number) => `KES ${Math.round(n).toLocaleString()}`;
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-KE', { timeZone: KTZ, weekday: 'short', day: 'numeric', month: 'short' });
+const PAGE = 30;
 
-function matchesFilter(b: Booking, filter: Filter) {
-  const payout = b.payouts?.[0];
-  const refund = b.refunds?.[0];
-  if (filter === 'all') return true;
-  if (filter === 'attention') return payout?.status === 'failed' || refund?.status === 'pending';
-  if (filter === 'payout') return Boolean(payout);
-  if (filter === 'refund') return Boolean(refund);
-  return true;
+type Filter = 'all' | 'attention' | 'waiting' | 'paid' | 'refund';
+type Tone = 'good' | 'warn' | 'bad' | 'muted';
+
+function payoutState(b: Booking): { key: Exclude<Filter, 'all'> | 'none'; label: string; tone: Tone } {
+  const p = b.payouts?.[0];
+  const refundPending = b.refunds?.some((r) => r.status === 'pending');
+  if (refundPending) return { key: 'attention', label: 'Refund waiting', tone: 'bad' };
+  if (p?.status === 'failed') return { key: 'attention', label: 'Payout failed', tone: 'bad' };
+  if (p?.status === 'held') return { key: 'attention', label: 'Payout on hold', tone: 'bad' };
+  if (b.refunds?.length) return { key: 'refund', label: 'Refunded', tone: 'muted' };
+  if (p?.status === 'paid') return { key: 'paid', label: 'Paid out', tone: 'good' };
+  if (p?.status === 'cancelled') return { key: 'refund', label: 'Refunded', tone: 'muted' };
+  if (p) return { key: 'waiting', label: 'Waiting to pay out', tone: 'warn' };
+  return { key: 'none', label: b.payment_status === 'unpaid' ? 'Not paid' : 'No payout', tone: 'muted' };
 }
 
 export default function AdminTransactions() {
-  const { filter: filterParam } = useLocalSearchParams<{ filter?: string }>();
-  const initial = (['all', 'attention', 'payout', 'refund'] as const).includes(filterParam as Filter) ? (filterParam as Filter) : 'all';
-  const [filter, setFilter] = useState<Filter>(initial);
+  const { filter: param } = useLocalSearchParams<{ filter?: string }>();
+  const [filter, setFilter] = useState<Filter>(param === 'attention' ? 'attention' : 'all');
+  const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE);
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,92 +54,124 @@ export default function AdminTransactions() {
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+    }, [load]),
   );
 
-  const filtered = bookings?.filter((b) => matchesFilter(b, filter)) ?? [];
+  const all = [...(bookings ?? [])].sort((a, b) => b.start_at.localeCompare(a.start_at)).map((b) => ({ b, s: payoutState(b) }));
+  const count = (f: Filter) => (f === 'all' ? all.length : all.filter((x) => x.s.key === f).length);
+  const q = query.trim().toLowerCase();
+  const visible = all.filter((x) => (filter === 'all' || x.s.key === filter) && (!q || [x.b.venue?.name, x.b.player?.name, x.b.player?.email].some((v) => v?.toLowerCase().includes(q))));
+  const page = visible.slice(0, shown);
+  const months: { key: string; items: typeof page }[] = [];
+  for (const x of page) {
+    const key = localDate(new Date(x.b.start_at)).slice(0, 7);
+    const last = months[months.length - 1];
+    if (last && last.key === key) last.items.push(x);
+    else months.push({ key, items: [x] });
+  }
+
+  const FILTERS: [Filter, string][] = [
+    ['all', 'All'],
+    ['attention', 'Needs attention'],
+    ['waiting', 'Waiting to pay out'],
+    ['paid', 'Paid out'],
+    ['refund', 'Refunds'],
+  ];
 
   return (
-    <View>
-      <View style={styles.headRow}>
-        <View>
-          <Text style={styles.title}>Transactions</Text>
-          <Text style={styles.subtitle}>Every booking payment, payout, and refund — platform-wide.</Text>
-        </View>
-        <View style={styles.tabs}>
-          {TABS.map((tab) => (
-            <Pressable key={tab.key} onPress={() => setFilter(tab.key)} style={[styles.tab, filter === tab.key && styles.tabActive]}>
-              <Text style={[styles.tabText, filter === tab.key && styles.tabTextActive]}>{tab.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+    <View style={styles.page}>
+      <Text style={styles.title}>Transactions</Text>
+      <Text style={styles.subtitle}>The player pays the slot price plus Kicko's fee. The owner gets the slot price after the game.</Text>
 
-      <View style={styles.tablePanel}>
-        <View style={styles.tableHeadRow}>
-          {COLUMNS.map((c) => (
-            <Text key={c} style={styles.tableHeadCell}>
-              {c}
-            </Text>
-          ))}
-        </View>
-
-        {bookings === null && !error && (
-          <View style={styles.loadingRow}>
-            <KickoLoader inline />
-          </View>
-        )}
-        {error && <Text style={styles.error}>{error}</Text>}
-        {bookings && filtered.length === 0 && (
-          <View style={styles.emptyRow}>
-            <Text style={styles.emptyText}>No transactions match this filter.</Text>
-          </View>
-        )}
-
-        {filtered.map((b) => {
-          const payout = b.payouts?.[0];
-          const refund = b.refunds?.[0];
+      <TextInput value={query} onChangeText={(v) => (setQuery(v), setShown(PAGE))} placeholder="Search venue or player" placeholderTextColor={colors.textSoft} style={styles.search} autoCapitalize="none" />
+      <View style={styles.chips}>
+        {FILTERS.map(([key, label]) => {
+          const on = filter === key;
+          const n = bookings ? count(key) : 0;
           return (
-            <View key={b.id} style={styles.tableRow}>
-              <Text style={styles.cell}>{b.venue.name}</Text>
-              <Text style={styles.cell}>{new Date(b.start_at).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short' })}</Text>
-              <Text style={styles.cell}>{b.player?.name ?? '—'}</Text>
-              <Text style={styles.cell}>KES {b.total_amount.toLocaleString()}</Text>
-              <Text style={styles.cell}>KES {b.service_fee.toLocaleString()}</Text>
-              <Text style={[styles.cell, payout?.status === 'failed' && styles.cellBad, payout?.status === 'paid' && styles.cellGood]}>
-                {payout ? `KES ${payout.amount.toLocaleString()} · ${payout.status}` : '—'}
+            <Pressable key={key} onPress={() => (setFilter(key), setShown(PAGE))} style={[styles.chip, on && styles.chipOn]}>
+              <Text style={[styles.chipText, on && styles.chipTextOn]}>
+                {label} <Text style={[styles.chipCount, key === 'attention' && n > 0 && styles.red]}>{bookings ? n : ''}</Text>
               </Text>
-              <Text style={[styles.cell, refund && styles.cellBad]}>{refund ? `KES ${refund.amount.toLocaleString()} · ${refund.pct}%` : '—'}</Text>
-            </View>
+            </Pressable>
           );
         })}
       </View>
+
+      {error && <Text style={styles.error}>{error}</Text>}
+      {bookings === null && !error ? (
+        <View style={styles.loading}>
+          <KickoLoader inline />
+        </View>
+      ) : visible.length === 0 ? (
+        <Text style={styles.empty}>{q ? `Nothing matches "${query.trim()}".` : filter === 'attention' ? 'Nothing needs attention.' : 'No transactions here yet.'}</Text>
+      ) : (
+        months.map((m) => (
+          <View key={m.key} style={styles.month}>
+            <Text style={styles.monthTitle}>{formatKenyaDate(`${m.key}-15`, { month: 'long', year: 'numeric' })}</Text>
+            <View style={styles.list}>
+              {m.items.map(({ b, s }, i) => (
+                <View key={b.id} style={[styles.row, i < m.items.length - 1 && styles.rowSep]}>
+                  <View style={styles.rowMain}>
+                    <Text style={styles.rowTitle} numberOfLines={1}>
+                      {b.venue?.name ?? 'Venue'}
+                    </Text>
+                    <Text style={styles.rowSub} numberOfLines={1}>
+                      {dateOf(b.start_at)} · {b.is_walk_in ? 'Walk-in' : (b.player?.name ?? 'Player')}
+                    </Text>
+                    <Text style={styles.rowSub}>
+                      Owner {kes(b.subtotal)} · Kicko fee {kes(b.service_fee)}
+                    </Text>
+                  </View>
+                  <View style={styles.side}>
+                    <Text style={styles.amount}>{kes(b.total_amount)}</Text>
+                    <Text style={[styles.pill, s.tone === 'good' ? styles.pillGood : s.tone === 'warn' ? styles.pillWarn : s.tone === 'bad' ? styles.pillBad : styles.pillMuted]}>{s.label}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        ))
+      )}
+      {visible.length > shown && (
+        <Pressable onPress={() => setShown((n) => n + PAGE)} style={styles.more}>
+          <Text style={styles.moreText}>Show more ({visible.length - shown} left)</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16, marginBottom: 8 },
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, marginBottom: 4 },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, maxWidth: 480 },
-
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tab: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  tabActive: { backgroundColor: colors.accent, borderColor: 'transparent' },
-  tabText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
-  tabTextActive: { color: colors.accentText },
-
-  tablePanel: { marginTop: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 22 },
-  tableHeadRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingBottom: 12, gap: 16 },
-  tableHeadCell: { flex: 1, fontFamily: fonts.sansSemiBold, fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.5, color: colors.textSoft },
-
-  tableRow: { flexDirection: 'row', gap: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
-  cell: { flex: 1, fontFamily: fonts.sans, fontSize: 13, color: colors.text },
-  cellGood: { color: colors.accent },
-  cellBad: { color: colors.danger },
-
-  loadingRow: { paddingVertical: 30, alignItems: 'center' },
-  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, paddingVertical: 20 },
-  emptyRow: { paddingVertical: 30 },
-  emptyText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, textAlign: 'center' },
+  page: { width: '100%', maxWidth: 820 },
+  loading: { paddingVertical: 40, alignItems: 'center' },
+  error: { fontFamily: fonts.sans, fontSize: 13, color: colors.danger, marginBottom: 10 },
+  empty: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, paddingVertical: 20 },
+  red: { color: colors.danger, fontFamily: fonts.sansBold },
+  title: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.text },
+  subtitle: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, marginTop: 2, marginBottom: 14, lineHeight: 18 },
+  search: { fontFamily: fonts.sans, fontSize: 14, color: colors.text, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 16, marginBottom: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  chip: { paddingVertical: 7, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  chipText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.textSoft },
+  chipTextOn: { color: colors.text, fontFamily: fonts.sansSemiBold },
+  chipCount: { fontFamily: fonts.sans, color: colors.textSoft },
+  month: { marginTop: 16, gap: 8 },
+  monthTitle: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.textSoft },
+  list: { borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  rowSep: { borderBottomWidth: 1, borderColor: colors.border },
+  rowMain: { flex: 1, minWidth: 0 },
+  rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
+  rowSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1 },
+  side: { alignItems: 'flex-end', gap: 5 },
+  amount: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.text },
+  pill: { fontFamily: fonts.sansSemiBold, fontSize: 11, paddingVertical: 3, paddingHorizontal: 8, borderRadius: radius.pill, overflow: 'hidden' },
+  pillGood: { backgroundColor: colors.accentSoft, color: colors.text },
+  pillWarn: { backgroundColor: colors.accent, color: colors.accentText },
+  pillBad: { backgroundColor: colors.danger, color: '#fff' },
+  pillMuted: { backgroundColor: colors.surface2, color: colors.textSoft },
+  more: { alignSelf: 'center', marginTop: 14, paddingVertical: 10, paddingHorizontal: 18, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border },
+  moreText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
 });
