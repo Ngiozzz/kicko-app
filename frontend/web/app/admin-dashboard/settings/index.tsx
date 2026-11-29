@@ -1,80 +1,96 @@
-import { Link } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Link, useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
+import { settingsApi, PlatformSettings } from '../../../src/lib/settingsApi';
 
-function NavCard({ title, description, href }: { title: string; description: string; href: string }) {
-  return (
-    <Link href={href} asChild>
-      <Pressable style={styles.navCard}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.navCardTitle}>{title}</Text>
-          <Text style={styles.navCardDesc}>{description}</Text>
-        </View>
-        <Text style={styles.navCardArrow}>→</Text>
-      </Pressable>
-    </Link>
-  );
+// Admin → Settings: grouped list, each line showing what's set right now so
+// you can check the rules without opening every page.
+// Gone: the six big link cards with arrows.
+
+const kes = (n: number) => `KES ${Math.round(n).toLocaleString()}`;
+
+function summaries(s: PlatformSettings | null) {
+  if (!s) return { fees: 'Fee added to each booking', refunds: 'How much players get back', windows: 'Timings for shared games and match codes' };
+  const fees = s.service_fee_tiers.map((t) => t.fee);
+  const refunds = [...s.refund_tiers].sort((a, b) => b.min_hours - a.min_hours);
+  return {
+    fees: `${s.service_fee_tiers.length} ${s.service_fee_tiers.length === 1 ? 'tier' : 'tiers'} · ${kes(Math.min(...fees))}–${kes(Math.max(...fees))} per booking`,
+    refunds: refunds.length ? `${refunds.map((r) => `${r.pct}% from ${r.min_hours}h`).join(', ')} · walk-ins ${s.walk_in_refund_pct}%` : `Walk-ins ${s.walk_in_refund_pct}%`,
+    windows: `Join ${s.session_join_window_minutes} min · pay ${s.session_pay_window_minutes} min · ${s.session_max_per_side} a side`,
+  };
 }
 
 export default function AdminSettings() {
+  const [settings, setSettings] = useState<PlatformSettings | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      settingsApi
+        .get()
+        .then(({ settings }) => setSettings(settings))
+        .catch(() => {});
+    }, []),
+  );
+
+  const sum = summaries(settings);
+  const GROUPS: { title: string; sub?: string; items: { href: string; title: string; sub: string }[] }[] = [
+    { title: 'Your account', items: [{ href: '/admin-dashboard/settings/role', title: 'Profile', sub: 'Name, phone, password, sign out of all devices' }] },
+    {
+      title: 'Rules for the whole platform',
+      sub: 'Changes apply to everyone straight away.',
+      items: [
+        { href: '/admin-dashboard/settings/fees', title: 'Service fees', sub: sum.fees },
+        { href: '/admin-dashboard/settings/refunds', title: 'Cancellation refunds', sub: sum.refunds },
+        { href: '/admin-dashboard/settings/windows', title: 'Match windows', sub: sum.windows },
+      ],
+    },
+    {
+      title: 'Communication and system',
+      items: [
+        { href: '/admin-dashboard/settings/emails', title: 'Email templates', sub: 'What every automatic email says' },
+        { href: '/admin-dashboard/settings/logs', title: 'Server logs', sub: 'Recent errors and warnings' },
+      ],
+    },
+  ];
+
   return (
-    <View>
+    <View style={styles.page}>
       <Text style={styles.title}>Settings</Text>
-      <Text style={styles.subtitle}>Your account, plus the payment and match-session rules that govern the whole platform.</Text>
-
-      <Text style={styles.secTitle}>Go to</Text>
-
-      <NavCard title="Profile" description="Your admin profile — name, phone, and appearance." href="/admin-dashboard/settings/role" />
-      <NavCard
-        title="Service fees"
-        description="The flat fee added on top of a booking's subtotal, tiered by price bracket."
-        href="/admin-dashboard/settings/fees"
-      />
-      <NavCard
-        title="Cancellation refunds"
-        description="Refund percentage by hours-to-kickoff at cancellation, plus the walk-in refund rate."
-        href="/admin-dashboard/settings/refunds"
-      />
-      <NavCard
-        title="Match windows"
-        description="How long each phase of a shared match session stays open, and how big a side can get."
-        href="/admin-dashboard/settings/windows"
-      />
-      <NavCard
-        title="Email templates"
-        description="The subject and body of every automatic email Kicko sends — booking, payout, venue, and review notices."
-        href="/admin-dashboard/settings/emails"
-      />
-      <NavCard
-        title="Server logs"
-        description="Recent backend activity, with errors and warnings flagged so problems are easy to spot."
-        href="/admin-dashboard/settings/logs"
-      />
+      {GROUPS.map((g) => (
+        <View key={g.title} style={styles.group}>
+          <Text style={styles.groupTitle}>{g.title}</Text>
+          {g.sub ? <Text style={styles.groupSub}>{g.sub}</Text> : null}
+          <View style={styles.list}>
+            {g.items.map((it, i) => (
+              <Link key={it.href} href={it.href as any} asChild>
+                <Pressable style={StyleSheet.flatten([styles.row, i < g.items.length - 1 && styles.sep])}>
+                  <View style={styles.main}>
+                    <Text style={styles.rowTitle}>{it.title}</Text>
+                    <Text style={styles.rowSub}>{it.sub}</Text>
+                  </View>
+                  <Text style={styles.chev}>›</Text>
+                </Pressable>
+              </Link>
+            ))}
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontFamily: fonts.serif, fontSize: 26, color: colors.text, marginBottom: 4 },
-  subtitle: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft, maxWidth: 640 },
-
-  secTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text, marginTop: 36, marginBottom: 16 },
-
-  navCard: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    paddingVertical: 20,
-    paddingHorizontal: 22,
-    marginBottom: 14,
-    gap: 16,
-    maxWidth: 820,
-  },
-  navCardTitle: { fontFamily: fonts.serifMedium, fontSize: 15, color: colors.text, marginBottom: 4 },
-  navCardDesc: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, lineHeight: 18 },
-  navCardArrow: { color: colors.accent, fontSize: 20, flexShrink: 0 },
+  page: { width: '100%', maxWidth: 760 },
+  title: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, color: colors.text },
+  group: { marginTop: 22, gap: 6 },
+  groupTitle: { fontFamily: fonts.serifMedium, fontSize: 18, color: colors.text },
+  groupSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft },
+  list: { marginTop: 4, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14 },
+  sep: { borderBottomWidth: 1, borderColor: colors.border },
+  main: { flex: 1, minWidth: 0 },
+  rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14.5, color: colors.text },
+  rowSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 2, lineHeight: 17 },
+  chev: { fontSize: 18, color: colors.textSoft },
 });

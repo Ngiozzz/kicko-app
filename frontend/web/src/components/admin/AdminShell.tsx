@@ -109,6 +109,11 @@ const BREADCRUMBS: Record<string, Crumb[]> = {
     { label: 'Settings', href: '/admin-dashboard/settings' },
     { label: 'Email templates' },
   ],
+  '/admin-dashboard/settings/logs': [
+    { label: 'Dashboard', href: '/admin-dashboard' },
+    { label: 'Settings', href: '/admin-dashboard/settings' },
+    { label: 'Server logs' },
+  ],
   '/admin-dashboard/settings/emails/guide': [
     { label: 'Dashboard', href: '/admin-dashboard' },
     { label: 'Settings', href: '/admin-dashboard/settings' },
