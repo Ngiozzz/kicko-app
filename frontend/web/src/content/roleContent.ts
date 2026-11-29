@@ -1,7 +1,7 @@
 export type Role = 'player' | 'owner' | 'manager';
 
 export type Cta =
-  | { text: string; href: '/sign-up' | '/sign-in' | '/venues' | '/demo' }
+  | { text: string; href: '/sign-up' | '/sign-in' | '/venues' }
   // Opens outside the site (e.g. a WhatsApp share), in a new tab.
   | { text: string; external: string }
   | { text: string; comingSoon: true };
@@ -83,7 +83,7 @@ export const roleContent: Record<Role, RoleData> = {
     eyebrow: 'Now onboarding early venues',
     headlineLines: ['Your venue.', 'Fully booked.', 'Zero spreadsheets.'],
     sub: 'List your venue, set your own slots and pricing, and manage bookings and payouts from one dashboard.',
-    primary: { text: 'See the owner dashboard', href: '/demo' },
+    primary: { text: 'See the owner dashboard', href: '/sign-in' },
     secondary: { text: 'List your venue', href: '/sign-up' },
     stepsTitle: 'How it works for owners',
     steps: [

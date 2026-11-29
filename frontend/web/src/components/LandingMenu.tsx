@@ -41,7 +41,7 @@ function itemsFor(role: Role): Item[] {
   const browse: Item = { key: 'browse', title: 'Browse venues', sub: 'See which slots are free near you', href: '/venues', Icon: SearchIcon };
   if (role === 'owner') {
     return [
-      { key: 'demo', title: 'See the owner dashboard', sub: 'Click around a sample venue', href: '/demo', Icon: HomeIcon },
+      { key: 'dashboard', title: 'See the owner dashboard', sub: 'Sign in to manage your venues', href: withRole('/sign-in', 'owner'), Icon: HomeIcon },
       { key: 'list', title: 'List your venue', sub: 'Free to list. You keep the full slot price', href: withRole('/sign-up', 'owner'), Icon: VenuesIcon },
       browse,
     ];

@@ -1,9 +1,8 @@
-import { ReactNode, useEffect } from 'react';
+import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Link } from 'expo-router';
 import { colors, fonts } from '@kicko/shared';
 import { LogoMark } from './Logo';
-import { exitDemo } from '../lib/demo';
 import { Sport, SportIcon } from './SportIcon';
 
 const NARROW_BREAKPOINT = 880;
@@ -86,8 +85,6 @@ export function AuthLayout({
   const { width } = useWindowDimensions();
   const narrow = width < NARROW_BREAKPOINT;
 
-  // Signing in or up always leaves the owner demo (see lib/demo.ts).
-  useEffect(() => exitDemo(), []);
 
   return (
     <View style={[styles.root, narrow && styles.rootNarrow]}>

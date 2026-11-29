@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, ScrollView, Pressable, useWindowDimensions } from 'react-native';
 import { Link, useLocalSearchParams } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
@@ -10,7 +10,6 @@ import { SportIcon, Sport } from '../src/components/SportIcon';
 import { Role, roleContent } from '../src/content/roleContent';
 import { useFade } from '../src/lib/useFade';
 import { withRole } from '../src/lib/withRole';
-import { exitDemo } from '../src/lib/demo';
 
 const NARROW = 900;
 
@@ -126,8 +125,6 @@ export default function Landing() {
   const data = roleContent[activeRole];
   const fade = useFade(activeRole);
 
-  // Coming home ends the owner demo (see src/lib/demo.ts).
-  useEffect(() => exitDemo(), []);
 
   function handleSelectRole(role: Role) {
     setActiveRole(role);
