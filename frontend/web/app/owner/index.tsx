@@ -315,15 +315,18 @@ export default function OwnerHome() {
             ) : (
               <View style={styles.list}>
                 {managers.map((m) => (
-                  <View key={m.id} style={styles.listRow}>
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>{(m.name?.trim()[0] ?? '?').toUpperCase()}</Text>
-                    </View>
-                    <View style={styles.listMain}>
-                      <Text style={styles.listTitle}>{m.name}</Text>
-                      <Text style={styles.listSub}>{m.venue?.name ?? 'No venue yet'}</Text>
-                    </View>
-                  </View>
+                  <Link key={m.id} href={`/owner/managers/${m.id}` as any} asChild>
+                    <Pressable style={styles.listRow}>
+                      <View style={styles.avatar}>
+                        <Text style={styles.avatarText}>{(m.name?.trim()[0] ?? '?').toUpperCase()}</Text>
+                      </View>
+                      <View style={styles.listMain}>
+                        <Text style={styles.listTitle}>{m.name}</Text>
+                        <Text style={styles.listSub}>{m.suspended ? 'Suspended' : (m.venue?.name ?? 'No venue yet')}</Text>
+                      </View>
+                      <Text style={styles.chev}>›</Text>
+                    </Pressable>
+                  </Link>
                 ))}
               </View>
             )}

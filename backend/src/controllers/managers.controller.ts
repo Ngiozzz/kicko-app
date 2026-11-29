@@ -107,3 +107,109 @@ export async function deleteManager(req: Request, res: Response) {
   if (error) return res.status(500).json({ error: "Could not remove this manager." });
   res.status(204).send();
 }
+
+/** The caller's own manager with this id, or null (after sending 404). */
+async function ownManager(req: Request, res: Response): Promise<{ id: string; phone: string | null } | null> {
+  const { data } = await supabase.from("users").select("id, owner_id, phone").eq("id", req.params.id).eq("role", "manager").maybeSingle();
+  if (!data || data.owner_id !== req.user!.id) {
+    res.status(404).json({ error: "Manager not found." });
+    return null;
+  }
+  return { id: data.id, phone: data.phone };
+}
+
+/**
+ * One manager's profile for their owner: details, when they last signed in,
+ * and the games they've checked in with a match code (payouts.code_entered_by).
+ */
+export async function getManager(req: Request, res: Response) {
+  if (!requireOwner(req, res)) return;
+  if (!(await ownManager(req, res))) return;
+
+  const { data: manager, error } = await supabase.from("users").select(MANAGER_COLUMNS).eq("id", req.params.id).single();
+  if (error || !manager) return res.status(500).json({ error: "Could not load this manager." });
+
+  const { data: auth } = await supabase.auth.admin.getUserById(req.params.id);
+
+  // Activity is a nice-to-have: if the embed ever fails, still show the profile.
+  const { data: checkins, count } = await supabase
+    .from("payouts")
+    .select("id, amount, code_entered_at, venue:venues(name), booking:bookings(start_at, end_at)", { count: "exact" })
+    .eq("code_entered_by", req.params.id)
+    .order("code_entered_at", { ascending: false })
+    .limit(10);
+
+  res.status(200).json({
+    manager,
+    last_sign_in_at: auth?.user?.last_sign_in_at ?? null,
+    checkins: checkins ?? [],
+    checkin_count: count ?? 0,
+  });
+}
+
+/**
+ * Edits a manager: name, phone (which is also how they sign in), email,
+ * venue, or suspended. Only the fields sent are changed.
+ */
+export async function updateManager(req: Request, res: Response) {
+  if (!requireOwner(req, res)) return;
+  const current = await ownManager(req, res);
+  if (!current) return;
+
+  const { name, phone, email, venue_id, suspended } = req.body ?? {};
+  const patch: Record<string, unknown> = {};
+
+  if (name !== undefined) {
+    if (typeof name !== "string" || !name.trim()) return res.status(400).json({ error: "Name can't be empty." });
+    patch.name = name.trim();
+  }
+  if (email !== undefined) {
+    if (email !== null && email !== "" && (typeof email !== "string" || !/^\S+@\S+\.\S+$/.test(email))) return res.status(400).json({ error: "That email doesn't look right." });
+    patch.email = email ? String(email).trim() : null;
+  }
+  if (venue_id !== undefined) {
+    if (typeof venue_id !== "string" || !venue_id) return res.status(400).json({ error: "Pick a venue." });
+    const { data: venue } = await supabase.from("venues").select("id").eq("id", venue_id).eq("owner_id", req.user!.id).maybeSingle();
+    if (!venue) return res.status(404).json({ error: "Venue not found." });
+    patch.venue_id = venue_id;
+  }
+  if (suspended !== undefined) {
+    if (typeof suspended !== "boolean") return res.status(400).json({ error: "Invalid status." });
+    patch.suspended = suspended;
+  }
+  if (phone !== undefined) {
+    if (typeof phone !== "string" || !/^\+?[0-9]{7,15}$/.test(phone.trim())) return res.status(400).json({ error: "A valid phone number is required." });
+    if (phone.trim() !== current.phone) {
+      // Their sign-in address is derived from the phone number, so it moves with it.
+      const { error: authError } = await supabase.auth.admin.updateUserById(current.id, { email: managerPhoneToEmail(phone.trim()), email_confirm: true });
+      if (authError) {
+        const message = /already been registered|already exists/i.test(authError.message) ? "Another account already uses this phone number." : "Could not change the phone number.";
+        return res.status(400).json({ error: message });
+      }
+      patch.phone = phone.trim();
+    }
+  }
+
+  if (Object.keys(patch).length === 0) return res.status(400).json({ error: "Nothing to change." });
+
+  const { data, error } = await supabase.from("users").update(patch).eq("id", current.id).select(MANAGER_COLUMNS).single();
+  if (error || !data) return res.status(500).json({ error: "Could not save these changes." });
+  res.status(200).json({ manager: data });
+}
+
+/**
+ * Sets a new temporary password for a manager who's forgotten theirs. The
+ * owner relays it themselves, same as when they first added the manager.
+ */
+export async function resetManagerPassword(req: Request, res: Response) {
+  if (!requireOwner(req, res)) return;
+  const current = await ownManager(req, res);
+  if (!current) return;
+
+  const { password } = req.body ?? {};
+  if (typeof password !== "string" || password.length < 8) return res.status(400).json({ error: "Password must be at least 8 characters." });
+
+  const { error } = await supabase.auth.admin.updateUserById(current.id, { password });
+  if (error) return res.status(500).json({ error: "Could not reset the password." });
+  res.status(204).send();
+}
