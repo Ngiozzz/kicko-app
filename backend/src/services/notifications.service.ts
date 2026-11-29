@@ -1,4 +1,5 @@
 import { supabase } from "../config/supabase.js";
+import { sendPush } from "./push.service.js";
 
 export type NotificationType =
   | "booking_confirmed"
@@ -24,7 +25,8 @@ export type NotificationType =
   | "match_code_ready"
   | "game_checked_in"
   | "payout_held"
-  | "game_refunded";
+  | "game_refunded"
+  | "game_reminder";
 
 /**
  * Inserts one notification row. Called directly from whatever controller
@@ -35,6 +37,9 @@ export type NotificationType =
  * Deliberately swallows its own errors: a notification failing to save
  * should never fail the request that triggered it (a confirmed payment
  * must still succeed even if the notification insert has a hiccup).
+ *
+ * Every notification also goes out as a web push to the user's subscribed
+ * devices, so nothing in the bell is missed while Kicko is closed.
  */
 export async function notify(params: { userId: string; type: NotificationType; title: string; body?: string; link?: string }): Promise<void> {
   const { error } = await supabase.from("notifications").insert({
@@ -45,4 +50,6 @@ export async function notify(params: { userId: string; type: NotificationType; t
     link: params.link ?? null,
   });
   if (error) console.error("notify insert error:", error);
+  // Not awaited: the request that caused this shouldn't wait on Google/Apple. sendPush never throws.
+  void sendPush(params.userId, { title: params.title, body: params.body, link: params.link, tag: params.type });
 }

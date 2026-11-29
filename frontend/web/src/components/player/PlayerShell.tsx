@@ -4,6 +4,7 @@ import { Link, router, usePathname } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { LogoMark } from '../Logo';
 import { supabase } from '@kicko/shared';
+import { unlinkPushDevice } from '../../lib/push';
 import { BookingsIcon, GamesIcon, HomeIcon, ManagersIcon, OpenSessionsIcon, SearchIcon, SettingsIcon, SidebarToggleIcon, TournamentIcon } from '../owner/icons';
 import { TeamSwitcher } from './TeamSwitcher';
 import { ModeSlider, PlayMode } from './ModeSlider';
@@ -240,6 +241,7 @@ function PlayerShellInner({
   }
 
   async function handleSignOut() {
+    await unlinkPushDevice();
     await supabase.auth.signOut();
     router.replace('/sign-in?role=player');
   }

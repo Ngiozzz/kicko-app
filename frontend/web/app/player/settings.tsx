@@ -6,6 +6,66 @@ import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { getSportContent } from '../../src/content/sportContent';
 import { isDarkMode, setDarkMode } from '../../src/lib/theme';
 import { KickoLoader } from '../../src/components/KickoLoader';
+import { disablePush, enablePush, getPushState, isIOS, PushState, sendTestPush } from '../../src/lib/push';
+
+const PUSH_SUB: Record<PushState, string> = {
+  on: 'Game reminders and booking updates pop up on this device, even with Kicko closed.',
+  off: 'Get a reminder on this device an hour before kick-off.',
+  denied: 'Blocked by your browser. Allow notifications for kicko-app.co.ke in your browser’s site settings, then reload.',
+  'needs-install': 'On iPhone: tap Share, then “Add to Home Screen”. Open Kicko from there and turn this on.',
+  unsupported: 'This browser can’t show notifications. Try Chrome, Edge or Firefox.',
+};
+
+/** The real push switch — per device, since each phone/browser subscribes on its own. */
+function PushRow() {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') getPushState().then(setState);
+  }, []);
+
+  async function toggle(next: boolean) {
+    setBusy(true);
+    setNote(null);
+    try {
+      setState(next ? await enablePush() : await disablePush());
+    } catch {
+      setNote('Couldn’t change notifications. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function test() {
+    setNote(null);
+    try {
+      const n = await sendTestPush();
+      setNote(n > 0 ? 'Test sent. It should pop up in a few seconds.' : 'Couldn’t reach this device. Try turning notifications off and on again.');
+    } catch {
+      setNote('Couldn’t send a test. Please try again.');
+    }
+  }
+
+  if (!state) return null;
+  const canToggle = state === 'on' || state === 'off';
+  return (
+    <View style={styles.toggleRow}>
+      <View style={styles.toggleText}>
+        <Text style={styles.toggleTitle}>{isIOS() ? 'Notifications on this iPhone' : 'Notifications on this device'}</Text>
+        <Text style={styles.toggleSub}>{PUSH_SUB[state]}</Text>
+        {state === 'on' && (
+          <Pressable onPress={test} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
+            <Text style={styles.testLink}>Send a test</Text>
+          </Pressable>
+        )}
+        {note && <Text style={styles.pushNote}>{note}</Text>}
+      </View>
+      {canToggle && <Switch value={state === 'on'} disabled={busy} onValueChange={toggle} trackColor={{ true: colors.accent, false: colors.border }} />}
+    </View>
+  );
+}
 import { SignOutEverywhere } from '../../src/components/SignOutEverywhere';
 
 type Account = { name: string; email: string; phone: string | null; sport: string | null; position: string | null };
@@ -187,6 +247,7 @@ export default function PlayerSettings() {
       )}
 
       <SettingsCard title="Notifications">
+        <PushRow />
         <ToggleRow
           title="Booking confirmations"
           sub="Get notified when a booking is confirmed"
@@ -251,6 +312,9 @@ const styles = StyleSheet.create({
 
   outlineBtnSm: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 16 },
   outlineBtnSmText: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.text },
+
+  testLink: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.accent },
+  pushNote: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 6 },
 
   error: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.danger, marginBottom: 8 },
   saved: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.good, marginBottom: 8 },

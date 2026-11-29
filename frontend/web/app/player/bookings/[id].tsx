@@ -8,6 +8,7 @@ import { getSportContent } from '../../../src/content/sportContent';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { MatchCodeCard } from '../../../src/components/player/MatchCodeCard';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { PushPrompt } from '../../../src/components/player/PushPrompt';
 
 function statusBadge(b: Booking): { label: string; tone: 'good' | 'warn' | 'bad' } {
   if (b.status === 'cancelled') return { label: `Cancelled${b.refund_pct ? ` · ${b.refund_pct}% refunded` : ''}`, tone: 'bad' };
@@ -187,6 +188,12 @@ export default function BookingDetail() {
           {new Date(booking.start_at).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })} –{' '}
           {new Date(booking.end_at).toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: 'numeric', minute: '2-digit' })}
         </Text>
+
+        {(booking.status === 'confirmed' || booking.status === 'pending_payment') && new Date(booking.start_at).getTime() > Date.now() && (
+          <View style={{ marginTop: 16 }}>
+            <PushPrompt />
+          </View>
+        )}
 
         {booking.status === 'cancelled' && (
           <View style={styles.reasonBox}>

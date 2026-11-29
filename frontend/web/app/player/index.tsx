@@ -11,6 +11,7 @@ import type { Venue } from '../../src/lib/venuesApi';
 import { formatKenyaDate, freeHours, kenyaToday, localDate } from '../../src/lib/slots';
 import { hhmm, useNow } from '../../src/components/TimePicker';
 import { KickoLoader } from '../../src/components/KickoLoader';
+import { PushPrompt } from '../../src/components/player/PushPrompt';
 
 // Player Home, built around "what's my next game?" (review P1):
 //   1. a greeting (no second "Home" title under the top bar)
@@ -235,6 +236,7 @@ export default function PlayerHome() {
         </View>
       ) : (
         <>
+          {nextGame && <PushPrompt />}
           {nextGame ? <NextGame game={nextGame} now={now} /> : <NoGame />}
           {moreUpcoming > 0 && (
             <Link href="/player/bookings" style={styles.moreLink}>
