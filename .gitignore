@@ -44,3 +44,7 @@ frontend/web/public/sitemap.xml
 # generated native folders
 /ios
 /android
+
+# Private files kept locally, never committed
+legal/
+docs/Screenshot*.png
