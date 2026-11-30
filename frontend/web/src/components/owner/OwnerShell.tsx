@@ -1,4 +1,5 @@
 import { ReactElement, ReactNode, useState } from 'react';
+import { unlinkPushDevice } from '../../lib/push';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, router, usePathname } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
@@ -136,6 +137,7 @@ function OwnerShellInner({
   const isMobile = useIsMobile();
 
   async function handleSignOut() {
+    await unlinkPushDevice(); // a shared phone stops getting this person's alerts
     await supabase.auth.signOut();
     router.replace('/sign-in?role=owner');
   }

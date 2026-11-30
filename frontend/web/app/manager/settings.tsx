@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { PushRow } from '../../src/components/PushRow';
+import { unlinkPushDevice } from '../../src/lib/push';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { apiFetch, colors, fonts, radius, supabase } from '@kicko/shared';
@@ -86,6 +88,7 @@ export default function ManagerSettings() {
   }
 
   async function signOut() {
+    await unlinkPushDevice();
     await supabase.auth.signOut();
     router.replace('/sign-in?role=manager');
   }
@@ -167,6 +170,10 @@ export default function ManagerSettings() {
         )}
         {!pwOpen && pwMsg && <Text style={[styles.msg, styles.msgPad, pwMsg.bad && styles.msgBad]}>{pwMsg.text}</Text>}
         <SignOutEverywhere signInHref="/sign-in?role=manager" />
+      </Section>
+
+      <Section title="Notifications" sub="Per device: turn it on on each phone or computer you use.">
+        <PushRow role="manager" last />
       </Section>
 
       <Section title="Appearance">

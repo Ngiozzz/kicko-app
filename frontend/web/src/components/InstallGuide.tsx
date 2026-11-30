@@ -88,7 +88,9 @@ export function InstallGuide({ role, content }: { role: Role; content: HelpRole 
   }
 
   const lastStep =
-    role === 'player' ? 'Open Kicko from the new icon, then go to Settings → Notifications and turn on game reminders.' : 'Open Kicko from the new icon and sign in. Your dashboard is now one tap away.';
+    role === 'player'
+      ? 'Open Kicko from the new icon, then go to Settings → Notifications and turn on game reminders.'
+      : 'Open Kicko from the new icon, then go to Settings → Notifications and switch on booking alerts.';
 
   return (
     <View style={styles.card}>
@@ -154,9 +156,7 @@ export function InstallGuide({ role, content }: { role: Role; content: HelpRole 
                   </Text>,
                   'Scroll down and tap “Add to Home Screen”. Not there? Tap “Edit Actions” at the bottom of the list and add it.',
                   'Keep the name “Kicko” and tap Add.',
-                  role === 'player'
-                    ? 'Open Kicko from the new icon and sign in again: on iPhone, the app keeps its own sign-in, separate from Safari. Then go to Settings → Notifications and turn on game reminders.'
-                    : 'Open Kicko from the new icon and sign in again: on iPhone, the app keeps its own sign-in, separate from Safari.',
+                  `Open Kicko from the new icon and sign in again: on iPhone, the app keeps its own sign-in, separate from Safari. Then go to Settings → Notifications and turn on ${role === 'player' ? 'game reminders' : 'booking alerts'}.`,
                 ]}
               />
               <Text style={styles.note}>

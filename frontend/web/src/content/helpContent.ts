@@ -85,9 +85,10 @@ export const helpContent: Record<Role, HelpRole> = {
     tab: 'Owners',
     intro: 'Listing your venue, setting prices, checking games in, and getting paid.',
     installWhy: [
+      { title: 'Know the moment you’re booked', body: 'New bookings, payouts and reviews pop up on your phone, even with Kicko closed.' },
       { title: 'Your dashboard, one tap away', body: 'Today’s bookings, payments and venues open straight from your home screen, full screen, like any other app.' },
       { title: 'Ready at the gate', body: 'Players hand you a match code when they arrive. With Kicko installed it takes seconds to enter, even while you’re busy.' },
-      { title: 'Works on Android and iPhone', body: 'Nothing to download from an app store: Kicko installs straight from your browser in a few seconds.' },
+      { title: 'On iPhone, it’s the only way to get alerts', body: 'Apple only lets websites send notifications once they’re added to the Home Screen.' },
     ],
     topics: [
       {
@@ -104,6 +105,7 @@ export const helpContent: Record<Role, HelpRole> = {
         faqs: [
           { q: 'How do peak and off-peak prices work?', a: 'You set two hourly prices for each venue: one for your busy (peak) hours and one for the rest. Players see the right price for the hours they pick.' },
           { q: 'Where do I see my bookings?', a: 'Under Bookings: who’s playing, when, at which venue, and whether they’ve paid.' },
+          { q: 'How do I get told about new bookings?', a: 'Install Kicko (see above), open it from your home screen, then go to Settings → Notifications and switch it on. Do it on each phone you use. Your managers can turn it on for themselves too.' },
           { q: 'What happens when a player cancels?', a: 'The slot opens up again for others to book. How much the player gets back depends on how early they cancelled.' },
         ],
       },
@@ -130,6 +132,7 @@ export const helpContent: Record<Role, HelpRole> = {
     tab: 'Managers',
     intro: 'Running the venue day to day: today’s games and checking players in.',
     installWhy: [
+      { title: 'Know the moment a slot is booked', body: 'New bookings for your venue pop up on your phone, even with Kicko closed.' },
       { title: 'Today’s games, one tap away', body: 'Open the bookings list straight from your home screen, full screen, like any other app.' },
       { title: 'Check players in fast', body: 'Players give you a 6-digit match code when they arrive. With Kicko installed, entering it takes seconds.' },
       { title: 'Works on Android and iPhone', body: 'Nothing to download from an app store: Kicko installs straight from your browser in a few seconds.' },
@@ -154,6 +157,7 @@ export const helpContent: Record<Role, HelpRole> = {
         title: 'Your access',
         faqs: [
           { q: 'What can I see?', a: 'Every booking for your venue: who’s playing and when. Payments, payouts and venue settings stay with your owner.' },
+          { q: 'How do I get told about new bookings?', a: 'Install Kicko (see above), open it from your home screen, then go to Settings → Notifications and switch it on.' },
           { q: 'I forgot my password.', a: 'Ask your venue owner: they set up your account. If you still can’t get in, email us.' },
         ],
       },

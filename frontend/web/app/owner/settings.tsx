@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { PushRow } from '../../src/components/PushRow';
+import { unlinkPushDevice } from '../../src/lib/push';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { apiFetch, colors, fonts, radius, supabase } from '@kicko/shared';
@@ -106,6 +108,7 @@ export default function OwnerSettings() {
   }
 
   async function signOut() {
+    await unlinkPushDevice();
     await supabase.auth.signOut();
     router.replace('/sign-in?role=owner');
   }
@@ -212,6 +215,10 @@ export default function OwnerSettings() {
             <Text style={styles.emailSub}>{e.sub}</Text>
           </View>
         ))}
+      </Section>
+
+      <Section title="Notifications" sub="Per device: turn it on on each phone or computer you use.">
+        <PushRow role="owner" last />
       </Section>
 
       {/* Appearance */}
