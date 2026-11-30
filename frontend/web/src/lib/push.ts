@@ -12,6 +12,8 @@ import { apiFetch } from '@kicko/shared';
 
 export type PushState = 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on';
 
+export const NO_PUSH_SERVICE = 'This phone can’t receive notifications from websites. We’ll text your game reminders instead.';
+
 const isBrowser = typeof window !== 'undefined' && typeof navigator !== 'undefined';
 
 export function isIOS(): boolean {
@@ -81,7 +83,7 @@ export async function enablePush(): Promise<PushState> {
       return await fn();
     } catch (err) {
       const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
-      throw new Error(`${what}${detail}`);
+      throw new Error(`${what}${detail}. Please try again.`);
     }
   };
 
@@ -94,9 +96,18 @@ export async function enablePush(): Promise<PushState> {
     const { publicKey } = await step('Kicko’s server isn’t ready for notifications yet', () =>
       apiFetch<{ publicKey: string }>('/api/notifications/push/key'),
     );
-    sub = await step('This browser refused to subscribe', () =>
-      reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(publicKey) as BufferSource }),
-    );
+    try {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(publicKey) as BufferSource });
+    } catch (err) {
+      // "Registration failed - push service error" (AbortError): the phone has
+      // no push service to hand out an address — Android without Google Play
+      // Services (China-ROM Xiaomi, Huawei, Honor). Retrying never helps;
+      // the reminder job texts players with no subscription instead.
+      if (err instanceof Error && (err.name === 'AbortError' || /push service/i.test(err.message))) {
+        throw new Error(NO_PUSH_SERVICE);
+      }
+      throw new Error(`This browser refused to subscribe${err instanceof Error && err.message ? ` (${err.message})` : ''}. Please try again.`);
+    }
   }
   await step('Couldn’t save this device', () =>
     apiFetch<null>('/api/notifications/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub!.toJSON() }) }),

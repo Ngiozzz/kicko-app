@@ -55,7 +55,7 @@ export function PushPrompt() {
       setState(next);
       if (next === 'off') setError('Notifications weren’t allowed. You can turn them on any time in Settings.');
     } catch (err) {
-      setError(err instanceof Error && err.message ? `${err.message}. Please try again.` : 'Couldn’t turn on notifications. Please try again.');
+      setError(err instanceof Error && err.message ? err.message : 'Couldn’t turn on notifications. Please try again.');
     } finally {
       setBusy(false);
     }
