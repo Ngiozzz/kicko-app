@@ -9,11 +9,17 @@
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="theme-color" content="#F7F4EF" />
+    <!-- Kicko has its own light/dark theme: stop the Dark Reader extension recolouring it (incl. this loading screen, before the app adds the same tag). -->
+    <meta name="darkreader-lock" />
     <script>
-      // Phone top bar (clock, battery) matches the saved light/dark theme from
-      // the very first paint, before the app loads. Keep in sync with src/lib/theme.ts.
+      // The saved light/dark choice applies from the very first paint, before
+      // the app has downloaded: phone top bar (theme-color), page background
+      // and the loading screen below. Keep in sync with src/lib/theme.ts.
       try {
-        if (localStorage.getItem('kicko-theme') === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1E2126');
+        if (localStorage.getItem('kicko-theme') === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1E2126');
+        }
       } catch (e) {}
     </script>
     <meta name="mobile-web-app-capable" content="yes" />
@@ -47,6 +53,65 @@
         margin-right: env(safe-area-inset-right, 0px);
       }
     </style>
+    <style id="kicko-boot-style">
+      /* Loading screen shown while the app downloads: a plain-HTML copy of
+         <KickoLoader /> (src/components/KickoLoader.tsx), which takes over
+         seamlessly once the app starts (React replaces #root's contents).
+         Colours mirror the --bg/--text tokens in src/lib/theme.ts. */
+      html { background: #F7F4EF; }
+      html.dark { background: #1E2126; }
+      #kicko-boot {
+        --bg: #F7F4EF; --text: #1E2126; --soft: #5A5F66; --accent: #C08A3E;
+        --accent-soft: rgba(192,138,62,0.14); --border: rgba(30,33,38,0.17);
+        flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 28px; padding: 24px; background: var(--bg); color: var(--text);
+        font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      html.dark #kicko-boot {
+        --bg: #1E2126; --text: #F3EFE6; --soft: #9B9E9F; --accent: #D9A857;
+        --accent-soft: rgba(217,168,87,0.16); --border: rgba(255,255,255,0.10);
+      }
+      #kicko-boot .brand { display: flex; align-items: center; gap: 9px; }
+      #kicko-boot .word { font-family: Georgia, serif; font-size: 30px; letter-spacing: -0.5px; }
+      #kicko-boot .word b { font-weight: inherit; color: var(--accent); }
+      #kicko-boot .pitch {
+        position: relative; width: 328px; max-width: 100%; height: 150px; box-sizing: border-box;
+        border: 1.5px solid var(--accent-soft); border-radius: 16px; overflow: hidden;
+        display: flex; align-items: center; justify-content: center;
+      }
+      #kicko-boot .pitch::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px; margin-left: -0.75px; background: var(--accent-soft); }
+      #kicko-boot .pitch::after { content: ''; position: absolute; top: 39px; left: 50%; margin-left: -36px; width: 72px; height: 72px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--accent-soft); }
+      #kicko-boot .wave { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 16px; padding-top: 6px; }
+      #kicko-boot .ball { width: 32px; display: flex; flex-direction: column; align-items: center; }
+      #kicko-boot .lift { height: 50px; display: flex; align-items: flex-end; }
+      #kicko-boot .icon { position: relative; width: 32px; height: 32px; transform-origin: bottom; animation: kb-bounce 1.8s cubic-bezier(.3,.6,.3,1) infinite; }
+      #kicko-boot .icon svg { position: absolute; inset: 0; width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      #kicko-boot .icon .soft { color: var(--soft); }
+      #kicko-boot .icon .glow { color: var(--accent); opacity: 0; animation: kb-glow 1.8s ease-in-out infinite; }
+      #kicko-boot .shadow { width: 23px; height: 4.5px; margin-top: 4px; border-radius: 32px; background: #000; opacity: .3; animation: kb-shadow 1.8s cubic-bezier(.3,.6,.3,1) infinite; }
+      #kicko-boot .status { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+      #kicko-boot .line { font-size: 14.5px; font-weight: 500; color: var(--soft); min-height: 20px; }
+      #kicko-boot .track { width: 120px; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+      #kicko-boot .sweep { width: 48px; height: 3px; border-radius: 2px; background: var(--accent); animation: kb-sweep 1.3s cubic-bezier(.6,0,.4,1) infinite; }
+      #kicko-boot .b2 .icon, #kicko-boot .b2 .glow, #kicko-boot .b2 .shadow { animation-delay: .11s; }
+      #kicko-boot .b3 .icon, #kicko-boot .b3 .glow, #kicko-boot .b3 .shadow { animation-delay: .22s; }
+      #kicko-boot .b4 .icon, #kicko-boot .b4 .glow, #kicko-boot .b4 .shadow { animation-delay: .33s; }
+      #kicko-boot .b5 .icon, #kicko-boot .b5 .glow, #kicko-boot .b5 .shadow { animation-delay: .44s; }
+      #kicko-boot .b6 .icon, #kicko-boot .b6 .glow, #kicko-boot .b6 .shadow { animation-delay: .55s; }
+      @keyframes kb-bounce {
+        0%, 30%, 100% { transform: none; }
+        12% { transform: translateY(-18px) rotate(-10deg); }
+        24% { transform: scale(1.12, .88); }
+      }
+      @keyframes kb-glow { 0%, 34%, 100% { opacity: 0; } 12% { opacity: 1; } }
+      @keyframes kb-shadow {
+        0%, 30%, 100% { transform: none; opacity: .3; }
+        12% { transform: scaleX(.45); opacity: .1; }
+        24% { transform: scaleX(1.15); opacity: .38; }
+      }
+      @keyframes kb-sweep { from { transform: translateX(-56px); } to { transform: translateX(160px); } }
+      @media (prefers-reduced-motion: reduce) { #kicko-boot * { animation: none !important; } }
+    </style>
   </head>
 
   <body>
@@ -55,6 +120,25 @@
       You need to enable JavaScript to run this app.
     </noscript>
     <!-- The root element for your Expo app. -->
-    <div id="root"></div>
+    <div id="root">
+      <div id="kicko-boot" role="progressbar" aria-label="Loading Kicko">
+        <div class="brand">
+          <svg width="26" height="26" viewBox="175 150 260 260" fill="none" stroke="var(--accent)" stroke-width="18" stroke-linejoin="round"><circle cx="305" cy="280" r="120"/><polygon points="305,168 397,224 397,336 305,392 213,336 213,224"/><circle cx="305" cy="280" r="42"/></svg>
+          <span class="word">Kick<b>o</b></span>
+        </div>
+        <div class="pitch"><div class="wave">
+          <div class="ball b1"><div class="lift"><div class="icon"><svg class="soft" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon fill="currentColor" points="12.00 8.70 15.14 10.98 13.94 14.67 10.06 14.67 8.86 10.98"/><path d="M12.00 8.70 L12.00 3.00"/><path d="M15.14 10.98 L20.56 9.22"/><path d="M13.94 14.67 L17.29 19.28"/><path d="M10.06 14.67 L6.71 19.28"/><path d="M8.86 10.98 L3.44 9.22"/></svg><svg class="glow" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon fill="currentColor" points="12.00 8.70 15.14 10.98 13.94 14.67 10.06 14.67 8.86 10.98"/><path d="M12.00 8.70 L12.00 3.00"/><path d="M15.14 10.98 L20.56 9.22"/><path d="M13.94 14.67 L17.29 19.28"/><path d="M10.06 14.67 L6.71 19.28"/><path d="M8.86 10.98 L3.44 9.22"/></svg></div></div><div class="shadow"></div></div>
+          <div class="ball b2"><div class="lift"><div class="icon"><svg class="soft" viewBox="0 0 24 24"><circle cx="14.5" cy="10" r="6.2"/><path d="M10.1 14.4 7.6 16.9"/><rect x="3.1" y="17.3" width="5.6" height="2.8" rx="1.4" transform="rotate(-45 5.9 18.7)"/><g fill="currentColor" stroke="none"><circle cx="12.2" cy="7.6" r=".75"/><circle cx="15.2" cy="7.2" r=".75"/><circle cx="17.2" cy="9.6" r=".75"/><circle cx="13.3" cy="10.4" r=".75"/><circle cx="16.2" cy="12.4" r=".75"/><circle cx="13.8" cy="13.4" r=".75"/></g></svg><svg class="glow" viewBox="0 0 24 24"><circle cx="14.5" cy="10" r="6.2"/><path d="M10.1 14.4 7.6 16.9"/><rect x="3.1" y="17.3" width="5.6" height="2.8" rx="1.4" transform="rotate(-45 5.9 18.7)"/><g fill="currentColor" stroke="none"><circle cx="12.2" cy="7.6" r=".75"/><circle cx="15.2" cy="7.2" r=".75"/><circle cx="17.2" cy="9.6" r=".75"/><circle cx="13.3" cy="10.4" r=".75"/><circle cx="16.2" cy="12.4" r=".75"/><circle cx="13.8" cy="13.4" r=".75"/></g></svg></div></div><div class="shadow"></div></div>
+          <div class="ball b3"><div class="lift"><div class="icon"><svg class="soft" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.64 5.64c2.9 3.4 2.9 9.3 0 12.72"/><path d="M18.36 5.64c-2.9 3.4-2.9 9.3 0 12.72"/></svg><svg class="glow" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.64 5.64c2.9 3.4 2.9 9.3 0 12.72"/><path d="M18.36 5.64c-2.9 3.4-2.9 9.3 0 12.72"/></svg></div></div><div class="shadow"></div></div>
+          <div class="ball b4"><div class="lift"><div class="icon"><svg class="soft" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><path d="M5.64 5.64c2.7 3.3 2.7 9.4 0 12.72"/><path d="M18.36 5.64c-2.7 3.3-2.7 9.4 0 12.72"/></svg><svg class="glow" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M3 12h18"/><path d="M5.64 5.64c2.7 3.3 2.7 9.4 0 12.72"/><path d="M18.36 5.64c-2.7 3.3-2.7 9.4 0 12.72"/></svg></div></div><div class="shadow"></div></div>
+          <div class="ball b5"><div class="lift"><div class="icon"><svg class="soft" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.6" ry="5.4" transform="rotate(-45 12 12)"/><path d="M9.2 14.8 14.8 9.2"/><path d="M9.75 12.55 l1.7 1.7"/><path d="M11.15 11.15 l1.7 1.7"/><path d="M12.55 9.75 l1.7 1.7"/></svg><svg class="glow" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.6" ry="5.4" transform="rotate(-45 12 12)"/><path d="M9.2 14.8 14.8 9.2"/><path d="M9.75 12.55 l1.7 1.7"/><path d="M11.15 11.15 l1.7 1.7"/><path d="M12.55 9.75 l1.7 1.7"/></svg></div></div><div class="shadow"></div></div>
+          <div class="ball b6"><div class="lift"><div class="icon"><svg class="soft" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12c0-4.4-1.6-7.3-4-8.3"/><path d="M12 12c3.8-2.2 7.1-2.1 8.9-.6"/><path d="M12 12c-3.8 2.2-5.5 5-5.3 7.8"/><path d="M8 3.7c3.6 2.3 6.8 2.6 9.3 1"/></svg><svg class="glow" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12c0-4.4-1.6-7.3-4-8.3"/><path d="M12 12c3.8-2.2 7.1-2.1 8.9-.6"/><path d="M12 12c-3.8 2.2-5.5 5-5.3 7.8"/><path d="M8 3.7c3.6 2.3 6.8 2.6 9.3 1"/></svg></div></div><div class="shadow"></div></div>
+        </div></div>
+        <div class="status">
+          <div class="line">Warming up…</div>
+          <div class="track"><div class="sweep"></div></div>
+        </div>
+      </div>
+    </div>
   </body>
 </html>
