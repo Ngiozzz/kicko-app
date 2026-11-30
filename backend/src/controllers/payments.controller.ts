@@ -85,22 +85,22 @@ export async function confirmPayment(req: Request, res: Response) {
       .eq("venue_id", booking.venue_id)
       .eq("role", "manager");
     const { data: owner } = await supabase.from("users").select("email").eq("id", booking.venue.owner_id).maybeSingle();
-    const recipients = [{ id: booking.venue.owner_id, email: owner?.email }, ...(staff ?? []).map((s) => ({ id: s.id, email: s.email }))];
+    const recipients = [{ id: booking.venue.owner_id, email: owner?.email, base: "/owner" }, ...(staff ?? []).map((s) => ({ id: s.id, email: s.email, base: "/manager" }))];
     for (const recipient of recipients) {
       await notify({
         userId: recipient.id,
         type: "new_booking",
         title: "New booking",
         body: `${booking.venue.name} · ${when} · KES ${booking.subtotal.toLocaleString()}`,
-        link: `/owner/bookings`,
+        link: `${recipient.base}/bookings`,
       });
       if (recipient.email) {
         await sendTemplatedEmail("new_booking", recipient.email, {
           venueName: booking.venue.name,
           when,
           amount: `KES ${booking.subtotal.toLocaleString()}`,
-          dashboardUrl: `${FRONTEND_URL}/owner/payments`,
-          manageNotificationsUrl: `${FRONTEND_URL}/owner/settings`,
+          dashboardUrl: `${FRONTEND_URL}${recipient.base === "/owner" ? "/owner/payments" : "/manager/bookings"}`,
+          manageNotificationsUrl: `${FRONTEND_URL}${recipient.base}/settings`,
         });
       }
     }

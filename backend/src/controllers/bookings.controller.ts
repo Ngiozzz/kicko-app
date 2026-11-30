@@ -150,15 +150,15 @@ export async function recomputeSplitBookingFunding(bookingId: string) {
 
   const { data: staff } = await supabase.from("users").select("id, email").eq("venue_id", updated.venue_id).eq("role", "manager");
   const { data: owner } = await supabase.from("users").select("email").eq("id", updated.venue.owner_id).maybeSingle();
-  for (const recipient of [{ id: updated.venue.owner_id, email: owner?.email }, ...(staff ?? []).map((s) => ({ id: s.id, email: s.email }))]) {
-    await notify({ userId: recipient.id, type: "new_booking", title: "New booking", body: `${updated.venue.name} · ${when} · KES ${updated.subtotal.toLocaleString()}`, link: `/owner/bookings` });
+  for (const recipient of [{ id: updated.venue.owner_id, email: owner?.email, base: "/owner" }, ...(staff ?? []).map((s) => ({ id: s.id, email: s.email, base: "/manager" }))]) {
+    await notify({ userId: recipient.id, type: "new_booking", title: "New booking", body: `${updated.venue.name} · ${when} · KES ${updated.subtotal.toLocaleString()}`, link: `${recipient.base}/bookings` });
     if (recipient.email) {
       await sendTemplatedEmail("new_booking", recipient.email, {
         venueName: updated.venue.name,
         when,
         amount: `KES ${updated.subtotal.toLocaleString()}`,
-        dashboardUrl: `${FRONTEND_URL}/owner/payments`,
-        manageNotificationsUrl: `${FRONTEND_URL}/owner/settings`,
+        dashboardUrl: `${FRONTEND_URL}${recipient.base === "/owner" ? "/owner/payments" : "/manager/bookings"}`,
+        manageNotificationsUrl: `${FRONTEND_URL}${recipient.base}/settings`,
       });
     }
   }
