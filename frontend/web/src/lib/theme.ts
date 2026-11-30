@@ -44,6 +44,11 @@ function applyColorScheme(dark: boolean) {
     document.head.appendChild(meta);
   }
   meta.setAttribute('content', dark ? 'dark' : 'light');
+
+  // The phone's own top bar (clock, battery) takes its colour from
+  // theme-color — keep it matching the page, or an installed Kicko in dark
+  // mode gets a bright cream strip above it. Values = --bg above.
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#1E2126' : '#F7F4EF'));
 }
 
 export function injectThemeVars() {
