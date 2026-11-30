@@ -311,8 +311,13 @@ function PlayerShellInner({
                 </View>
               </Pressable>
             </Link>
-            <Text style={styles.footLinkStatic}>Help Center</Text>
-            <Text style={styles.footLinkStatic}>Documentation</Text>
+            <Link href="/help?role=player" asChild>
+              <Pressable>
+                <View style={styles.footLink}>
+                  <Text style={styles.footLinkText}>Help Center</Text>
+                </View>
+              </Pressable>
+            </Link>
           </View>
         )}
       </View>
@@ -359,7 +364,7 @@ function PlayerShellInner({
                 userName={userName}
                 avatarUrl={avatarUrl}
                 roleLabel="Player"
-                items={[{ label: 'Settings', href: '/player/settings' }, { label: 'Help Center' }, { label: 'Documentation' }]}
+                items={[{ label: 'Settings', href: '/player/settings' }, { label: 'Help Center', href: '/help?role=player' }]}
                 onSignOut={handleSignOut}
               />
             ) : (

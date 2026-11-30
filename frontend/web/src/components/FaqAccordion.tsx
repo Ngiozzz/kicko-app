@@ -5,8 +5,9 @@ import { RoleFaq } from '../content/roleContent';
 
 const TRANSITION = { transitionProperty: 'all', transitionDuration: '160ms', transitionTimingFunction: 'ease' } as const;
 
-export function FaqAccordion({ faqs }: { faqs: RoleFaq[] }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
+/** `firstOpen`: open the first answer to start with (the landing page does; the Help Center's many sections don't). */
+export function FaqAccordion({ faqs, firstOpen = true }: { faqs: RoleFaq[]; firstOpen?: boolean }) {
+  const [openIndex, setOpenIndex] = useState<number | null>(firstOpen ? 0 : null);
 
   return (
     <View style={styles.list}>

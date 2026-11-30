@@ -292,8 +292,13 @@ function AdminShellInner({
         </ScrollView>
 
         <View style={styles.sidebarFoot}>
-          <Text style={styles.footLinkStatic}>Help Center</Text>
-          <Text style={styles.footLinkStatic}>Documentation</Text>
+          <Link href="/help" asChild>
+            <Pressable>
+              <View style={styles.footLink}>
+                <Text style={styles.footLinkText}>Help Center</Text>
+              </View>
+            </Pressable>
+          </Link>
         </View>
       </View>
       )}
@@ -327,7 +332,7 @@ function AdminShellInner({
                 userName={userName}
                 avatarUrl={avatarUrl}
                 roleLabel={roleLabel}
-                items={[{ label: 'Settings', href: '/admin-dashboard/settings' }, { label: 'Help Center' }, { label: 'Documentation' }]}
+                items={[{ label: 'Settings', href: '/admin-dashboard/settings' }, { label: 'Help Center', href: '/help' }]}
                 onSignOut={handleSignOut}
               />
             ) : (

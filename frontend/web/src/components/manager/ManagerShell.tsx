@@ -116,6 +116,13 @@ export function ManagerShell({
               </View>
             </Pressable>
           </Link>
+          <Link href="/help?role=manager" asChild>
+            <Pressable>
+              <View style={styles.footLink}>
+                <Text style={styles.footLinkText}>Help Center</Text>
+              </View>
+            </Pressable>
+          </Link>
         </View>
       </View>
       )}
@@ -149,7 +156,7 @@ export function ManagerShell({
                 userName={userName}
                 avatarUrl={avatarUrl}
                 roleLabel="Manager"
-                items={[{ label: 'Settings', href: '/manager/settings' }]}
+                items={[{ label: 'Settings', href: '/manager/settings' }, { label: 'Help Center', href: '/help?role=manager' }]}
                 onSignOut={handleSignOut}
               />
             ) : (

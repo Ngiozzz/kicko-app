@@ -185,8 +185,13 @@ function OwnerShellInner({
               </View>
             </Pressable>
           </Link>
-          <Text style={styles.footLinkStatic}>Help Center</Text>
-          <Text style={styles.footLinkStatic}>Documentation</Text>
+          <Link href="/help?role=owner" asChild>
+            <Pressable>
+              <View style={styles.footLink}>
+                <Text style={styles.footLinkText}>Help Center</Text>
+              </View>
+            </Pressable>
+          </Link>
         </View>
       </View>
       )}
@@ -223,8 +228,7 @@ function OwnerShellInner({
                 items={[
                   { label: 'Managers', href: '/owner/managers' },
                   { label: 'Settings', href: '/owner/settings' },
-                  { label: 'Help Center' },
-                  { label: 'Documentation' },
+                  { label: 'Help Center', href: '/help?role=owner' },
                 ]}
                 onSignOut={handleSignOut}
               />
