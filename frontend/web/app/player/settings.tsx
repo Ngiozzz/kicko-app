@@ -31,8 +31,8 @@ function PushRow() {
     setNote(null);
     try {
       setState(next ? await enablePush() : await disablePush());
-    } catch {
-      setNote('Couldn’t change notifications. Please try again.');
+    } catch (err) {
+      setNote(err instanceof Error && err.message ? `${err.message}. Please try again.` : 'Couldn’t change notifications. Please try again.');
     } finally {
       setBusy(false);
     }

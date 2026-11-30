@@ -74,14 +74,33 @@ export async function enablePush(): Promise<PushState> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off';
 
-  await registerServiceWorker();
-  const reg = await navigator.serviceWorker.ready;
+  // Each step fails with its own message, so "it didn't work" on a phone
+  // tells us WHICH step broke (no dev tools on a phone to look at).
+  const step = async <T,>(what: string, fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn();
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      throw new Error(`${what}${detail}`);
+    }
+  };
+
+  const reg = await step('Couldn’t start Kicko’s background helper', async () => {
+    await registerServiceWorker();
+    return navigator.serviceWorker.ready;
+  });
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
-    const { publicKey } = await apiFetch<{ publicKey: string }>('/api/notifications/push/key');
-    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(publicKey) as BufferSource });
+    const { publicKey } = await step('Kicko’s server isn’t ready for notifications yet', () =>
+      apiFetch<{ publicKey: string }>('/api/notifications/push/key'),
+    );
+    sub = await step('This browser refused to subscribe', () =>
+      reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(publicKey) as BufferSource }),
+    );
   }
-  await apiFetch<null>('/api/notifications/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
+  await step('Couldn’t save this device', () =>
+    apiFetch<null>('/api/notifications/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub!.toJSON() }) }),
+  );
   return 'on';
 }
 

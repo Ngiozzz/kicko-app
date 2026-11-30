@@ -54,8 +54,8 @@ export function PushPrompt() {
       const next = await enablePush();
       setState(next);
       if (next === 'off') setError('Notifications weren’t allowed. You can turn them on any time in Settings.');
-    } catch {
-      setError('Couldn’t turn on notifications. Please try again.');
+    } catch (err) {
+      setError(err instanceof Error && err.message ? `${err.message}. Please try again.` : 'Couldn’t turn on notifications. Please try again.');
     } finally {
       setBusy(false);
     }
