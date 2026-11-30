@@ -3,17 +3,32 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors, fonts, radius } from '@kicko/shared';
 import { dismissPrompt, enablePush, getPushState, promptDismissed, PushState } from '../../lib/push';
+import { dismissInstall, getInstallState, InstallState, installDismissed, onInstallChange, promptInstall } from '../../lib/install';
 
-// "Don't miss your game" card — shown on Home and on a booking when this
-// device can get push but hasn't turned it on. On iPhone (not yet added to
-// the Home Screen) it shows the Share → Add to Home Screen steps instead,
-// since iOS only allows push for installed web apps.
+// One card, shown on Home (next game), right after booking, and on an
+// upcoming booking — whichever step this device needs next:
+//   1. iPhone not on the Home Screen → Share → Add to Home Screen steps
+//      (iOS only allows push for installed web apps, so this covers both)
+//   2. Android / desktop that can install → "Install Kicko" (one tap opens
+//      the browser's real install dialog — see src/lib/install.ts)
+//   3. push not on yet → "Turn on reminders"
+// Each has its own "Not now" (two weeks). Signed-in players only: this
+// lives inside /player/*, never on public pages.
 
 export function BellIcon({ size = 20, color }: { size?: number; color: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
       <Path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" />
       <Path d="M10 20.5a2 2 0 0 0 4 0" />
+    </Svg>
+  );
+}
+
+function PhoneIcon({ size = 20, color }: { size?: number; color: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M8 2.5h8a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 20V4A1.5 1.5 0 0 1 8 2.5z" />
+      <Path d="M12 7v7M9 11l3 3 3-3" />
     </Svg>
   );
 }
@@ -28,24 +43,78 @@ export function ShareIcon({ size = 16, color }: { size?: number; color: string }
   );
 }
 
-export function PushPrompt() {
+/** `booked`: just after a booking — install copy leans on the match code. */
+export function PushPrompt({ context = 'home' }: { context?: 'home' | 'booked' }) {
   const [state, setState] = useState<PushState | null>(null);
+  const [install, setInstall] = useState<InstallState>('unavailable');
   const [hidden, setHidden] = useState(true);
+  const [installHidden, setInstallHidden] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     setHidden(promptDismissed());
+    setInstallHidden(installDismissed());
     getPushState().then(setState);
+    setInstall(getInstallState());
+    return onInstallChange(() => {
+      setInstall(getInstallState());
+      getPushState().then(setState);
+    });
   }, []);
-
-  if (hidden || (state !== 'off' && state !== 'needs-install')) return null;
 
   function notNow() {
     dismissPrompt();
     setHidden(true);
   }
+
+  function installNotNow() {
+    dismissInstall();
+    setInstallHidden(true);
+  }
+
+  async function installNow() {
+    setBusy(true);
+    try {
+      await promptInstall();
+    } finally {
+      setInstall(getInstallState());
+      setBusy(false);
+    }
+  }
+
+  if (install === 'ios' && !installHidden) return <IOSCard context={context} onNotNow={installNotNow} />;
+
+  if (install === 'can-prompt' && !installHidden) {
+    return (
+      <View style={styles.card}>
+        <View style={styles.head}>
+          <View style={styles.iconWrap}>
+            <PhoneIcon color={colors.accent} />
+          </View>
+          <View style={styles.headText}>
+            <Text style={styles.title}>{context === 'booked' ? 'Get your match code in one tap next time' : 'Install the Kicko app'}</Text>
+            <Text style={styles.sub}>
+              {context === 'booked'
+                ? 'Install Kicko and it opens straight from your home screen, like any other app.'
+                : 'One tap from your home screen to your bookings, match codes and game reminders.'}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.actions}>
+          <Pressable onPress={installNow} disabled={busy} style={({ pressed }) => [styles.solidBtn, (pressed || busy) && { opacity: 0.85 }]}>
+            <Text style={styles.solidText}>{busy ? 'Opening…' : 'Install Kicko'}</Text>
+          </Pressable>
+          <Pressable onPress={installNotNow} style={styles.ghostBtn}>
+            <Text style={styles.ghostText}>Not now</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  if (hidden || state !== 'off') return null;
 
   async function turnOn() {
     setBusy(true);
@@ -59,41 +128,6 @@ export function PushPrompt() {
     } finally {
       setBusy(false);
     }
-  }
-
-  if (state === 'needs-install') {
-    return (
-      <View style={styles.card}>
-        <View style={styles.head}>
-          <View style={styles.iconWrap}>
-            <BellIcon color={colors.accent} />
-          </View>
-          <View style={styles.headText}>
-            <Text style={styles.title}>Get game reminders on your iPhone</Text>
-            <Text style={styles.sub}>Add Kicko to your Home Screen and we’ll remind you an hour before kick-off.</Text>
-          </View>
-        </View>
-        <View style={styles.steps}>
-          <View style={styles.step}>
-            <Text style={styles.stepNum}>1</Text>
-            <Text style={styles.stepText}>Tap </Text>
-            <ShareIcon color={colors.text} />
-            <Text style={styles.stepText}> Share in your browser</Text>
-          </View>
-          <View style={styles.step}>
-            <Text style={styles.stepNum}>2</Text>
-            <Text style={styles.stepText}>Choose “Add to Home Screen”</Text>
-          </View>
-          <View style={styles.step}>
-            <Text style={styles.stepNum}>3</Text>
-            <Text style={styles.stepText}>Open Kicko from your Home Screen and turn on reminders</Text>
-          </View>
-        </View>
-        <Pressable onPress={notNow} style={styles.ghostBtn}>
-          <Text style={styles.ghostText}>Not now</Text>
-        </Pressable>
-      </View>
-    );
   }
 
   return (
@@ -116,6 +150,41 @@ export function PushPrompt() {
           <Text style={styles.ghostText}>Not now</Text>
         </Pressable>
       </View>
+    </View>
+  );
+}
+
+function IOSCard({ context, onNotNow }: { context: 'home' | 'booked'; onNotNow: () => void }) {
+  return (
+    <View style={styles.card}>
+      <View style={styles.head}>
+        <View style={styles.iconWrap}>
+          <PhoneIcon color={colors.accent} />
+        </View>
+        <View style={styles.headText}>
+          <Text style={styles.title}>{context === 'booked' ? 'Get your match code in one tap next time' : 'Add Kicko to your Home Screen'}</Text>
+          <Text style={styles.sub}>It opens like an app, and we can remind you an hour before kick-off.</Text>
+        </View>
+      </View>
+      <View style={styles.steps}>
+        <View style={styles.step}>
+          <Text style={styles.stepNum}>1</Text>
+          <Text style={styles.stepText}>Tap </Text>
+          <ShareIcon color={colors.text} />
+          <Text style={styles.stepText}> Share in your browser</Text>
+        </View>
+        <View style={styles.step}>
+          <Text style={styles.stepNum}>2</Text>
+          <Text style={styles.stepText}>Choose “Add to Home Screen”</Text>
+        </View>
+        <View style={styles.step}>
+          <Text style={styles.stepNum}>3</Text>
+          <Text style={styles.stepText}>Open Kicko from your Home Screen and turn on reminders</Text>
+        </View>
+      </View>
+      <Pressable onPress={onNotNow} style={styles.ghostBtn}>
+        <Text style={styles.ghostText}>Not now</Text>
+      </Pressable>
     </View>
   );
 }

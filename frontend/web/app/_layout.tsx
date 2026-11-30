@@ -7,6 +7,7 @@ import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_7
 import { Fraunces_500Medium, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import { colors } from '@kicko/shared';
 import { injectThemeVars } from '../src/lib/theme';
+import { listenForInstallPrompt } from '../src/lib/install';
 import { markActivity } from '../src/lib/sessionActivity';
 import { initAnalytics, trackRoute } from '../src/lib/analytics';
 import { KickoLoader } from '../src/components/KickoLoader';
@@ -23,6 +24,8 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   injectThemeVars();
   initAnalytics();
+  // Before anything renders: the browser's "can install" event fires once, early.
+  listenForInstallPrompt();
 }
 
 export default function RootLayout() {

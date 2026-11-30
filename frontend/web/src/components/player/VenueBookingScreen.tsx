@@ -20,6 +20,7 @@ import { DatePicker, isPickableDate, shortDateLabel } from '../../components/Dat
 import { VenuePhotos } from '../../components/VenuePhotos';
 import { TimePicker, TimeRange, hhmm, hourStates, rangeFromParams, useNow, validRange } from '../../components/TimePicker';
 import { KickoLoader } from '../../components/KickoLoader';
+import { PushPrompt } from './PushPrompt';
 
 // Admin-editable via /admin-dashboard/settings — this is only a preview
 // before submitting; the server recomputes and is the source of truth for
@@ -538,6 +539,9 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
           <Pressable style={styles.btn} onPress={() => router.push(`/player/bookings/${booking.id}` as any)}>
             <Text style={styles.btnText}>See your booking</Text>
           </Pressable>
+          <View style={{ marginTop: 18 }}>
+            <PushPrompt context="booked" />
+          </View>
         </View>
       )}
     </View>
