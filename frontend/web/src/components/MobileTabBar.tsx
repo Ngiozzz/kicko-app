@@ -43,7 +43,9 @@ const styles = StyleSheet.create({
     position: 'fixed' as any,
     left: 0,
     right: 0,
-    bottom: 0,
+    // Sits just above the phone's back/home buttons (0 on most screens) —
+    // see the safe-area note in public/index.html.
+    bottom: 'env(safe-area-inset-bottom, 0px)' as any,
     zIndex: 40,
     height: MOBILE_TAB_BAR_HEIGHT,
     flexDirection: 'row',

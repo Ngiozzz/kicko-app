@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>%WEB_TITLE%</title>
     <!-- Installable app (Add to Home Screen) — required for push notifications on iPhone. See src/lib/push.ts. -->
     <link rel="manifest" href="/manifest.json" />
@@ -36,6 +36,15 @@
         display: flex;
         height: 100%;
         flex: 1;
+      }
+      /* viewport-fit=cover lets the page paint behind the phone's own bars
+         (Android back/home buttons, iPhone home indicator), so that strip
+         shows Kicko's light/dark background instead of plain white. The app
+         itself stops short of those bars so nothing hides under the buttons. */
+      #root {
+        height: calc(100% - env(safe-area-inset-bottom, 0px));
+        margin-left: env(safe-area-inset-left, 0px);
+        margin-right: env(safe-area-inset-right, 0px);
       }
     </style>
   </head>
