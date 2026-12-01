@@ -1,5 +1,5 @@
 import { apiFetch } from '@kicko/shared';
-import { Payment } from './bookingsApi';
+import { Payment, PaymentPending } from './bookingsApi';
 
 export type VenueStatus = 'pending' | 'verified' | 'suspended';
 export type PayoutType = 'phone' | 'paybill' | 'till';
@@ -69,7 +69,7 @@ export type PublicVenue = Omit<
 export const venuePhotoAssistApi = {
   request: (venueId: string, phone_number: string) =>
     apiFetch<{ payment: Payment }>(`/api/venues/${venueId}/photo-assist`, { method: 'POST', body: JSON.stringify({ phone_number }) }),
-  confirm: (paymentId: string) => apiFetch<{ venue: Venue }>(`/api/payments/${paymentId}/confirm`, { method: 'POST' }),
+  confirm: (paymentId: string) => apiFetch<{ venue: Venue } | PaymentPending>(`/api/payments/${paymentId}/confirm`, { method: 'POST' }),
 };
 
 export const venuesApi = {

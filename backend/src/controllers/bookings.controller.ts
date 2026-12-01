@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { computeFeeInclusiveRefund, computeServiceFee, computeSessionSplit, computeRefundPct, wholeHoursBetween, MAX_BOOKING_HOURS } from "../services/pricing.service.js";
 import { getPlatformSettings, type PlatformSettings } from "../services/settings.service.js";
-import { initiateStkPush } from "../services/stk.service.js";
+import { initiateStkPush, StkPushError, type StkPushResult } from "../services/stk.service.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
@@ -224,7 +224,15 @@ export async function createBooking(req: Request, res: Response) {
     return res.status(500).json({ error: "Could not create booking." });
   }
 
-  const stk = await initiateStkPush({ phoneNumber: phone_number, amount: booking.total_amount, accountReference: booking.id });
+  let stk: StkPushResult;
+  try {
+    stk = await initiateStkPush({ phoneNumber: phone_number, amount: booking.total_amount, accountReference: booking.id, email: req.user!.email, payerId: req.user!.id });
+  } catch (err) {
+    await supabase.from("bookings").delete().eq("id", booking.id);
+    if (err instanceof StkPushError) return res.status(400).json({ error: err.message });
+    console.error("initiateStkPush failed:", err);
+    return res.status(502).json({ error: "Could not start M-Pesa payment. Try again." });
+  }
 
   const { data: payment, error: paymentError } = await supabase
     .from("payments")
@@ -234,6 +242,8 @@ export async function createBooking(req: Request, res: Response) {
       purpose: "booking",
       amount: booking.total_amount,
       phone_number,
+      provider: stk.provider,
+
       provider_reference: stk.providerReference,
       status: "pending",
     })
@@ -611,7 +621,14 @@ export async function paySplitBookingShare(req: Request, res: Response) {
   if (!participant) return res.status(404).json({ error: "You don't have an accepted spot in this booking." });
   if (participant.paid) return res.status(400).json({ error: "You've already paid your share." });
 
-  const stk = await initiateStkPush({ phoneNumber: phone_number, amount: participant.share_amount, accountReference: booking.id });
+  let stk: StkPushResult;
+  try {
+    stk = await initiateStkPush({ phoneNumber: phone_number, amount: participant.share_amount, accountReference: booking.id, email: req.user!.email, payerId: req.user!.id });
+  } catch (err) {
+    if (err instanceof StkPushError) return res.status(400).json({ error: err.message });
+    console.error("initiateStkPush failed:", err);
+    return res.status(502).json({ error: "Could not start M-Pesa payment. Try again." });
+  }
   const { data: payment, error: paymentError } = await supabase
     .from("payments")
     .insert({
@@ -620,6 +637,8 @@ export async function paySplitBookingShare(req: Request, res: Response) {
       purpose: "split_share",
       amount: participant.share_amount,
       phone_number,
+      provider: stk.provider,
+
       provider_reference: stk.providerReference,
       status: "pending",
     })

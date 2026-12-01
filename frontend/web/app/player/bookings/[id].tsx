@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
-import { bookingsApi, paymentsApi, Booking, BookingParticipant, Payment } from '../../../src/lib/bookingsApi';
+import { bookingsApi, paymentsApi, Booking, BookingParticipant, Payment, isPending } from '../../../src/lib/bookingsApi';
+import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../../src/lib/usePaymentPolling';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { getSportContent } from '../../../src/content/sportContent';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
@@ -123,21 +124,25 @@ export default function BookingDetail() {
     }
   }
 
-  async function handleSimulateConfirmShare() {
+  async function handleConfirmShare(): Promise<'pending' | void> {
     if (!pendingSharePayment) return;
     setPayingShare(true);
     setError(null);
     try {
-      const { booking: updated } = await paymentsApi.confirmSplitShare(pendingSharePayment.id);
+      const result = await paymentsApi.confirmSplitShare(pendingSharePayment.id);
+      if (isPending(result)) return 'pending';
       setPendingSharePayment(null);
-      setBooking(updated);
+      if (result.booking) setBooking(result.booking);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not confirm payment.');
+      if (isLivePayment(pendingSharePayment)) setPendingSharePayment(null);
     } finally {
       setPayingShare(false);
     }
   }
+
+  usePaymentPolling(pendingSharePayment, handleConfirmShare, () => setError(PAYMENT_TIMEOUT_MESSAGE));
 
   useBreadcrumb(
     booking
@@ -302,9 +307,13 @@ export default function BookingDetail() {
                 Check <Text style={styles.stkStrong}>{pendingSharePayment.phone_number}</Text> and enter your M-Pesa PIN to pay{' '}
                 <Text style={styles.stkStrong}>KES {pendingSharePayment.amount.toLocaleString()}</Text>.
               </Text>
-              <Pressable onPress={handleSimulateConfirmShare} disabled={payingShare}>
-                <Text style={styles.confirmLink}>{payingShare ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
-              </Pressable>
+              {isLivePayment(pendingSharePayment) ? (
+                <Text style={styles.stkBody}>Waiting for M-Pesa to confirm…</Text>
+              ) : (
+                <Pressable onPress={handleConfirmShare} disabled={payingShare}>
+                  <Text style={styles.confirmLink}>{payingShare ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
+                </Pressable>
+              )}
             </View>
           ))}
 

@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { computeServiceFee } from "../services/pricing.service.js";
 import { getPlatformSettings } from "../services/settings.service.js";
-import { initiateStkPush } from "../services/stk.service.js";
+import { initiateStkPush, StkPushError, type StkPushResult } from "../services/stk.service.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 
@@ -207,7 +207,15 @@ export async function registerTeam(req: Request, res: Response) {
     .single();
   if (regError) return res.status(500).json({ error: "Could not register this team." });
 
-  const stk = await initiateStkPush({ phoneNumber: phone_number, amount: totalAmount, accountReference: registration.id });
+  let stk: StkPushResult;
+  try {
+    stk = await initiateStkPush({ phoneNumber: phone_number, amount: totalAmount, accountReference: registration.id, email: req.user!.email, payerId: req.user!.id });
+  } catch (err) {
+    await supabase.from("tournament_teams").delete().eq("id", registration.id);
+    if (err instanceof StkPushError) return res.status(400).json({ error: err.message });
+    console.error("initiateStkPush failed:", err);
+    return res.status(502).json({ error: "Could not start M-Pesa payment. Try again." });
+  }
   const { data: payment, error: paymentError } = await supabase
     .from("payments")
     .insert({
@@ -216,6 +224,7 @@ export async function registerTeam(req: Request, res: Response) {
       purpose: "tournament_entry",
       amount: totalAmount,
       phone_number,
+      provider: stk.provider,
       provider_reference: stk.providerReference,
       status: "pending",
     })

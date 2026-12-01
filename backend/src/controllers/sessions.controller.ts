@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { computeFeeInclusiveRefund, computeRefundPct, computeSessionSplit, wholeHoursBetween, MAX_BOOKING_HOURS } from "../services/pricing.service.js";
 import { getPlatformSettings, type PlatformSettings } from "../services/settings.service.js";
-import { initiateStkPush } from "../services/stk.service.js";
+import { initiateStkPush, StkPushError, type StkPushResult } from "../services/stk.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { notify } from "../services/notifications.service.js";
 import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
@@ -970,7 +970,14 @@ export async function payTopUp(req: Request, res: Response) {
   if ("error" in result) return res.status(400).json({ error: result.error });
   if (result.owed <= 0) return res.status(400).json({ error: "You don't owe a top-up." });
 
-  const stk = await initiateStkPush({ phoneNumber: phone_number, amount: result.owed, accountReference: result.participantId });
+  let stk: StkPushResult;
+  try {
+    stk = await initiateStkPush({ phoneNumber: phone_number, amount: result.owed, accountReference: result.participantId, email: req.user!.email, payerId: req.user!.id });
+  } catch (err) {
+    if (err instanceof StkPushError) return res.status(400).json({ error: err.message });
+    console.error("initiateStkPush failed:", err);
+    return res.status(502).json({ error: "Could not start M-Pesa payment. Try again." });
+  }
   const { data: payment, error: paymentError } = await supabase
     .from("payments")
     .insert({
@@ -979,6 +986,8 @@ export async function payTopUp(req: Request, res: Response) {
       purpose: result.purpose,
       amount: result.owed,
       phone_number,
+      provider: stk.provider,
+
       provider_reference: stk.providerReference,
       status: "pending",
     })
@@ -1013,7 +1022,14 @@ export async function payMyShare(req: Request, res: Response) {
   const { data: participants } = await getParticipants(session.id);
   const { perPersonShare } = getCurrentTarget(session, participants ?? [], await getPlatformSettings());
 
-  const stk = await initiateStkPush({ phoneNumber: phone_number, amount: perPersonShare, accountReference: participant.id });
+  let stk: StkPushResult;
+  try {
+    stk = await initiateStkPush({ phoneNumber: phone_number, amount: perPersonShare, accountReference: participant.id, email: req.user!.email, payerId: req.user!.id });
+  } catch (err) {
+    if (err instanceof StkPushError) return res.status(400).json({ error: err.message });
+    console.error("initiateStkPush failed:", err);
+    return res.status(502).json({ error: "Could not start M-Pesa payment. Try again." });
+  }
   const { data: payment, error: paymentError } = await supabase
     .from("payments")
     .insert({
@@ -1022,6 +1038,8 @@ export async function payMyShare(req: Request, res: Response) {
       purpose: "session_share",
       amount: perPersonShare,
       phone_number,
+      provider: stk.provider,
+
       provider_reference: stk.providerReference,
       status: "pending",
     })

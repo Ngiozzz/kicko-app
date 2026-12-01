@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
-import { initiateStkPush } from "../services/stk.service.js";
+import { initiateStkPush, StkPushError, type StkPushResult } from "../services/stk.service.js";
 
 const SPORTS = ["football", "basketball", "tennis", "padel", "volleyball"];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -319,7 +319,14 @@ export async function requestVenuePhotoAssist(req: Request, res: Response) {
   if (venueError) return res.status(500).json({ error: "Could not load this venue." });
   if (!venue) return res.status(404).json({ error: "Venue not found." });
 
-  const stk = await initiateStkPush({ phoneNumber: phone_number, amount: PHOTO_ASSIST_FEE, accountReference: venue.id });
+  let stk: StkPushResult;
+  try {
+    stk = await initiateStkPush({ phoneNumber: phone_number, amount: PHOTO_ASSIST_FEE, accountReference: venue.id, email: req.user!.email, payerId: req.user!.id });
+  } catch (err) {
+    if (err instanceof StkPushError) return res.status(400).json({ error: err.message });
+    console.error("initiateStkPush failed:", err);
+    return res.status(502).json({ error: "Could not start M-Pesa payment. Try again." });
+  }
   const { data: payment, error: paymentError } = await supabase
     .from("payments")
     .insert({
@@ -328,6 +335,8 @@ export async function requestVenuePhotoAssist(req: Request, res: Response) {
       purpose: "venue_photo_assist",
       amount: PHOTO_ASSIST_FEE,
       phone_number: phone_number.trim(),
+      provider: stk.provider,
+
       provider_reference: stk.providerReference,
       status: "pending",
     })

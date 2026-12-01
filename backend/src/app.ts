@@ -8,6 +8,7 @@ import publicRoutes from "./routes/public.routes.js";
 import adminRoutes from "./routes/admin.routes.js";
 import bookingsRoutes from "./routes/bookings.routes.js";
 import paymentsRoutes from "./routes/payments.routes.js";
+import { paystackWebhook } from "./controllers/payments.controller.js";
 import sessionsRoutes from "./routes/sessions.routes.js";
 import settingsRoutes from "./routes/settings.routes.js";
 import reviewsRoutes from "./routes/reviews.routes.js";
@@ -37,6 +38,9 @@ app.set("trust proxy", 1);
 // to a comma-separated list, e.g. https://kicko-app.co.ke,https://www.kicko-app.co.ke
 const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean);
 app.use(cors(allowedOrigins?.length ? { origin: allowedOrigins } : {}));
+// Paystack signs the exact request bytes, so its webhook needs the raw body —
+// registered before express.json() parses (and re-serialises) it.
+app.post("/api/payments/paystack/webhook", express.raw({ type: "application/json" }), paystackWebhook);
 app.use(express.json());
 app.use(requestLogger);
 app.use("/api", apiLimiter);

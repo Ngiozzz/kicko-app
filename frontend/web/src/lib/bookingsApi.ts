@@ -63,9 +63,17 @@ export type Payment = {
   booking_id: string | null;
   amount: number;
   phone_number: string;
+  // 'paystack' = a real M-Pesa prompt (screens wait for it);
+  // 'mpesa_stk' = the local-development stub (confirmed by hand).
+  provider?: string;
   provider_reference: string | null;
   status: 'pending' | 'success' | 'failed' | 'cancelled';
 };
+
+// What /api/payments/:id/confirm answers while the payer hasn't entered
+// their PIN yet (HTTP 202).
+export type PaymentPending = { pending: true };
+export const isPending = (r: unknown): r is PaymentPending => Boolean(r && typeof r === 'object' && (r as PaymentPending).pending);
 
 export type SplitFormat = 'singles' | 'doubles';
 
@@ -95,9 +103,9 @@ export const bookingsApi = {
 };
 
 export const paymentsApi = {
-  confirm: (id: string) => apiFetch<{ booking: Booking }>(`/api/payments/${id}/confirm`, { method: 'POST' }),
+  confirm: (id: string) => apiFetch<{ booking: Booking } | PaymentPending>(`/api/payments/${id}/confirm`, { method: 'POST' }),
   // Same endpoint as confirm() — a split_share payment's confirmation
   // response is { booking, funded }, not just { booking }, so it gets its
   // own response type rather than overloading confirm()'s.
-  confirmSplitShare: (id: string) => apiFetch<{ booking: Booking; funded: boolean }>(`/api/payments/${id}/confirm`, { method: 'POST' }),
+  confirmSplitShare: (id: string) => apiFetch<{ booking: Booking; funded: boolean } | PaymentPending>(`/api/payments/${id}/confirm`, { method: 'POST' }),
 };

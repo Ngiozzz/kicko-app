@@ -6,33 +6,51 @@ import { confirmTournamentEntry } from "./tournaments.controller.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
+import { activePaymentProvider } from "../services/stk.service.js";
+import { isValidWebhookSignature, toSubunits, verifyTransaction, type PaystackTransaction } from "../services/paystack.service.js";
+
+type Payment = Record<string, any>;
+type SettleResult = { status: number; body: unknown };
+const result = (status: number, body: unknown): SettleResult => ({ status, body });
+
+// A Paystack transaction still in one of these states may yet succeed — the
+// payer just hasn't entered their PIN. "abandoned" also shows up before the
+// payer acts, so it only counts as failed once the prompt is clearly dead.
+const STILL_WAITING = new Set(["pending", "ongoing", "processing", "pay_offline", "send_otp"]);
+const ABANDON_AFTER_MS = 5 * 60 * 1000;
 
 /**
- * Resolves a pending payment to success and confirms whatever it was paying
- * for. Stands in for Safaricom's async STK push callback — in the stub
- * world there's no real phone to enter a PIN on, so the client calls this
- * directly (mirrors explore-venue.html's "Simulate M-Pesa confirmation"
- * link). Swapping in real Daraja later means this same resolution logic
- * moves behind a webhook route instead of a client-callable endpoint.
+ * Flips a pending payment to success exactly once, then confirms whatever
+ * it was paying for. Both the Paystack webhook and the payer's own status
+ * check can arrive for the same payment, so the flip is conditional on the
+ * row still being pending — whoever loses the race just reads the result.
  */
-export async function confirmPayment(req: Request, res: Response) {
-  const { data: payment, error: fetchError } = await supabase
+async function settlePayment(payment: Payment, raw?: unknown): Promise<SettleResult> {
+  const { data: claimed, error: claimError } = await supabase
     .from("payments")
-    .select("*")
-    .eq("id", req.params.id)
-    .eq("payer_id", req.user!.id)
-    .maybeSingle();
+    .update({ status: "success", completed_at: new Date().toISOString(), ...(raw ? { raw_callback: raw } : {}) })
+    .eq("id", payment.id)
+    .eq("status", "pending")
+    .select("id");
+  if (claimError) return result(500, { error: "Could not confirm payment." });
+  if (!claimed?.length) return settledBody(payment);
+  return confirmPurpose(payment);
+}
 
-  if (fetchError) return res.status(500).json({ error: "Could not load payment." });
-  if (!payment) return res.status(404).json({ error: "Payment not found." });
-  if (payment.status !== "pending") return res.status(400).json({ error: `Payment is already ${payment.status}.` });
+/** The response for a payment that was already settled (by the webhook, usually). */
+async function settledBody(payment: Payment): Promise<SettleResult> {
+  if (payment.purpose === "booking" || payment.purpose === "split_share") {
+    const { data: booking } = await supabase.from("bookings").select("*, venue:venues(id, name, owner_id, price_peak)").eq("id", payment.booking_id).maybeSingle();
+    return result(200, payment.purpose === "booking" ? { booking } : { booking, funded: booking?.status === "confirmed" });
+  }
+  if (payment.purpose === "venue_photo_assist") {
+    const { data: venue } = await supabase.from("venues").select("*").eq("id", payment.venue_id).maybeSingle();
+    return result(200, { venue });
+  }
+  return result(200, { settled: true });
+}
 
-  const { error: paymentUpdateError } = await supabase
-    .from("payments")
-    .update({ status: "success", completed_at: new Date().toISOString() })
-    .eq("id", payment.id);
-  if (paymentUpdateError) return res.status(500).json({ error: "Could not confirm payment." });
-
+async function confirmPurpose(payment: Payment): Promise<SettleResult> {
   if (payment.purpose === "booking") {
     const { data: booking, error: bookingError } = await supabase
       .from("bookings")
@@ -41,7 +59,7 @@ export async function confirmPayment(req: Request, res: Response) {
       .select("*, venue:venues(id, name, owner_id, price_peak)")
       .single();
 
-    if (bookingError || !booking) return res.status(500).json({ error: "Payment confirmed but the booking could not be updated." });
+    if (bookingError || !booking) return result(500, { error: "Payment confirmed but the booking could not be updated." });
 
     await supabase.from("payouts").insert({
       booking_id: booking.id,
@@ -105,7 +123,7 @@ export async function confirmPayment(req: Request, res: Response) {
       }
     }
 
-    return res.status(200).json({ booking });
+    return result(200, { booking });
   }
 
   if (payment.purpose === "session_share" || payment.purpose === "session_topup" || payment.purpose === "session_remainder") {
@@ -113,18 +131,18 @@ export async function confirmPayment(req: Request, res: Response) {
       await supabase.from("session_participants").update({ paid: true, paid_amount: payment.amount }).eq("id", payment.session_participant_id);
     }
     const { session, funded } = await recomputeSessionFunding(payment.session_participant_id);
-    return res.status(200).json({ session, funded });
+    return result(200, { session, funded });
   }
 
   if (payment.purpose === "split_share") {
     await supabase.from("booking_participants").update({ paid: true, paid_amount: payment.amount }).eq("booking_id", payment.booking_id).eq("user_id", payment.payer_id);
     const { booking, funded } = await recomputeSplitBookingFunding(payment.booking_id);
-    return res.status(200).json({ booking, funded });
+    return result(200, { booking, funded });
   }
 
   if (payment.purpose === "tournament_entry") {
     const { registration } = await confirmTournamentEntry(payment.tournament_team_id);
-    return res.status(200).json({ registration });
+    return result(200, { registration });
   }
 
   if (payment.purpose === "venue_photo_assist") {
@@ -134,7 +152,7 @@ export async function confirmPayment(req: Request, res: Response) {
       .eq("id", payment.venue_id)
       .select("*")
       .single();
-    if (venueError || !venue) return res.status(500).json({ error: "Payment confirmed but the venue could not be updated." });
+    if (venueError || !venue) return result(500, { error: "Payment confirmed but the venue could not be updated." });
 
     const { data: admins } = await supabase.from("users").select("id").in("role", ["admin", "ceo"]);
     for (const admin of admins ?? []) {
@@ -147,8 +165,136 @@ export async function confirmPayment(req: Request, res: Response) {
       });
     }
 
-    return res.status(200).json({ venue });
+    return result(200, { venue });
   }
 
-  res.status(200).json({ payment: { ...payment, status: "success" } });
+  return { status: 200, body: { payment: { ...payment, status: "success" } } };
+}
+
+async function markFailed(payment: Payment, raw?: unknown) {
+  const { data: flipped } = await supabase
+    .from("payments")
+    .update({ status: "failed", completed_at: new Date().toISOString(), ...(raw ? { raw_callback: raw } : {}) })
+    .eq("id", payment.id)
+    .eq("status", "pending")
+    .select("id");
+  // A plain booking holds its slot from the moment it's created. If its only
+  // payment failed, release the slot so the player (or anyone) can rebook it.
+  if (flipped?.length && payment.purpose === "booking" && payment.booking_id) {
+    await supabase
+      .from("bookings")
+      .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+      .eq("id", payment.booking_id)
+      .eq("status", "pending_payment");
+  }
+}
+
+function amountMatches(payment: Payment, tx: Pick<PaystackTransaction, "amount" | "currency">) {
+  return tx.currency === "KES" && Number(tx.amount) === toSubunits(payment.amount);
+}
+
+/**
+ * POST /api/payments/:id/confirm — the payer's "is it done yet?" check.
+ *
+ * Paystack payments: asks Paystack for the transaction's status and settles
+ * it if it succeeded (the webhook normally beats us to it). Returns
+ * { pending: true } with 202 while the payer still hasn't entered their PIN,
+ * so screens poll this until it resolves.
+ *
+ * Stub payments (local development only): confirms immediately, standing in
+ * for the phone prompt. Refused whenever PAYMENT_PROVIDER=paystack, so on the
+ * live site nobody can mark their own payment paid.
+ */
+export async function confirmPayment(req: Request, res: Response) {
+  const { data: payment, error: fetchError } = await supabase
+    .from("payments")
+    .select("*")
+    .eq("id", req.params.id)
+    .eq("payer_id", req.user!.id)
+    .maybeSingle();
+
+  if (fetchError) return res.status(500).json({ error: "Could not load payment." });
+  if (!payment) return res.status(404).json({ error: "Payment not found." });
+
+  if (payment.status === "success") {
+    const r = await settledBody(payment);
+    return res.status(r.status).json(r.body);
+  }
+  if (payment.status !== "pending") return res.status(400).json({ error: `Payment ${payment.status}. Start it again to retry.` });
+
+  if (payment.provider === "paystack") {
+    let tx: PaystackTransaction;
+    try {
+      tx = await verifyTransaction(payment.provider_reference);
+    } catch {
+      // Not visible on Paystack's side yet, or Paystack is slow — keep waiting.
+      return res.status(202).json({ pending: true });
+    }
+
+    if (tx.status === "success") {
+      if (!amountMatches(payment, tx)) {
+        console.error(`Paystack amount mismatch on payment ${payment.id}: expected ${toSubunits(payment.amount)} KES, got ${tx.amount} ${tx.currency}`);
+        return res.status(400).json({ error: "This payment didn't match the amount due. Contact support." });
+      }
+      const r = await settlePayment(payment, tx);
+      return res.status(r.status).json(r.body);
+    }
+
+    const stale = Date.now() - new Date(payment.initiated_at).getTime() > ABANDON_AFTER_MS;
+    if (STILL_WAITING.has(tx.status) || (tx.status === "abandoned" && !stale)) {
+      return res.status(202).json({ pending: true });
+    }
+
+    await markFailed(payment, tx);
+    return res.status(400).json({ error: tx.gateway_response || "The M-Pesa payment wasn't completed. Try again." });
+  }
+
+  if (activePaymentProvider() === "paystack") {
+    return res.status(403).json({ error: "This payment can't be confirmed manually." });
+  }
+  const r = await settlePayment(payment);
+  return res.status(r.status).json(r.body);
+}
+
+/**
+ * POST /api/payments/paystack/webhook — Paystack calls this when a charge
+ * finishes. Mounted with a raw body parser (app.ts) so the signature can be
+ * checked against the exact bytes Paystack signed.
+ */
+export async function paystackWebhook(req: Request, res: Response) {
+  const raw = req.body as Buffer;
+  if (!Buffer.isBuffer(raw) || !isValidWebhookSignature(raw, req.header("x-paystack-signature"))) {
+    return res.sendStatus(401);
+  }
+
+  let event: { event?: string; data?: PaystackTransaction };
+  try {
+    event = JSON.parse(raw.toString("utf8"));
+  } catch {
+    return res.sendStatus(400);
+  }
+
+  // Acknowledge first: Paystack retries anything slow, and settling sends
+  // emails/SMS. settlePayment is safe to run twice anyway.
+  res.sendStatus(200);
+
+  const tx = event.data;
+  if (!tx?.reference || (event.event !== "charge.success" && event.event !== "charge.failed")) return;
+
+  try {
+    const { data: payment } = await supabase.from("payments").select("*").eq("provider_reference", tx.reference).maybeSingle();
+    if (!payment || payment.status !== "pending") return;
+
+    if (event.event === "charge.success" && tx.status === "success") {
+      if (!amountMatches(payment, tx)) {
+        console.error(`Paystack webhook amount mismatch on payment ${payment.id}: expected ${toSubunits(payment.amount)} KES, got ${tx.amount} ${tx.currency}`);
+        return;
+      }
+      await settlePayment(payment, event);
+    } else if (event.event === "charge.failed") {
+      await markFailed(payment, event);
+    }
+  } catch (err) {
+    console.error("Paystack webhook processing failed:", err);
+  }
 }

@@ -1,6 +1,6 @@
 import { apiFetch } from '@kicko/shared';
 import type { Venue } from './venuesApi';
-import type { Payment } from './bookingsApi';
+import type { Payment, PaymentPending } from './bookingsApi';
 
 export type TournamentStatus = 'draft' | 'open' | 'in_progress' | 'completed' | 'cancelled';
 
@@ -96,5 +96,5 @@ export const tournamentsApi = {
   // a tournament_entry payment's confirmation response is { registration },
   // not { booking }, so it gets its own response type.
   confirmEntryPayment: (paymentId: string) =>
-    apiFetch<{ registration: TournamentTeam }>(`/api/payments/${paymentId}/confirm`, { method: 'POST' }),
+    apiFetch<{ registration?: TournamentTeam } | PaymentPending>(`/api/payments/${paymentId}/confirm`, { method: 'POST' }),
 };

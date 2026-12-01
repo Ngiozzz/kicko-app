@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
 import { venuePhotoAssistApi, Venue } from '../../lib/venuesApi';
+import { Payment, isPending } from '../../lib/bookingsApi';
+import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../lib/usePaymentPolling';
 
 const FEE = 500;
 
@@ -20,7 +22,7 @@ export function PhotoAssistCard({
 }) {
   const [stage, setStage] = useState<'idle' | 'form' | 'stk' | 'success'>('idle');
   const [phone, setPhone] = useState('');
-  const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [payment, setPayment] = useState<Payment | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,7 +35,7 @@ export function PhotoAssistCard({
     setSubmitting(true);
     try {
       const { payment } = await venuePhotoAssistApi.request(venueId, phone.trim());
-      setPaymentId(payment.id);
+      setPayment(payment);
       setStage('stk');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start this payment.');
@@ -42,19 +44,23 @@ export function PhotoAssistCard({
     }
   }
 
-  async function simulateConfirm() {
-    if (!paymentId) return;
+  async function confirmPayment(): Promise<'pending' | void> {
+    if (!payment) return;
     setSubmitting(true);
     try {
-      const { venue } = await venuePhotoAssistApi.confirm(paymentId);
-      onConfirmed(venue);
+      const result = await venuePhotoAssistApi.confirm(payment.id);
+      if (isPending(result)) return 'pending';
+      onConfirmed(result.venue);
       setStage('success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not confirm payment.');
+      if (isLivePayment(payment)) setStage('form');
     } finally {
       setSubmitting(false);
     }
   }
+
+  usePaymentPolling(stage === 'stk' ? payment : null, confirmPayment, () => setError(PAYMENT_TIMEOUT_MESSAGE));
 
   if (requested || stage === 'success') {
     return (
@@ -111,9 +117,13 @@ export function PhotoAssistCard({
         Check <Text style={styles.strong}>{phone}</Text> and enter your M-Pesa PIN to pay KES {FEE}.
       </Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Pressable onPress={simulateConfirm} disabled={submitting} style={styles.linkBtn}>
-        <Text style={styles.linkBtnText}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
-      </Pressable>
+      {isLivePayment(payment) ? (
+        <Text style={styles.body}>Waiting for M-Pesa to confirm…</Text>
+      ) : (
+        <Pressable onPress={confirmPayment} disabled={submitting} style={styles.linkBtn}>
+          <Text style={styles.linkBtnText}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

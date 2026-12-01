@@ -4,7 +4,8 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { tournamentsApi, Tournament, TournamentTeam, Fixture } from '../../../src/lib/tournamentsApi';
 import { teamsApi, Team } from '../../../src/lib/teamsApi';
-import { Payment } from '../../../src/lib/bookingsApi';
+import { Payment, isPending } from '../../../src/lib/bookingsApi';
+import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../../src/lib/usePaymentPolling';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../src/components/KickoLoader';
@@ -62,21 +63,25 @@ export default function TournamentDetail() {
     }
   }
 
-  async function handleSimulateConfirm() {
+  async function handleConfirm(): Promise<'pending' | void> {
     if (!pendingPayment) return;
     setSubmitting(true);
     setError(null);
     try {
-      await tournamentsApi.confirmEntryPayment(pendingPayment.id);
+      const result = await tournamentsApi.confirmEntryPayment(pendingPayment.id);
+      if (isPending(result)) return 'pending';
       setConfirmed(true);
       setPendingPayment(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not confirm payment.');
+      if (isLivePayment(pendingPayment)) setPendingPayment(null);
     } finally {
       setSubmitting(false);
     }
   }
+
+  usePaymentPolling(pendingPayment, handleConfirm, () => setError(PAYMENT_TIMEOUT_MESSAGE));
 
   async function handleWithdraw(teamId: string) {
     if (!id) return;
@@ -203,9 +208,13 @@ export default function TournamentDetail() {
                   <Text style={styles.stkStrong}>KES {pendingPayment.amount.toLocaleString()}</Text>.
                 </Text>
                 {error && <Text style={styles.error}>{error}</Text>}
-                <Pressable onPress={handleSimulateConfirm} disabled={submitting}>
-                  <Text style={styles.confirmLink}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
-                </Pressable>
+                {isLivePayment(pendingPayment) ? (
+                  <Text style={styles.stkBody}>Waiting for M-Pesa to confirm…</Text>
+                ) : (
+                  <Pressable onPress={handleConfirm} disabled={submitting}>
+                    <Text style={styles.confirmLink}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
+                  </Pressable>
+                )}
               </View>
             ) : (
               <Text style={styles.hint}>You're in! The team's entry is confirmed.</Text>

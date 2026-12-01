@@ -1,6 +1,6 @@
 import { apiFetch } from '@kicko/shared';
 import type { Venue } from './venuesApi';
-import type { Payment } from './bookingsApi';
+import type { Payment, PaymentPending } from './bookingsApi';
 
 export type SessionPhase = 'joining' | 'paying' | 'awaiting_decision' | 'funded' | 'cancelled';
 export type SessionSide = 'home' | 'away';
@@ -158,7 +158,7 @@ export const sessionsApi = {
   // called separately here because confirming a session payment returns
   // { session, funded }, not { booking }, so it needs its own response type.
   confirmPayment: (paymentId: string) =>
-    apiFetch<{ session: MatchSession; funded: boolean }>(`/api/payments/${paymentId}/confirm`, { method: 'POST' }),
+    apiFetch<{ session?: MatchSession; funded?: boolean } | PaymentPending>(`/api/payments/${paymentId}/confirm`, { method: 'POST' }),
   claim: (id: string, claimToken: string) =>
     apiFetch<{ participant: SessionParticipant }>(`/api/sessions/${id}/claim`, { method: 'POST', body: JSON.stringify({ claim_token: claimToken }) }),
 };

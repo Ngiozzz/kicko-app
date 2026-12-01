@@ -11,7 +11,8 @@ import {
   SessionParticipant,
   SessionSide,
 } from '../../../src/lib/sessionsApi';
-import { Payment } from '../../../src/lib/bookingsApi';
+import { Payment, isPending } from '../../../src/lib/bookingsApi';
+import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../../src/lib/usePaymentPolling';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { MatchCodeCard } from '../../../src/components/player/MatchCodeCard';
 import { getSportContent, SportContent } from '../../../src/content/sportContent';
@@ -477,20 +478,24 @@ export default function MatchSessionDetail() {
     }
   }
 
-  async function simulateConfirm() {
+  async function confirmPayment(): Promise<'pending' | void> {
     if (!pendingPayment) return;
     setSubmitting(true);
     try {
-      await sessionsApi.confirmPayment(pendingPayment.id);
+      const result = await sessionsApi.confirmPayment(pendingPayment.id);
+      if (isPending(result)) return 'pending';
       setPendingPayment(null);
       setPhone('');
       await load();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not confirm payment.');
+      if (isLivePayment(pendingPayment)) setPendingPayment(null);
     } finally {
       setSubmitting(false);
     }
   }
+
+  usePaymentPolling(pendingPayment, confirmPayment, () => setActionError(PAYMENT_TIMEOUT_MESSAGE));
 
   async function resplit() {
     if (!id) return;
@@ -700,9 +705,13 @@ export default function MatchSessionDetail() {
         <Text style={s2.help}>
           We sent a prompt to <Text style={s2.strong}>{pendingPayment.phone_number}</Text> for <Text style={s2.strong}>KES {pendingPayment.amount.toLocaleString()}</Text>.
         </Text>
-        <Pressable onPress={simulateConfirm} disabled={submitting}>
-          <Text style={s2.link}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'}</Text>
-        </Pressable>
+        {isLivePayment(pendingPayment) ? (
+          <Text style={s2.help}>Waiting for M-Pesa to confirm…</Text>
+        ) : (
+          <Pressable onPress={confirmPayment} disabled={submitting}>
+            <Text style={s2.link}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'}</Text>
+          </Pressable>
+        )}
       </View>
     );
 

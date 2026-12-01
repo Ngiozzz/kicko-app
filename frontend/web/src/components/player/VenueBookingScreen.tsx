@@ -5,7 +5,8 @@ import { apiFetch } from '@kicko/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { exploreApi, Venue, BookedSlot } from '../../lib/venuesApi';
-import { bookingsApi, paymentsApi, Booking, Payment, SplitFormat } from '../../lib/bookingsApi';
+import { bookingsApi, paymentsApi, Booking, Payment, SplitFormat, isPending } from '../../lib/bookingsApi';
+import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../lib/usePaymentPolling';
 import { sessionsApi } from '../../lib/sessionsApi';
 import { teamsApi, Team } from '../../lib/teamsApi';
 import { settingsApi, computeServiceFee, computeSessionSplit, ServiceFeeTier } from '../../lib/settingsApi';
@@ -287,12 +288,15 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
     }
   }
 
-  async function simulateConfirm() {
+  // Live payments: polled until the payer enters their PIN. Stub payments
+  // (local development): run once from the "Simulate" link.
+  async function confirmPayment(): Promise<'pending' | void> {
     if (!payment) return;
     setSubmitting(true);
     try {
-      const { booking } = await paymentsApi.confirm(payment.id);
-      setBooking(booking);
+      const result = await paymentsApi.confirm(payment.id);
+      if (isPending(result)) return 'pending';
+      setBooking(result.booking);
       setStage('success');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not confirm payment.');
@@ -300,6 +304,8 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
       setSubmitting(false);
     }
   }
+
+  usePaymentPolling(stage === 'stk' ? payment : null, confirmPayment, () => setFormError(PAYMENT_TIMEOUT_MESSAGE));
 
   if (error) {
     return (
@@ -523,9 +529,13 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
             We sent a payment prompt to <Text style={styles.stkStrong}>{payment.phone_number}</Text> for <Text style={styles.stkStrong}>KES {payment.amount.toLocaleString()}</Text>.
           </Text>
           {formError && <Text style={styles.error}>{formError}</Text>}
-          <Pressable onPress={simulateConfirm} disabled={submitting}>
-            <Text style={styles.linkText}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'}</Text>
-          </Pressable>
+          {isLivePayment(payment) ? (
+            !formError && <Text style={styles.stkBody}>Waiting for M-Pesa to confirm…</Text>
+          ) : (
+            <Pressable onPress={confirmPayment} disabled={submitting}>
+              <Text style={styles.linkText}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'}</Text>
+            </Pressable>
+          )}
         </View>
       )}
 
