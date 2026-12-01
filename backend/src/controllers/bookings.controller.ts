@@ -395,19 +395,47 @@ export async function listMyBookings(req: Request, res: Response) {
   res.status(200).json({ bookings: data });
 }
 
+/**
+ * The caller's own successful payments toward a booking, shaped as a
+ * receipt: amount, the phone it came from (middle digits hidden) and the
+ * provider reference to quote to support. Never other players' payments.
+ */
+async function loadMyReceipts(bookingId: string, userId: string) {
+  const { data } = await supabase
+    .from("payments")
+    .select("id, amount, phone_number, provider, provider_reference, completed_at")
+    .eq("booking_id", bookingId)
+    .eq("payer_id", userId)
+    .eq("status", "success")
+    .order("completed_at", { ascending: true });
+  return (data ?? []).map((p) => {
+    const digits = String(p.phone_number ?? "").replace(/\D/g, "");
+    return {
+      id: p.id as string,
+      amount: Number(p.amount),
+      phone: digits.length >= 9 ? `${digits.slice(0, 4)} ••• ${digits.slice(-3)}` : (p.phone_number as string),
+      method: "M-Pesa",
+      reference: p.provider_reference as string | null,
+      paid_at: p.completed_at as string | null,
+    };
+  });
+}
+
 /** Fetches a single booking — must belong to the caller, either as the one who made it or (for a split booking) as one of its named participants. */
 export async function getMyBooking(req: Request, res: Response) {
   const { booking, error } = await loadAccessibleBooking(req.params.id, req.user!.id);
   if (error) return res.status(500).json({ error: "Could not load booking." });
   if (!booking) return res.status(404).json({ error: "Booking not found." });
 
-  if (booking.booking_type !== "split") return res.status(200).json({ booking });
+  const my_payments = await loadMyReceipts(booking.id, req.user!.id);
+  if (booking.booking_type !== "split") return res.status(200).json({ booking, my_payments });
 
   const { data: participants } = await getBookingParticipants(booking.id);
   const shaped = (participants ?? []).map(shapeParticipant);
   const myParticipant = shaped.find((p) => p.user?.id === req.user!.id) ?? null;
   res.status(200).json({
     booking,
+    my_payments,
     participants: shaped,
     my_participant: myParticipant,
     is_organizer: booking.player_id === req.user!.id,

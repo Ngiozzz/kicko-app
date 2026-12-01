@@ -70,6 +70,10 @@ export type Payment = {
   status: 'pending' | 'success' | 'failed' | 'cancelled';
 };
 
+// The caller's own successful payment toward a booking (GET /api/bookings/:id).
+// phone has its middle digits hidden; reference is what support asks for.
+export type BookingReceipt = { id: string; amount: number; phone: string; method: string; reference: string | null; paid_at: string | null };
+
 // What /api/payments/:id/confirm answers while the payer hasn't entered
 // their PIN yet (HTTP 202).
 export type PaymentPending = { pending: true };
@@ -83,6 +87,7 @@ export const bookingsApi = {
   get: (id: string) =>
     apiFetch<{
       booking: Booking;
+      my_payments?: BookingReceipt[];
       participants?: BookingParticipant[];
       my_participant?: BookingParticipant | null;
       is_organizer?: boolean;
