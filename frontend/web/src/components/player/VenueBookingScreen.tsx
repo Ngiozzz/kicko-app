@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { apiFetch } from '@kicko/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -35,6 +35,9 @@ const DEFAULT_SERVICE_FEE_TIERS: ServiceFeeTier[] = [
 ];
 
 type Stage = 'form' | 'stk' | 'success';
+
+const nairobiDay = (iso: string) => new Date(iso).toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short' });
+const nairobiTime = (iso: string) => new Date(iso).toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit', hour12: false });
 // Squad sports: solo, 'team' (one team playing among itself) or 'split'
 // (versus: home and away sides). Pair sports: solo or 'split' (split booking).
 type BookingMode = 'solo' | 'split' | 'team';
@@ -83,6 +86,8 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
   const [booking, setBooking] = useState<Booking | null>(null);
   const [payment, setPayment] = useState<Payment | null>(null);
   const [serviceFeeTiers, setServiceFeeTiers] = useState<ServiceFeeTier[]>(DEFAULT_SERVICE_FEE_TIERS);
+  // How long before kick-off the match code appears (admin setting).
+  const [codeShowMinutes, setCodeShowMinutes] = useState(15);
 
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const { width } = useWindowDimensions();
@@ -181,7 +186,10 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
   useEffect(() => {
     settingsApi
       .get()
-      .then(({ settings }) => setServiceFeeTiers(settings.service_fee_tiers))
+      .then(({ settings }) => {
+        setServiceFeeTiers(settings.service_fee_tiers);
+        setCodeShowMinutes(settings.match_code_show_before_minutes);
+      })
       .catch(() => {});
   }, []);
 
@@ -298,8 +306,13 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
       if (isPending(result)) return 'pending';
       setBooking(result.booking);
       setStage('success');
+      // Clear the picked hours and show the slot as taken straight away.
+      setRange(null);
+      if (id) exploreApi.availability(id, selectedDate).then(({ booked }) => setBooked(booked)).catch(() => {});
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not confirm payment.');
+      // A failed live payment releases the slot server-side; let them try again.
+      if (isLivePayment(payment)) setStage('form');
     } finally {
       setSubmitting(false);
     }
@@ -340,8 +353,9 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
   // "Your booking" — appears once a date and time are picked, right under
   // the time picker and above the reviews, so the page reads top to bottom
   // as the booking journey (same order as the public venue page).
-  const bookingCard = picked && (
-    <View style={[styles.section, styles.bookingCard]}>
+  // Stays up after paying even though the picked hours are cleared.
+  const bookingCard = (picked || stage !== 'form') && (
+    <View style={[styles.section, styles.bookingCard, stage === 'success' && styles.bookingCardDone]}>
       {stage === 'form' && (
         <>
           <View style={styles.summary}>
@@ -540,16 +554,62 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
       )}
 
       {stage === 'success' && booking && (
-        <View style={styles.stkPanel}>
-          <Text style={styles.summaryEyebrow}>Booked</Text>
-          <Text style={styles.stkTitle}>You're playing {shortDateLabel(selectedDate).toLowerCase() === 'today' || shortDateLabel(selectedDate).toLowerCase() === 'tomorrow' ? shortDateLabel(selectedDate).toLowerCase() : `on ${shortDateLabel(selectedDate)}`}</Text>
-          <Text style={styles.stkBody}>
-            {venue.name}, {new Date(booking.start_at).toLocaleTimeString('en-KE', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit', hour12: false })}. KES {booking.total_amount.toLocaleString()} paid with M-Pesa.
+        <View style={styles.done}>
+          <View style={styles.doneHead}>
+            <View style={styles.doneTick}>
+              <Text style={styles.doneTickText}>✓</Text>
+            </View>
+            <Text style={styles.summaryEyebrow}>Booked and paid</Text>
+          </View>
+          <Text style={[styles.doneTitle, narrow && styles.doneTitleNarrow]}>
+            You're playing {['today', 'tomorrow'].includes(shortDateLabel(selectedDate).toLowerCase()) ? shortDateLabel(selectedDate).toLowerCase() : `on ${shortDateLabel(selectedDate)}`}
           </Text>
-          <Pressable style={styles.btn} onPress={() => router.push(`/player/bookings/${booking.id}` as any)}>
+          <Text style={styles.doneWhen}>
+            {nairobiDay(booking.start_at)} · {nairobiTime(booking.start_at)}–{nairobiTime(booking.end_at)}
+          </Text>
+          <Text style={styles.doneWhere}>
+            {venue.name} · {venue.location}
+          </Text>
+
+          <View style={styles.donePaid}>
+            <Text style={styles.donePaidAmount}>KES {booking.total_amount.toLocaleString()} paid with M-Pesa</Text>
+            {payment?.provider_reference && <Text style={styles.donePaidRef}>Ref {payment.provider_reference.replace(/^KCK-/, '').slice(0, 8).toUpperCase()}</Text>}
+          </View>
+
+          <View style={styles.nextSteps}>
+            <Text style={styles.nextTitle}>What happens next</Text>
+            <Text style={styles.nextLine}>
+              <Text style={styles.nextNum}>1 </Text>Your match code appears on your booking at{' '}
+              <Text style={styles.nextStrong}>{nairobiTime(new Date(new Date(booking.start_at).getTime() - codeShowMinutes * 60000).toISOString())}</Text>.
+            </Text>
+            <Text style={styles.nextLine}>
+              <Text style={styles.nextNum}>2 </Text>Show it to the venue staff when you arrive.
+            </Text>
+          </View>
+
+          <Pressable style={[styles.btn, styles.btnFull]} onPress={() => router.push(`/player/bookings/${booking.id}` as any)}>
             <Text style={styles.btnText}>See your booking</Text>
           </Pressable>
-          <View style={{ marginTop: 18 }}>
+          <View style={styles.doneLinks}>
+            <Pressable
+              style={styles.doneChip}
+              accessibilityRole="link"
+              onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.location}`)}`)}
+            >
+              <Text style={styles.doneChipText}>Directions</Text>
+            </Pressable>
+            <Pressable
+              style={styles.doneChip}
+              onPress={() => {
+                setStage('form');
+                setBooking(null);
+                setPayment(null);
+              }}
+            >
+              <Text style={styles.doneChipText}>Book another time</Text>
+            </Pressable>
+          </View>
+          <View style={{ marginTop: 18, alignSelf: 'stretch' }}>
             <PushPrompt context="booked" />
           </View>
         </View>
@@ -737,6 +797,28 @@ const styles = StyleSheet.create({
 
   // Your booking
   bookingCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.accent, borderRadius: radius.lg, padding: 18 },
+  bookingCardDone: { borderColor: colors.good },
+
+  done: { gap: 4 },
+  doneHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  doneTick: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.good, alignItems: 'center', justifyContent: 'center' },
+  doneTickText: { fontFamily: fonts.sansBold, fontSize: 12, color: '#fff' },
+  doneTitle: { fontFamily: fonts.serif, fontSize: 24, color: colors.text },
+  doneTitleNarrow: { fontSize: 21 },
+  doneWhen: { fontFamily: fonts.serifMedium, fontSize: 16, color: colors.text, marginTop: 4 },
+  doneWhere: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
+  donePaid: { marginTop: 14, padding: 12, borderRadius: radius.md, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  donePaidAmount: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.good },
+  donePaidRef: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.textSoft, letterSpacing: 0.4 },
+  nextSteps: { marginTop: 14, gap: 6 },
+  nextTitle: { fontFamily: fonts.sansBold, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6, color: colors.textSoft, marginBottom: 2 },
+  nextLine: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.text, lineHeight: 20 },
+  nextNum: { fontFamily: fonts.sansBold, color: colors.accent },
+  nextStrong: { fontFamily: fonts.sansBold, color: colors.text },
+  btnFull: { alignSelf: 'stretch', paddingHorizontal: 20 },
+  doneLinks: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
+  doneChip: { flexGrow: 1, borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 16, alignItems: 'center', backgroundColor: colors.bg },
+  doneChipText: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.text },
   summary: { paddingBottom: 14, borderBottomWidth: 1, borderColor: colors.border },
   summaryEyebrow: { fontFamily: fonts.sansSemiBold, fontSize: 12, color: colors.accent },
   summaryWhen: { fontFamily: fonts.sansBold, fontSize: 18, color: colors.text, marginTop: 2 },
