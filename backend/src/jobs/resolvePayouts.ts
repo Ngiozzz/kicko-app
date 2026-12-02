@@ -1,5 +1,6 @@
 import { supabase } from "../config/supabase.js";
-import { initiateB2CPayout } from "../services/b2c.service.js";
+import { initiateB2CPayout, PAYOUTS_SEND_REAL_MONEY } from "../services/b2c.service.js";
+import { activePaymentProvider } from "../services/stk.service.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
@@ -99,6 +100,11 @@ async function resolveDuePayouts() {
       }
       continue; // no payout details on file yet
     }
+
+    // Real money came in but payouts are still the stub: don't pretend.
+    // The payout stays pending (owners see the truth) until Kicko pays it
+    // by hand or real payouts are built — see b2c.service.ts.
+    if (activePaymentProvider() === "paystack" && !PAYOUTS_SEND_REAL_MONEY) continue;
 
     const result = await initiateB2CPayout({
       payoutType: venue.payout_type,

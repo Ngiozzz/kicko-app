@@ -19,6 +19,16 @@ export interface B2CResult {
  * nothing that calls initiateB2CPayout needs to change. See
  * jobs/resolvePayouts.ts for the only caller today.
  */
+/**
+ * Whether initiateB2CPayout actually sends money. False while it's the stub
+ * above. Once real players pay real money (PAYMENT_PROVIDER=paystack), the
+ * stub must not run: it would mark payouts "paid" and tell owners money was
+ * sent when none was. jobs/resolvePayouts.ts checks this and leaves those
+ * payouts pending for Kicko to pay by hand. Flip to true when this file
+ * sends real payouts (Paystack Transfers or Daraja B2C).
+ */
+export const PAYOUTS_SEND_REAL_MONEY = false;
+
 export async function initiateB2CPayout(params: {
   payoutType: "phone" | "paybill" | "till";
   payoutNumber: string;
