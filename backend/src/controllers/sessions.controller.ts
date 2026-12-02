@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { computeFeeInclusiveRefund, computeRefundPct, computeSessionSplit, wholeHoursBetween, MAX_BOOKING_HOURS } from "../services/pricing.service.js";
 import { getPlatformSettings, type PlatformSettings } from "../services/settings.service.js";
+import { refundStartStatus } from "../jobs/processRefunds.js";
 import { initiateStkPush, StkPushError, type StkPushResult } from "../services/stk.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { notify } from "../services/notifications.service.js";
@@ -214,7 +215,7 @@ async function refundAllPaidParticipants(session: { id: string; start_at: string
       amount: refundAmount,
       pct: computeRefundPct(isWalkIn(session), hoursToKickoff(session), settings),
       reason,
-      status: "completed",
+      status: refundStartStatus(),
       resolved_at: new Date().toISOString(),
     });
     if (error) console.error(`refundAllPaidParticipants: failed for participant ${participant.id}`, error);
@@ -1250,7 +1251,7 @@ export async function removeParticipant(req: Request, res: Response) {
         amount: refundAmount,
         pct: computeRefundPct(isWalkIn(session), hoursToKickoff(session), settings),
         reason: isSelf ? "Participant left the session" : "Removed by captain",
-        status: "completed",
+        status: refundStartStatus(),
         requested_by: callerId,
         resolved_by: callerId,
         resolved_at: new Date().toISOString(),

@@ -36,7 +36,7 @@ export type Booking = {
   payouts?: { status: 'pending' | 'held' | 'paid' | 'failed' | 'cancelled'; amount: number }[];
   // Owner/manager listing only: match-code check-in for this game (never the code itself).
   checkin?: VenueCheckIn | null;
-  refunds?: { status: 'pending' | 'approved' | 'denied' | 'completed'; amount: number; pct: number }[];
+  refunds?: { status: 'pending' | 'approved' | 'processing' | 'denied' | 'completed' | 'failed'; amount: number; pct: number }[];
 };
 
 // A fixed, known 2/4-person group booking (tennis singles/doubles) — see

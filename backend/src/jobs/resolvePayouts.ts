@@ -3,6 +3,7 @@ import { initiateB2CPayout, payoutsSendRealMoney, payoutReference } from "../ser
 import { activePaymentProvider } from "../services/stk.service.js";
 import { verifyTransfer } from "../services/paystack.service.js";
 import { notify } from "../services/notifications.service.js";
+import { warnAdmins } from "../services/adminAlerts.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { getPlatformSettings } from "../services/settings.service.js";
@@ -155,7 +156,7 @@ async function sendPayout(payout: DuePayout, venue: NonNullable<DuePayout["venue
   if (result.status === "retry") {
     // Nothing was sent: release the claim so a later run tries again.
     await supabase.from("payouts").update({ provider_reference: null }).eq("id", payout.id).eq("status", "pending");
-    await warnAdmins(result.failureReason ?? "Payouts are waiting to be sent.");
+    await warnAdmins("Payouts need attention", result.failureReason ?? "Payouts are waiting to be sent.");
     return;
   }
   if (result.status === "pending") return; // in flight: the webhook or settleInFlight finishes it
@@ -184,7 +185,7 @@ async function settleInFlight() {
       } else if (transfer.status === "failed" || transfer.status === "reversed") {
         await finalizePayout(row.id, { ok: false, reference: row.provider_reference!, reason: transfer.reason || "Paystack couldn't complete the transfer." });
       } else if (transfer.status === "otp") {
-        await warnAdmins("Paystack is asking for an OTP on every transfer. Turn off transfer OTP in Paystack so payouts go out automatically.");
+        await warnAdmins("Payouts need attention", "Paystack is asking for an OTP on every transfer. Turn off transfer OTP in Paystack so payouts go out automatically.");
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -193,20 +194,6 @@ async function settleInFlight() {
         await supabase.from("payouts").update({ provider_reference: null }).eq("id", row.id).eq("status", "pending");
       }
     }
-  }
-}
-
-// At most one admin alert per few hours for the same payout problem.
-const WARN_EVERY_MS = 6 * 60 * 60 * 1000;
-const lastWarned = new Map<string, number>();
-async function warnAdmins(message: string) {
-  const last = lastWarned.get(message) ?? 0;
-  if (Date.now() - last < WARN_EVERY_MS) return;
-  lastWarned.set(message, Date.now());
-  console.warn("Payouts:", message);
-  const { data: admins } = await supabase.from("users").select("id").in("role", ["admin", "ceo"]);
-  for (const admin of admins ?? []) {
-    await notify({ userId: admin.id, type: "payout_attention", title: "Payouts need attention", body: message, link: "/admin-dashboard/payments" });
   }
 }
 

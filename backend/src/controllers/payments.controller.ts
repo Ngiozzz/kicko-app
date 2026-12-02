@@ -8,6 +8,7 @@ import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { activePaymentProvider } from "../services/stk.service.js";
 import { finalizePayout } from "../jobs/resolvePayouts.js";
+import { settleRefundFromWebhook } from "../jobs/processRefunds.js";
 import { isValidWebhookSignature, toSubunits, verifyTransaction, type PaystackTransaction } from "../services/paystack.service.js";
 
 type Payment = Record<string, any>;
@@ -280,6 +281,18 @@ export async function paystackWebhook(req: Request, res: Response) {
   res.sendStatus(200);
 
   const tx = event.data;
+
+  // Refunds finishing (data carries the refund's own id, not a reference).
+  if (event.event === "refund.processed" || event.event === "refund.failed") {
+    const refundId = (event.data as unknown as { id?: number | string } | undefined)?.id;
+    if (refundId != null) {
+      await settleRefundFromWebhook(String(refundId), event.event === "refund.processed" ? "processed" : "failed").catch((err) =>
+        console.error("Paystack refund webhook failed:", err)
+      );
+    }
+    return;
+  }
+
   if (!tx?.reference) return;
 
   // Venue payouts (Paystack Transfers) finishing.

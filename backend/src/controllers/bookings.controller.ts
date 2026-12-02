@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { computeFeeInclusiveRefund, computeServiceFee, computeSessionSplit, computeRefundPct, wholeHoursBetween, MAX_BOOKING_HOURS } from "../services/pricing.service.js";
 import { getPlatformSettings, type PlatformSettings } from "../services/settings.service.js";
+import { refundStartStatus } from "../jobs/processRefunds.js";
 import { initiateStkPush, StkPushError, type StkPushResult } from "../services/stk.service.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
@@ -62,7 +63,8 @@ async function refundAllPaidBookingParticipants(booking: { id: string; start_at:
       amount: refundAmount,
       pct: computeRefundPct(booking.is_walk_in, hoursToKickoff(booking), settings),
       reason: `${reason} (${participant.user?.name ?? "participant"})`,
-      status: "completed",
+      payer_id: participant.user?.id ?? null,
+      status: refundStartStatus(),
       resolved_at: new Date().toISOString(),
     });
     if (error) console.error(`refundAllPaidBookingParticipants: failed for participant ${participant.id}`, error);
@@ -556,7 +558,8 @@ export async function cancelMyBooking(req: Request, res: Response) {
       amount: refundAmount,
       pct: refundPct,
       reason: "Player cancellation",
-      status: "completed",
+      payer_id: booking.player_id,
+      status: refundStartStatus(),
       requested_by: req.user!.id,
       resolved_by: req.user!.id,
       resolved_at: new Date().toISOString(),

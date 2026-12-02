@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { refundStartStatus } from "../jobs/processRefunds.js";
 import { supabase } from "../config/supabase.js";
 import { reverseServiceFee } from "./pricing.service.js";
 import type { PlatformSettings } from "./settings.service.js";
@@ -418,22 +419,22 @@ export async function adminRefund(payoutId: string, adminId: string, settings: P
       const { data: payments } = await supabase.from("payments").select("amount").eq("status", "success").eq("session_participant_id", p.id);
       const paid = (payments ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
       const amount = +(paid - reverseServiceFee(paid, tiers)).toFixed(2);
-      if (amount > 0) await supabase.from("refunds").insert({ session_participant_id: p.id, amount, pct: 100, reason, status: "completed", requested_by: adminId, resolved_by: adminId, resolved_at: now });
+      if (amount > 0) await supabase.from("refunds").insert({ session_participant_id: p.id, amount, pct: 100, reason, status: refundStartStatus(), requested_by: adminId, resolved_by: adminId, resolved_at: now });
     }
     await supabase.from("bookings").update({ status: "cancelled", payment_status: "refunded", cancelled_at: now }).eq("session_id", game.sessionId).neq("status", "cancelled");
     await supabase.from("match_sessions").update({ phase: "cancelled", cancellation_reason: reason }).eq("id", game.sessionId);
   } else if (game.bookingType === "split") {
-    const { data: participants } = await supabase.from("booking_participants").select("paid_amount").eq("booking_id", game.bookingId!).eq("paid", true);
+    const { data: participants } = await supabase.from("booking_participants").select("paid_amount, user_id").eq("booking_id", game.bookingId!).eq("paid", true);
     for (const p of participants ?? []) {
       const paid = Number(p.paid_amount);
       const amount = +(paid - reverseServiceFee(paid, tiers)).toFixed(2);
-      if (amount > 0) await supabase.from("refunds").insert({ booking_id: game.bookingId, amount, pct: 100, reason, status: "completed", requested_by: adminId, resolved_by: adminId, resolved_at: now });
+      if (amount > 0) await supabase.from("refunds").insert({ booking_id: game.bookingId, payer_id: p.user_id, amount, pct: 100, reason, status: refundStartStatus(), requested_by: adminId, resolved_by: adminId, resolved_at: now });
     }
     await supabase.from("bookings").update({ status: "cancelled", payment_status: "refunded", cancelled_at: now }).eq("id", game.bookingId!);
   } else {
     const { data: booking } = await supabase.from("bookings").select("subtotal").eq("id", game.bookingId!).single();
     const amount = Number(booking?.subtotal ?? payout.amount);
-    await supabase.from("refunds").insert({ booking_id: game.bookingId, amount, pct: 100, reason, status: "completed", requested_by: adminId, resolved_by: adminId, resolved_at: now });
+    await supabase.from("refunds").insert({ booking_id: game.bookingId, amount, pct: 100, reason, status: refundStartStatus(), requested_by: adminId, resolved_by: adminId, resolved_at: now });
     await supabase.from("bookings").update({ status: "cancelled", payment_status: "refunded", cancelled_at: now, refund_amount: amount, refund_pct: 100 }).eq("id", game.bookingId!);
   }
 

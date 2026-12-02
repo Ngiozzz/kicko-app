@@ -149,3 +149,32 @@ export async function initiateTransfer(params: { recipientCode: string; amountKe
 export async function verifyTransfer(reference: string): Promise<PaystackTransfer> {
   return paystackFetch<PaystackTransfer>(`/transfer/verify/${encodeURIComponent(reference)}`);
 }
+
+// ── Refunds ──────────────────────────────────────────────────────────────
+// Sent back to the payer through the channel they paid with (M-Pesa).
+// Paystack takes the money from the balance / upcoming settlements.
+
+export interface PaystackRefund {
+  id: number;
+  status: string; // "pending" | "processing" | "processed" | "failed" | "needs-attention"
+  amount: number; // subunits
+  transaction?: { reference?: string } | number;
+  message?: string;
+}
+
+export async function createRefund(params: { transactionReference: string; amountKes: number; note: string }): Promise<PaystackRefund> {
+  return paystackFetch<PaystackRefund>("/refund", {
+    method: "POST",
+    body: JSON.stringify({
+      transaction: params.transactionReference,
+      amount: toSubunits(params.amountKes),
+      currency: "KES",
+      customer_note: params.note.slice(0, 100),
+      merchant_note: params.note.slice(0, 100),
+    }),
+  });
+}
+
+export async function fetchRefund(id: string): Promise<PaystackRefund> {
+  return paystackFetch<PaystackRefund>(`/refund/${encodeURIComponent(id)}`);
+}
