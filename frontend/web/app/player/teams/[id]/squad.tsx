@@ -8,6 +8,7 @@ import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
 import { copyToClipboard } from '../../../../src/lib/copyToClipboard';
 import { refreshMyTeams } from '../../../../src/lib/useMyTeams';
+import { LinkButton } from '../../../../src/components/ui';
 
 // Team page (review P8.2–P8.6):
 //   1. Who's on the team, with one role label each (no "Captain" + "Member")
@@ -155,12 +156,8 @@ export default function TeamPage() {
 
           {isCaptain && (
             <View style={styles.subActions}>
-              <Pressable onPress={() => setShowPhone((v) => !v)}>
-                <Text style={styles.textLink}>{showPhone ? 'Hide phone invite' : 'Invite by phone number'}</Text>
-              </Pressable>
-              <Pressable disabled={busy} onPress={() => run(() => teamsApi.resetLink(id))}>
-                <Text style={styles.textLinkSoft}>Make a new link</Text>
-              </Pressable>
+              <LinkButton onPress={() => setShowPhone((v) => !v)} label={showPhone ? 'Hide phone invite' : 'Invite by phone number'} />
+              <LinkButton disabled={busy} onPress={() => run(() => teamsApi.resetLink(id))} variant="quiet" label="Make a new link" />
             </View>
           )}
           {isCaptain && showPhone && (
@@ -254,13 +251,9 @@ export default function TeamPage() {
                     ) : (
                       <View style={styles.panelActions}>
                         {m.status === 'accepted' && (
-                          <Pressable onPress={() => setConfirm({ kind: 'captain', memberId: m.id })}>
-                            <Text style={styles.textLink}>Make captain</Text>
-                          </Pressable>
+                          <LinkButton onPress={() => setConfirm({ kind: 'captain', memberId: m.id })} label="Make captain" />
                         )}
-                        <Pressable onPress={() => setConfirm({ kind: 'remove', memberId: m.id })}>
-                          <Text style={styles.textLinkDanger}>{m.status === 'invited' ? 'Cancel invite' : 'Remove from team'}</Text>
-                        </Pressable>
+                        <LinkButton onPress={() => setConfirm({ kind: 'remove', memberId: m.id })} variant="danger" label={m.status === 'invited' ? 'Cancel invite' : 'Remove from team'} />
                       </View>
                     )}
                   </View>
@@ -309,15 +302,11 @@ export default function TeamPage() {
             </View>
           ) : isCaptain ? (
             <>
-              <Pressable onPress={() => setConfirm({ kind: 'delete' })}>
-                <Text style={styles.textLinkDanger}>Delete team</Text>
-              </Pressable>
+              <LinkButton onPress={() => setConfirm({ kind: 'delete' })} variant="danger" label="Delete team" />
               {accepted.length > 1 && <Text style={styles.hint}>To leave, make someone else captain first.</Text>}
             </>
           ) : (
-            <Pressable onPress={() => setConfirm({ kind: 'leave' })}>
-              <Text style={styles.textLinkDanger}>Leave team</Text>
-            </Pressable>
+            <LinkButton onPress={() => setConfirm({ kind: 'leave' })} variant="danger" label="Leave team" />
           )}
         </View>
       )}

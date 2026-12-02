@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
 import { venuePhotoAssistApi, Venue } from '../../lib/venuesApi';
+import { LinkButton } from '../ui';
 import { Payment, isPending } from '../../lib/bookingsApi';
 import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../lib/usePaymentPolling';
 
@@ -76,9 +77,7 @@ export function PhotoAssistCard({
       <View style={styles.card}>
         <Text style={styles.title}>Can't add photos yourself?</Text>
         <Text style={styles.body}>Pay a flat KES {FEE} and our team will add photos to this venue for you.</Text>
-        <Pressable onPress={() => setStage('form')} style={styles.linkBtn}>
-          <Text style={styles.linkBtnText}>Ask admin to add photos →</Text>
-        </Pressable>
+        <LinkButton onPress={() => setStage('form')} label="Ask admin to add photos" style={{ marginTop: 10 }} />
       </View>
     );
   }
@@ -120,9 +119,7 @@ export function PhotoAssistCard({
       {isLivePayment(payment) ? (
         <Text style={styles.body}>Waiting for M-Pesa to confirm…</Text>
       ) : (
-        <Pressable onPress={confirmPayment} disabled={submitting} style={styles.linkBtn}>
-          <Text style={styles.linkBtnText}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
-        </Pressable>
+        <LinkButton onPress={confirmPayment} disabled={submitting} variant="quiet" label={submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'} style={{ marginTop: 10 }} />
       )}
     </View>
   );

@@ -15,6 +15,7 @@ import { KickoLoader } from '../../../../src/components/KickoLoader';
 import { DaySchedule } from '../../../../src/components/venue/DaySchedule';
 import { dateOptions, kenyaToday, localDate } from '../../../../src/lib/slots';
 import { useNow } from '../../../../src/components/TimePicker';
+import { LinkButton } from '../../../../src/components/ui';
 
 // Owner → one venue. Answers, top to bottom: what does it look like, is it
 // live and who runs it, what's booked (day by day, hour by hour), how is it
@@ -94,9 +95,7 @@ export default function VenueOverview() {
     <View style={styles.page}>
       <VenuePhotos photos={venue.photos} sport={venue.sport as Sport} narrow={isMobile} venueName={venue.name} />
       {venue.photos.length === 0 && (
-        <Link href={editHref} style={styles.addPhotos}>
-          Add photos. Players book more when they can see the pitch ›
-        </Link>
+        <LinkButton href={editHref} label="Add photos. Players book more when they can see the pitch" variant="primary" />
       )}
 
       {/* Header */}
@@ -159,9 +158,7 @@ export default function VenueOverview() {
       <View style={styles.section}>
         <View style={styles.secHead}>
           <Text style={styles.secTitle}>Prices & hours</Text>
-          <Link href={editHref} style={styles.secLink}>
-            Change ›
-          </Link>
+          <LinkButton href={editHref} label="Change" style={{ alignSelf: 'center' }} />
         </View>
         <View style={styles.card}>
           <View style={styles.kv}>
@@ -195,9 +192,7 @@ export default function VenueOverview() {
         <View style={styles.secHead}>
           <Text style={styles.secTitle}>Reviews</Text>
           {count > 0 && (
-            <Link href={`/owner/venues/${id}/reviews` as any} style={styles.secLink}>
-              All {count} ›
-            </Link>
+            <LinkButton href={`/owner/venues/${id}/reviews` as any} label={`All ${count}`} style={{ alignSelf: 'center' }} />
           )}
         </View>
         {count === 0 ? (

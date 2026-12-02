@@ -5,6 +5,7 @@ import { colors, fonts, radius, supabase } from '@kicko/shared';
 import { VenueForm, VenueFormValue, venueInputFromForm } from '../../../src/components/owner/VenueForm';
 import { venuesApi, Venue } from '../../../src/lib/venuesApi';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { LinkButton } from '../../../src/components/ui';
 
 // Owner → Add a venue. How listing works (three steps) up top, then the same
 // sectioned form as Edit venue with "Submit for review" in its sticky bar.
@@ -133,9 +134,7 @@ export default function NewVenue() {
           <Text style={styles.title}>Add a venue</Text>
           <Text style={styles.subtitle}>Free to list. You keep the full slot price.</Text>
         </View>
-        <Link href="/owner/venues" style={styles.cancel}>
-          Cancel
-        </Link>
+        <LinkButton href="/owner/venues" label="Cancel" size="md" />
       </View>
 
       <View style={styles.steps}>

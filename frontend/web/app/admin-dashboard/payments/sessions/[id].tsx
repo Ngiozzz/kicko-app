@@ -5,6 +5,7 @@ import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, AdminSessionDetail, TxUser } from '../../../../src/lib/adminApi';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
+import { LinkButton } from '../../../../src/components/ui';
 
 // Admin → Payments → Match sessions → one session: the whole story of a
 // shared game, including the ones that never became a booking (cancelled
@@ -145,9 +146,8 @@ export default function AdminSessionDetailPage() {
           <Text style={[styles.badge, ph.tone === 'good' ? styles.badgeGood : ph.tone === 'warn' ? styles.badgeWarn : ph.tone === 'bad' ? styles.badgeBad : styles.badgeMuted]}>{ph.label}</Text>
           <Text style={[styles.badge, styles.badgeMuted]}>{isTeam ? 'Team game' : 'Versus'}</Text>
         </View>
-        <Link href={`/admin-dashboard/venues/${s.venue?.id}` as any} style={styles.title}>
-          {s.venue?.name ?? 'Venue'}
-        </Link>
+        <Text style={styles.title}>{s.venue?.name ?? 'Venue'}</Text>
+        <LinkButton href={`/admin-dashboard/venues/${s.venue?.id}` as any} label="Venue page" />
         <Text style={styles.meta}>
           {when(s.start_at)}–{timeOf(s.end_at)} · {s.venue?.location}
         </Text>
@@ -229,9 +229,7 @@ export default function AdminSessionDetailPage() {
                         </View>
                         <View style={styles.flex}>
                           {u ? (
-                            <Link href={`/admin-dashboard/users/${u.id}` as any} style={styles.personName}>
-                              {u.name}
-                            </Link>
+                            <LinkButton href={`/admin-dashboard/users/${u.id}` as any} label={u.name} variant="quiet" />
                           ) : (
                             <Text style={styles.personName}>Unknown</Text>
                           )}

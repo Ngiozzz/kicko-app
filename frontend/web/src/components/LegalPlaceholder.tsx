@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { Link } from 'expo-router';
+
 import { colors, fonts } from '@kicko/shared';
+import { LinkButton } from './ui';
 
 // Honest "not written yet" placeholder — deliberately not fabricated
 // legal text. Swap this out once real Privacy/Terms copy exists.
@@ -9,9 +10,7 @@ export function LegalPlaceholder({ title }: { title: string }) {
     <View style={styles.root}>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.body}>This page hasn't been written yet — check back once Kicko is closer to launch.</Text>
-      <Link href="/" style={styles.link}>
-        Back to Kicko
-      </Link>
+      <LinkButton href="/" label="Back to Kicko" />
     </View>
   );
 }

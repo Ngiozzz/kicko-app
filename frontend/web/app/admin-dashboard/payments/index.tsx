@@ -5,6 +5,7 @@ import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, PaymentsOverview } from '../../../src/lib/adminApi';
 import { HeldPayouts } from '../../../src/components/admin/HeldPayouts';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { LinkButton } from '../../../src/components/ui';
 
 // Admin → Payments: the money across Kicko, then payouts waiting for an
 // admin's decision (HeldPayouts: pay the owner or refund the players), then
@@ -62,9 +63,7 @@ export default function AdminPayments() {
             </View>
           </View>
           {money.needsAttention > 0 && (
-            <Link href="/admin-dashboard/payments/transactions?filter=attention" style={styles.attention}>
-              {money.needsAttention} {money.needsAttention === 1 ? 'payment needs' : 'payments need'} a look ›
-            </Link>
+            <LinkButton href="/admin-dashboard/payments/transactions?filter=attention" variant="danger" label={`${money.needsAttention} ${money.needsAttention === 1 ? 'payment needs' : 'payments need'} a look`} />
           )}
         </View>
       ) : null}

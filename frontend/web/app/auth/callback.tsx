@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import { colors, fonts, apiFetch, supabase } from '@kicko/shared';
 import { AuthLayout } from '../../src/components/AuthLayout';
 import { resolveNext } from '../../src/lib/roleRoute';
 import { readAndClearOAuthIntent } from '../../src/lib/oauthIntent';
 import { KickoLoader } from '../../src/components/KickoLoader';
+import { LinkButton } from '../../src/components/ui';
 
 const BULLETS = [
   'Real-time bookings across every court you manage',
@@ -159,9 +160,7 @@ export default function AuthCallback() {
     <AuthLayout headline="Good to have you back." subhead="Everything you need to run your venues, in one place." bullets={BULLETS}>
       <Text style={styles.title}>Sign-in didn't go through</Text>
       <Text style={styles.subtitle}>{error}</Text>
-      <Link href={backHref} style={styles.link}>
-        Back to sign in
-      </Link>
+      <LinkButton href={backHref} label="Back to sign in" style={{ alignSelf: 'center' }} />
     </AuthLayout>
   );
 }

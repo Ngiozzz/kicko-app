@@ -9,6 +9,7 @@ import { InstallGuide } from '../src/components/InstallGuide';
 import { helpContent } from '../src/content/helpContent';
 import type { Role } from '../src/content/roleContent';
 import { resolveHomeRoute } from '../src/lib/roleRoute';
+import { LinkButton } from '../src/components/ui';
 
 // Help Center (/help): replaces the old dead "Help Center" / "Documentation"
 // labels in the dashboards. Opens on the signed-in person's role (or
@@ -56,9 +57,7 @@ export default function Help() {
             <Logo />
           </Pressable>
         </Link>
-        <Link href={(home ?? '/venues') as any} style={styles.navLink}>
-          {home ? 'Back to Kicko' : 'Browse venues'}
-        </Link>
+        <LinkButton href={(home ?? '/venues') as any} label={home ? 'Back to Kicko' : 'Browse venues'} style={{ alignSelf: 'center' }} />
       </View>
 
       <View style={styles.wrap}>

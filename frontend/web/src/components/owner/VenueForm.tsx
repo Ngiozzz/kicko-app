@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
-import { Field } from '../ui';
+import { Field, LinkButton } from '../ui';
 import { SportIcon, Sport } from '../SportIcon';
 import { PayoutType, VenueInput } from '../../lib/venuesApi';
 import { VenuePhotoGallery } from './VenuePhotoGallery';
@@ -289,9 +289,7 @@ export function VenueForm({
               onChangeText={(v) => set('payoutNumber', v)}
             />
             {form.payoutType === 'paybill' && <Field label="Account number" placeholder="e.g. your venue name" value={form.payoutAccountRef} onChangeText={(v) => set('payoutAccountRef', v)} />}
-            <Pressable onPress={() => setForm((f) => ({ ...f, payoutType: null, payoutNumber: '', payoutAccountRef: '' }))} style={styles.removeLink}>
-              <Text style={styles.removeText}>Remove payout details</Text>
-            </Pressable>
+            <LinkButton onPress={() => setForm((f) => ({ ...f, payoutType: null, payoutNumber: '', payoutAccountRef: '' }))} variant="danger" label="Remove payout details" />
           </View>
         ) : (
           <Text style={styles.warnBad}>Not set up. Bookings still come in, but we can't pay you until you add this.</Text>

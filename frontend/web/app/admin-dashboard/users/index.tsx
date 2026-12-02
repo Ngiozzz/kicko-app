@@ -6,7 +6,7 @@ import { adminApi, AdminUser } from '../../../src/lib/adminApi';
 import { makeTempPassword } from '../../../src/lib/managersApi';
 import { RoleAvatar, ROLE_LABEL, ROLE_STYLE, isPendingAdmin } from '../../../src/components/admin/RoleAvatar';
 import { Drawer } from '../../../src/components/owner/Drawer';
-import { Field } from '../../../src/components/ui';
+import { Field, LinkButton } from '../../../src/components/ui';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 
 // Admin → Users: every account. Search by name, email or phone; filter by
@@ -221,9 +221,7 @@ export default function AdminUsers() {
             {pending.length} {pending.length === 1 ? 'admin is' : 'admins are'} waiting for a CEO's sign-off
           </Text>
           {pending.map((u) => (
-            <Link key={u.id} href={`/admin-dashboard/users/${u.id}` as any} style={styles.pendingLink}>
-              {u.name} ›
-            </Link>
+            <LinkButton key={u.id} href={`/admin-dashboard/users/${u.id}` as any} label={u.name} />
           ))}
         </View>
       )}

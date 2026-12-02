@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, AdminTransaction, TxUser } from '../../../../src/lib/adminApi';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
+import { LinkButton } from '../../../../src/components/ui';
 
 // Admin → Payments → Transactions → one transaction: the whole story.
 //   1. What it was: venue, when, type, booking status
@@ -44,9 +45,7 @@ function Person({ u, extra, right }: { u: TxUser | undefined; extra?: string | n
       </View>
       <View style={styles.flex}>
         {u ? (
-          <Link href={`/admin-dashboard/users/${u.id}` as any} style={styles.personName}>
-            {u.name}
-          </Link>
+          <LinkButton href={`/admin-dashboard/users/${u.id}` as any} label={u.name} variant="quiet" />
         ) : (
           <Text style={styles.personName}>Unknown</Text>
         )}
@@ -159,9 +158,8 @@ export default function AdminTransactionDetail() {
           <Text style={[styles.badge, b.status === 'cancelled' ? styles.badgeBad : b.status === 'pending_payment' ? styles.badgeWarn : styles.badgeGood]}>{BOOKING_STATUS[b.status] ?? b.status}</Text>
           <Text style={[styles.badge, styles.badgeMuted]}>{b.is_walk_in ? 'Walk-in' : (TYPE[b.booking_type] ?? b.booking_type)}</Text>
         </View>
-        <Link href={`/admin-dashboard/venues/${b.venue_id}` as any} style={styles.title}>
-          {b.venue?.name ?? 'Venue'}
-        </Link>
+        <Text style={styles.title}>{b.venue?.name ?? 'Venue'}</Text>
+        <LinkButton href={`/admin-dashboard/venues/${b.venue_id}` as any} label="Venue page" />
         <Text style={styles.meta}>
           {when(b.start_at)}–{timeOf(b.end_at)} · {b.venue?.location}
         </Text>

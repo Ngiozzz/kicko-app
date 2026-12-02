@@ -1,8 +1,8 @@
 import { CSSProperties, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius, supabase } from '@kicko/shared';
-import { Field } from '../../../../src/components/ui';
+import { Field, LinkButton } from '../../../../src/components/ui';
 import { emailTemplatesApi, EMAIL_TEMPLATE_LABELS, EmailTemplate, EmailTemplateKey } from '../../../../src/lib/emailTemplatesApi';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { useIsMobile } from '../../../../src/lib/useIsMobile';
@@ -293,9 +293,7 @@ export default function AdminEmailTemplateEditor() {
       </View>
       <View style={styles.previewBody}>{previewHtml ? <iframe srcDoc={previewHtml} style={iframeStyle} sandbox="" title="Email preview" /> : <KickoLoader inline />}</View>
       <Text style={styles.hint}>Sample details are filled in for the placeholders.</Text>
-      <Pressable onPress={openPreviewInNewTab} disabled={!previewHtml}>
-        <Text style={styles.link}>Open full size ›</Text>
-      </Pressable>
+      <LinkButton onPress={openPreviewInNewTab} disabled={!previewHtml} label="Open full size" />
     </View>
   );
 
@@ -398,9 +396,7 @@ export default function AdminEmailTemplateEditor() {
                   <Text style={styles.chev}>›</Text>
                 </Pressable>
               </View>
-              <Link href="/admin-dashboard/settings/emails/guide" style={styles.link}>
-                Design guide ›
-              </Link>
+              <LinkButton href="/admin-dashboard/settings/emails/guide" label="Design guide" />
             </View>
 
             {!template.isDefault && (

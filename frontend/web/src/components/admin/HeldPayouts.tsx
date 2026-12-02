@@ -90,12 +90,21 @@ export function HeldPayouts() {
             </View>
 
             {!isConfirming ? (
-              <View style={styles.actions}>
-                <Pressable onPress={() => setConfirming({ id: p.id, action: 'release' })} style={styles.btn} accessibilityRole="button">
-                  <Text style={styles.btnText}>Pay the owner</Text>
+              // Two equal choices, each saying exactly where the money goes.
+              <View style={styles.choices}>
+                <Pressable onPress={() => setConfirming({ id: p.id, action: 'release' })} style={styles.choice} accessibilityRole="button">
+                  <Text style={styles.choiceTitle}>Pay the owner</Text>
+                  <Text style={styles.choiceBody}>
+                    KES {Number(p.amount).toLocaleString()} goes to {p.owner?.name ?? 'the owner'}'s M-Pesa. Players are not refunded.
+                  </Text>
+                  <Text style={styles.choiceCta}>Choose →</Text>
                 </Pressable>
-                <Pressable onPress={() => setConfirming({ id: p.id, action: 'refund' })} style={styles.btnOutline} accessibilityRole="button">
-                  <Text style={styles.btnOutlineText}>Refund the players</Text>
+                <Pressable onPress={() => setConfirming({ id: p.id, action: 'refund' })} style={styles.choice} accessibilityRole="button">
+                  <Text style={styles.choiceTitle}>Refund the players</Text>
+                  <Text style={styles.choiceBody}>
+                    The pitch money (KES {Number(p.amount).toLocaleString()}) goes back to the players who paid. The owner is not paid; Kicko keeps its booking fee.
+                  </Text>
+                  <Text style={styles.choiceCta}>Choose →</Text>
                 </Pressable>
               </View>
             ) : (
@@ -136,6 +145,11 @@ const styles = StyleSheet.create({
   people: { gap: 2 },
   person: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center' },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  choice: { flexGrow: 1, flexBasis: 240, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, padding: 14, gap: 6, backgroundColor: colors.bg },
+  choiceTitle: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.text },
+  choiceBody: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, lineHeight: 18 },
+  choiceCta: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.accent, marginTop: 2 },
   confirm: { gap: 10 },
   confirmText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
   btn: { backgroundColor: colors.accent, borderRadius: radius.pill, paddingVertical: 11, paddingHorizontal: 18 },

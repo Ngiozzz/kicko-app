@@ -7,6 +7,7 @@ import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { DateTimeField } from '../../../src/components/owner/WebInput';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { LinkButton } from '../../../src/components/ui';
 
 const STATUS_FLOW: { key: TournamentStatus; label: string }[] = [
   { key: 'draft', label: 'Draft' },
@@ -64,9 +65,7 @@ function FixtureRow({ fixture, onSave, onDelete }: { fixture: Fixture; onSave: (
         <Pressable disabled={saving} onPress={save} style={styles.saveResultBtn}>
           <Text style={styles.saveResultBtnText}>{saving ? '…' : 'Save'}</Text>
         </Pressable>
-        <Pressable onPress={onDelete}>
-          <Text style={styles.removeLink}>Remove</Text>
-        </Pressable>
+        <LinkButton onPress={onDelete} variant="danger" label="Remove" />
       </View>
     </View>
   );

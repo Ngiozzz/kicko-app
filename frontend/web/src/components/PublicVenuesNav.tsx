@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
 import { Logo } from './Logo';
 import { withRole } from '../lib/withRole';
+import { LinkButton } from './ui';
 
 // Lightweight header for the public (no-login) venue pages
 // (app/venues/index.tsx, app/venues/[id].tsx) — WebNav (used on the
@@ -23,9 +24,7 @@ export function PublicVenuesNav({ next }: { next?: string } = {}) {
           </Pressable>
         </Link>
         <View style={styles.actions}>
-          <Link href="/venues" style={styles.link}>
-            Browse venues
-          </Link>
+          <LinkButton href="/venues" label="Browse venues" style={{ alignSelf: 'center' }} />
           <Link href={withRole('/sign-in', 'player', next)} asChild>
             <Pressable style={styles.signInBtn}>
               <Text style={styles.signInText}>Sign in</Text>

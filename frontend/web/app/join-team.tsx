@@ -6,6 +6,7 @@ import { LogoMark } from '../src/components/Logo';
 import { SportIcon, Sport } from '../src/components/SportIcon';
 import { KickoLoader } from '../src/components/KickoLoader';
 import { teamsApi, TeamJoinInfo } from '../src/lib/teamsApi';
+import { LinkButton } from '../src/components/ui';
 
 // Where a team invite link lands (/join-team?token=…). Outside /player/* so
 // it can be opened before signing in: it shows which team and who invited
@@ -84,9 +85,7 @@ export default function JoinTeam() {
               <Text style={styles.btnText}>{joining ? 'Joining…' : signedIn === false ? 'Create an account to join' : `Join ${info.name}`}</Text>
             </Pressable>
             {signedIn === false && (
-              <Link href={`/sign-in?role=player&next=${encodeURIComponent(here)}` as any} style={styles.altLink}>
-                I already have an account
-              </Link>
+              <LinkButton href={`/sign-in?role=player&next=${encodeURIComponent(here)}` as any} label="I already have an account" />
             )}
           </>
         )}

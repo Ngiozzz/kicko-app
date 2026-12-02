@@ -6,6 +6,7 @@ import { adminApi, AdminStats, AdminVenue, PaymentsOverview } from '../../src/li
 import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { formatKenyaDate, kenyaToday } from '../../src/lib/slots';
 import { KickoLoader } from '../../src/components/KickoLoader';
+import { LinkButton } from '../../src/components/ui';
 
 // Admin Dashboard, built around "does anything need me, and how is Kicko doing?":
 //   1. Hi + date
@@ -129,9 +130,7 @@ export default function AdminDashboard() {
       <View style={styles.section}>
         <View style={styles.secHead}>
           <Text style={styles.secTitle}>Money</Text>
-          <Link href="/admin-dashboard/payments" style={styles.seeAll}>
-            Payments ›
-          </Link>
+          <LinkButton href="/admin-dashboard/payments" label="Payments" style={{ alignSelf: 'center' }} />
         </View>
         <View style={styles.card}>
           <Text style={styles.label}>Collected from players, all time</Text>
@@ -190,9 +189,7 @@ export default function AdminDashboard() {
         <View style={styles.section}>
           <View style={styles.secHead}>
             <Text style={styles.secTitle}>Newest venues</Text>
-            <Link href="/admin-dashboard/venues" style={styles.seeAll}>
-              All venues ›
-            </Link>
+            <LinkButton href="/admin-dashboard/venues" label="All venues" style={{ alignSelf: 'center' }} />
           </View>
           <View style={styles.list}>
             {newest.map((v, i) => (

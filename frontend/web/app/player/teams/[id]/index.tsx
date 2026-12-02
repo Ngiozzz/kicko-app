@@ -10,6 +10,7 @@ import { SportIcon, Sport } from '../../../../src/components/SportIcon';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
 import { useNow } from '../../../../src/components/TimePicker';
 import { formatKenyaDate, kenyaToday, localDate } from '../../../../src/lib/slots';
+import { LinkButton } from '../../../../src/components/ui';
 
 // Team mode → Home, the team's version of the player Home:
 //   1. the team's next game (game-day card when it's today)
@@ -162,11 +163,7 @@ export default function TeamHome() {
         </View>
       )}
       {upcoming.length > 1 && (
-        <Pressable onPress={() => router.push(`/player/teams/${id}/games` as any)}>
-          <Text style={styles.link}>
-            {upcoming.length - 1} more {upcoming.length - 1 === 1 ? 'game' : 'games'} coming up ›
-          </Text>
-        </Pressable>
+        <LinkButton onPress={() => router.push(`/player/teams/${id}/games` as any)} label={`${upcoming.length - 1} more ${upcoming.length - 1 === 1 ? 'game' : 'games'} coming up`} />
       )}
     </View>
   );

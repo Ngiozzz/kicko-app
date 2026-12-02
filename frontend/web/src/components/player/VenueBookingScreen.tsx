@@ -22,6 +22,7 @@ import { VenuePhotos } from '../../components/VenuePhotos';
 import { TimePicker, TimeRange, hhmm, hourStates, rangeFromParams, useNow, validRange } from '../../components/TimePicker';
 import { KickoLoader } from '../../components/KickoLoader';
 import { PushPrompt } from './PushPrompt';
+import { LinkButton } from '../ui';
 
 // Admin-editable via /admin-dashboard/settings — this is only a preview
 // before submitting; the server recomputes and is the source of truth for
@@ -478,9 +479,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
                         style={[styles.input, styles.playerInput]}
                       />
                     )}
-                    <Pressable onPress={() => setPartnerOpen((prev) => prev.map((existing, idx) => (idx === i ? !existing : existing)))}>
-                      <Text style={styles.linkText}>{partnerOpen[i] ? 'Add a number' : 'Leave open'}</Text>
-                    </Pressable>
+                    <LinkButton onPress={() => setPartnerOpen((prev) => prev.map((existing, idx) => (idx === i ? !existing : existing)))} variant="quiet" label={partnerOpen[i] ? 'Add a number' : 'Leave open'} />
                   </View>
                 ))}
               </View>
@@ -546,9 +545,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
           {isLivePayment(payment) ? (
             !formError && <Text style={styles.stkBody}>Waiting for M-Pesa to confirm…</Text>
           ) : (
-            <Pressable onPress={confirmPayment} disabled={submitting}>
-              <Text style={styles.linkText}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'}</Text>
-            </Pressable>
+            <LinkButton onPress={confirmPayment} disabled={submitting} variant="quiet" label={submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'} style={{ alignSelf: 'center' }} />
           )}
         </View>
       )}

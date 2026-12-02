@@ -23,6 +23,7 @@ import { settingsApi } from '../../../src/lib/settingsApi';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 import { formatKenyaDate, kenyaToday, localDate } from '../../../src/lib/slots';
 import { teamsApi, Team } from '../../../src/lib/teamsApi';
+import { LinkButton } from '../../../src/components/ui';
 
 const ACTIVE_PHASES: MatchSession['phase'][] = ['joining', 'paying', 'awaiting_decision'];
 const POLL_MS = 6000;
@@ -208,9 +209,7 @@ function ParticipantRow({ p, canManage, onRemove, removing }: { p: SessionPartic
         </Text>
       </View>
       {canManage && (
-        <Pressable disabled={removing} onPress={onRemove}>
-          <Text style={styles.removeLink}>{removing ? '…' : 'Remove'}</Text>
-        </Pressable>
+        <LinkButton disabled={removing} onPress={onRemove} variant="danger" label={removing ? '…' : 'Remove'} />
       )}
     </View>
   );
@@ -708,9 +707,7 @@ export default function MatchSessionDetail() {
         {isLivePayment(pendingPayment) ? (
           <Text style={s2.help}>Waiting for M-Pesa to confirm…</Text>
         ) : (
-          <Pressable onPress={confirmPayment} disabled={submitting}>
-            <Text style={s2.link}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'}</Text>
-          </Pressable>
+          <LinkButton onPress={confirmPayment} disabled={submitting} variant="quiet" label={submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'} style={{ alignSelf: 'center' }} />
         )}
       </View>
     );
@@ -743,9 +740,7 @@ export default function MatchSessionDetail() {
         <>
           {payPanel('Pay for the whole game', owed, payTopUp)}
           {!pendingPayment && (
-            <Pressable onPress={() => setPayingMyself(false)} style={s2.linkRow}>
-              <Text style={s2.link}>Back to the options</Text>
-            </Pressable>
+            <LinkButton onPress={() => setPayingMyself(false)} label="Back to the options" style={{ alignSelf: 'center', marginTop: 12 }} />
           )}
         </>
       );
@@ -841,9 +836,7 @@ export default function MatchSessionDetail() {
           </Pressable>
         </View>
         {inviteError && <Text style={s2.error}>{inviteError}</Text>}
-        <Pressable disabled={submitting} onPress={completeRoster} style={s2.linkRow}>
-          <Text style={s2.link}>My side is complete, close invites</Text>
-        </Pressable>
+        <LinkButton disabled={submitting} onPress={completeRoster} label="My side is complete, close invites" style={{ alignSelf: 'center', marginTop: 12 }} />
       </>
     );
   } else if (can_join_open) {
@@ -903,9 +896,7 @@ export default function MatchSessionDetail() {
           </Text>
           <View style={s2.heroFoot}>
             <Text style={s2.where}>{session.venue.location}</Text>
-            <Pressable onPress={() => Linking.openURL(mapsUrl)} accessibilityRole="link">
-              <Text style={s2.link}>Directions</Text>
-            </Pressable>
+            <LinkButton onPress={() => Linking.openURL(mapsUrl)} label="Directions" />
           </View>
         </View>
       </View>
@@ -1048,9 +1039,7 @@ export default function MatchSessionDetail() {
       </View>
 
       {session.phase === 'awaiting_decision' && is_organizer && (
-        <Pressable onPress={() => setShowCancelModal(true)} style={s2.linkRow}>
-          <Text style={s2.danger}>Cancel this session</Text>
-        </Pressable>
+        <LinkButton onPress={() => setShowCancelModal(true)} variant="danger" label="Cancel this session" style={{ alignSelf: 'center', marginTop: 12 }} />
       )}
 
       {showCancelModal && (

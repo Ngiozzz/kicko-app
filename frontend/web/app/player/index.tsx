@@ -12,6 +12,7 @@ import { formatKenyaDate, freeHours, kenyaToday, localDate } from '../../src/lib
 import { hhmm, useNow } from '../../src/components/TimePicker';
 import { KickoLoader } from '../../src/components/KickoLoader';
 import { PushPrompt } from '../../src/components/player/PushPrompt';
+import { LinkButton } from '../../src/components/ui';
 
 // Player Home, built around "what's my next game?" (review P1):
 //   1. a greeting (no second "Home" title under the top bar)
@@ -239,17 +240,13 @@ export default function PlayerHome() {
           {nextGame && <PushPrompt />}
           {nextGame ? <NextGame game={nextGame} now={now} /> : <NoGame />}
           {moreUpcoming > 0 && (
-            <Link href="/player/bookings" style={styles.moreLink}>
-              {moreUpcoming} more upcoming {moreUpcoming === 1 ? 'game' : 'games'} ›
-            </Link>
+            <LinkButton href="/player/bookings" label={`${moreUpcoming} more upcoming ${moreUpcoming === 1 ? 'game' : 'games'}`} />
           )}
 
           <View style={styles.section}>
             <View style={styles.secHead}>
               <Text style={styles.secTitle}>Open today</Text>
-              <Link href="/player/explore" style={styles.seeAll}>
-                All venues ›
-              </Link>
+              <LinkButton href="/player/explore" label="All venues" style={{ alignSelf: 'center' }} />
             </View>
             {openToday.length === 0 ? (
               <Text style={styles.emptyText}>No free hours left anywhere today. Try tomorrow on Explore.</Text>
@@ -305,9 +302,7 @@ export default function PlayerHome() {
             <View style={styles.section}>
               <View style={styles.secHead}>
                 <Text style={styles.secTitle}>Recent activity</Text>
-                <Link href="/player/bookings" style={styles.seeAll}>
-                  All bookings ›
-                </Link>
+                <LinkButton href="/player/bookings" label="All bookings" style={{ alignSelf: 'center' }} />
               </View>
               <View style={styles.activity}>
                 {recent.map((b) => (

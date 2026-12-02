@@ -7,6 +7,7 @@ import { supabase, supabaseConfigured } from '@kicko/shared';
 import { resolveHomeRoute } from '../src/lib/roleRoute';
 import { stashOAuthIntent } from '../src/lib/oauthIntent';
 import { SignedOutNotice } from '../src/components/SignedOutNotice';
+import { LinkButton } from '../src/components/ui';
 
 // Fixed dark palette, independent of the app-wide light/dark toggle — this
 // screen is a distinct "internal tool" identity, not a themed public page.
@@ -185,9 +186,7 @@ export default function AdminSignIn() {
           </Pressable>
         </View>
 
-        <Link href="/" style={styles.backLink}>
-          ← Back to Kicko
-        </Link>
+        <LinkButton href="/" label="← Back to Kicko" />
       </View>
     </KeyboardAvoidingView>
   );

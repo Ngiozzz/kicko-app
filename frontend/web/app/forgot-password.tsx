@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { Link } from 'expo-router';
+
 import { colors, fonts } from '@kicko/shared';
-import { Button, Field } from '../src/components/ui';
+import { Button, Field, LinkButton } from '../src/components/ui';
 import { AuthLayout } from '../src/components/AuthLayout';
 import { supabase, supabaseConfigured } from '@kicko/shared';
 
@@ -82,11 +82,7 @@ export default function ForgotPassword() {
         </>
       )}
 
-      <Text style={styles.footNote}>
-        <Link href="/sign-in" style={styles.footLink}>
-          Back to sign in
-        </Link>
-      </Text>
+      <LinkButton href="/sign-in" label="Back to sign in" style={{ alignSelf: 'center', marginTop: 20 }} />
     </AuthLayout>
   );
 }

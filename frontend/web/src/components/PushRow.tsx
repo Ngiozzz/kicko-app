@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { colors, fonts } from '@kicko/shared';
 import { disablePush, enablePush, getPushState, isIOS, PushState, sendTestPush } from '../lib/push';
+import { LinkButton } from './ui';
 
 // The real push switch in Settings, per device (each phone/browser
 // subscribes on its own). Shared by player, owner and manager Settings;
@@ -67,9 +68,7 @@ export function PushRow({ role = 'player', last = false }: { role?: PushRole; la
         <Text style={styles.title}>{isIOS() ? 'Notifications on this iPhone' : 'Notifications on this device'}</Text>
         <Text style={styles.sub}>{sub}</Text>
         {state === 'on' && (
-          <Pressable onPress={test} style={{ marginTop: 6, alignSelf: 'flex-start' }}>
-            <Text style={styles.testLink}>Send a test</Text>
-          </Pressable>
+          <LinkButton onPress={test} label="Send a test" style={{ marginTop: 6 }} />
         )}
         {note && <Text style={styles.note}>{note}</Text>}
       </View>

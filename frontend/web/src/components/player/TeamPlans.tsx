@@ -10,6 +10,7 @@ import { SportIcon, Sport } from '../../components/SportIcon';
 import { KickoLoader } from '../../components/KickoLoader';
 import { hhmm } from '../../components/TimePicker';
 import { addDays, formatKenyaDate, freeHours, kenyaToday, localDate } from '../../lib/slots';
+import { LinkButton } from '../ui';
 
 // Asking the team (formerly the Plan tab): availability before anything is booked. An organiser
 // offers one to three options ("Sat 16:00 at Test Turf, or Sun 10:00 at
@@ -374,9 +375,7 @@ function OptionRow({
       )}
 
       {booked && plan.session_id && (
-        <Pressable onPress={() => router.push(`/player/sessions/${plan.session_id}` as any)}>
-          <Text style={styles.link}>Go to the game ›</Text>
-        </Pressable>
+        <LinkButton onPress={() => router.push(`/player/sessions/${plan.session_id}` as any)} label="Go to the game" variant="primary" />
       )}
       {error && <Text style={styles.error}>{error}</Text>}
     </View>
@@ -440,9 +439,7 @@ export function PlanCard({ plan, teamId, canOrganize, onChanged }: { plan: TeamP
               </View>
             </>
           ) : (
-            <Pressable onPress={() => setConfirmCancel(true)}>
-              <Text style={styles.dangerLink}>Call off this plan</Text>
-            </Pressable>
+            <LinkButton onPress={() => setConfirmCancel(true)} variant="danger" label="Call off this plan" />
           )}
         </View>
       )}

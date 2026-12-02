@@ -4,6 +4,7 @@ import { Link } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { emailTemplatesApi, EMAIL_TEMPLATE_LABELS, EmailTemplate, EmailTemplateKey } from '../../../../src/lib/emailTemplatesApi';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
+import { LinkButton } from '../../../../src/components/ui';
 
 // Admin → Settings → Email templates: every automatic email, grouped by who
 // receives it, each showing its subject and whether it's been edited.
@@ -41,9 +42,7 @@ export default function AdminEmailTemplates() {
     <View style={styles.page}>
       <Text style={styles.title}>Email templates</Text>
       <Text style={styles.subtitle}>Every email Kicko sends on its own. Untouched ones use the built-in wording.{templates ? ` ${edited} edited.` : ''}</Text>
-      <Link href="/admin-dashboard/settings/emails/guide" style={styles.guide}>
-        How to write a good one (design guide) ›
-      </Link>
+      <LinkButton href="/admin-dashboard/settings/emails/guide" label="How to write a good one (design guide)" />
 
       {error ? (
         <Text style={styles.error}>{error}</Text>

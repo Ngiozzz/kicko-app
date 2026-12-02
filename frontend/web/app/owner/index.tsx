@@ -9,6 +9,7 @@ import { SportIcon, Sport } from '../../src/components/SportIcon';
 import { addDays, formatKenyaDate, kenyaToday, localDate } from '../../src/lib/slots';
 import { useNow } from '../../src/components/TimePicker';
 import { KickoLoader } from '../../src/components/KickoLoader';
+import { LinkButton } from '../../src/components/ui';
 
 // Owner Home, built around "what's happening at my venues today, and where's
 // my money?" — the same shape as the player Home:
@@ -168,9 +169,7 @@ export default function OwnerHome() {
                 </View>
               </>
             )}
-            <Link href="/owner/bookings" style={styles.todayLink}>
-              All bookings ›
-            </Link>
+            <LinkButton href="/owner/bookings" label="All bookings" style={{ alignSelf: 'center' }} />
           </View>
 
           {/* Needs attention */}
@@ -214,9 +213,7 @@ export default function OwnerHome() {
           <View style={styles.section}>
             <View style={styles.secHead}>
               <Text style={styles.secTitle}>Money</Text>
-              <Link href="/owner/payments" style={styles.seeAll}>
-                Payments ›
-              </Link>
+              <LinkButton href="/owner/payments" label="Payments" style={{ alignSelf: 'center' }} />
             </View>
             <View style={styles.money}>
               <Text style={styles.moneyLabel}>Earned in {formatKenyaDate(today, { month: 'long' })}</Text>
@@ -254,13 +251,9 @@ export default function OwnerHome() {
             <View style={styles.secHead}>
               <Text style={styles.secTitle}>Your venues</Text>
               <View style={styles.secLinks}>
-                <Link href="/owner/venues/new" style={styles.addLink}>
-                  + Add
-                </Link>
+                <LinkButton href="/owner/venues/new" label="+ Add venue" variant="primary" style={{ alignSelf: 'center' }} />
                 {(venues?.length ?? 0) > venueList.length && (
-                  <Link href="/owner/venues" style={styles.seeAll}>
-                    All {venues!.length} ›
-                  </Link>
+                  <LinkButton href="/owner/venues" label={`All ${venues!.length}`} style={{ alignSelf: 'center' }} />
                 )}
               </View>
             </View>
@@ -304,9 +297,7 @@ export default function OwnerHome() {
           <View style={styles.section}>
             <View style={styles.secHead}>
               <Text style={styles.secTitle}>Managers</Text>
-              <Link href="/owner/managers" style={styles.seeAll}>
-                {managers && managers.length > 0 ? 'Manage ›' : 'Add ›'}
-              </Link>
+              <LinkButton href="/owner/managers" label={managers && managers.length > 0 ? 'Manage' : 'Add manager'} style={{ alignSelf: 'center' }} />
             </View>
             {managers === null ? (
               <KickoLoader inline />

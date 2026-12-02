@@ -11,6 +11,7 @@ import { NumberField } from './owner/WebInput';
 import { dateOptions, freeHours, hourSlots, slotRange } from '../lib/slots';
 import { useClickOutside } from '../lib/useClickOutside';
 import { WebNav } from './WebNav';
+import { LinkButton } from './ui';
 
 // The venue list, shared by the public /venues page and the signed-in
 // player's Explore tab (review P2.1), so the two can't drift apart. Built
@@ -164,9 +165,7 @@ function VenueCard({
           ) : free.length === 0 && dayOver ? (
             <View style={styles.dayOverRow}>
               <Text style={styles.fullLabel}>No more times today</Text>
-              <Pressable onPress={onTomorrow}>
-                <Text style={styles.tomorrowLink}>See tomorrow →</Text>
-              </Pressable>
+              <LinkButton onPress={onTomorrow} label="See tomorrow" />
             </View>
           ) : free.length === 0 ? (
             <Text style={styles.fullLabel}>Fully booked {dayWord}</Text>
@@ -468,9 +467,7 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
         {booked && rows.length > 0 && rows.every((r) => r.dayOver) ? (
           <View style={styles.resultsOver}>
             <Text style={[styles.results, { marginTop: 0, marginBottom: 0 }]}>Today’s playing hours are over.</Text>
-            <Pressable onPress={() => setDate(dates[1].date)}>
-              <Text style={styles.tomorrowLink}>See tomorrow’s free times →</Text>
-            </Pressable>
+            <LinkButton onPress={() => setDate(dates[1].date)} label="See tomorrow’s free times" />
           </View>
         ) : (
         <Text style={styles.results}>

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { colors, fonts } from '@kicko/shared';
-import { Button, Checkbox, Field } from '../src/components/ui';
+import { Button, Checkbox, Field, LinkButton } from '../src/components/ui';
 import { AuthLayout } from '../src/components/AuthLayout';
 import { GoogleSignInSection } from '../src/components/GoogleSignInButton';
 import { apiFetch, supabase, supabaseConfigured } from '@kicko/shared';
@@ -175,12 +175,10 @@ export default function SignUp() {
         </>
       )}
 
-      <Text style={styles.footNote}>
-        Already have an account?{' '}
-        <Link href={`/sign-in?role=${role}${next ? `&next=${encodeURIComponent(next)}` : ''}`} style={styles.footLink}>
-          Sign in
-        </Link>
-      </Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 20 }}>
+        <Text style={[styles.footNote, { marginTop: 0 }]}>Already have an account?</Text>
+        <LinkButton href={`/sign-in?role=${role}${next ? `&next=${encodeURIComponent(next)}` : ''}` as any} label="Sign in" style={{ alignSelf: 'center' }} />
+      </View>
     </AuthLayout>
   );
 }

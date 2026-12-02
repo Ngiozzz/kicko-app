@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Link, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { apiFetch, colors, fonts, radius } from '@kicko/shared';
 import { venuesApi, Venue } from '../../src/lib/venuesApi';
 import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
@@ -9,6 +9,7 @@ import { DaySchedule, kindLabel } from '../../src/components/venue/DaySchedule';
 import { formatKenyaDate, kenyaToday, localDate } from '../../src/lib/slots';
 import { useNow } from '../../src/components/TimePicker';
 import { KickoLoader } from '../../src/components/KickoLoader';
+import { LinkButton } from '../../src/components/ui';
 
 // Manager Home: the pitch today. A manager runs one venue, so this is
 // built around "what's on today and who do I check in?":
@@ -127,9 +128,7 @@ export default function ManagerHome() {
       <View style={styles.section}>
         <View style={styles.secHead}>
           <Text style={styles.secTitle}>Coming up</Text>
-          <Link href="/manager/bookings" style={styles.seeAll}>
-            All bookings ›
-          </Link>
+          <LinkButton href="/manager/bookings" label="All bookings" style={{ alignSelf: 'center' }} />
         </View>
         {comingUp.length === 0 ? (
           <Text style={styles.emptyText}>Nothing booked after today yet.</Text>

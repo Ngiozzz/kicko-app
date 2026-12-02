@@ -9,6 +9,7 @@ import { ReviewCard, ReviewListPanel, LoadMoreButton } from '../../../../src/com
 import { StarRating } from '../../../../src/components/StarRating';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
+import { LinkButton } from '../../../../src/components/ui';
 
 function FlagAction({ reviewId, flagged, onFlagged }: { reviewId: string; flagged: boolean; onFlagged: (reviewId: string, reason: string) => void }) {
   const [flagging, setFlagging] = useState(false);
@@ -20,9 +21,7 @@ function FlagAction({ reviewId, flagged, onFlagged }: { reviewId: string; flagge
 
   if (!flagging) {
     return (
-      <Pressable onPress={() => setFlagging(true)}>
-        <Text style={styles.flagLink}>Flag</Text>
-      </Pressable>
+      <LinkButton onPress={() => setFlagging(true)} label="Flag" />
     );
   }
 

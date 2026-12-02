@@ -4,6 +4,7 @@ import { Link } from 'expo-router';
 import { colors, fonts } from '@kicko/shared';
 import { LogoMark } from './Logo';
 import { Sport, SportIcon } from './SportIcon';
+import { LinkButton } from './ui';
 
 const NARROW_BREAKPOINT = 880;
 
@@ -103,14 +104,10 @@ export function AuthLayout({
                   </Text>
                 </Pressable>
               </Link>
-              <Link href={backHref as any} style={styles.backLinkNarrow}>
-                ← {backLabel}
-              </Link>
+              <LinkButton href={backHref as any} label={`← ${backLabel}`} />
             </View>
           ) : (
-            <Link href={backHref as any} style={styles.backLink}>
-              ← {backLabel}
-            </Link>
+            <LinkButton href={backHref as any} label={`← ${backLabel}`} />
           )}
           {children}
         </View>

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import Head from 'expo-router/head';
 import { apiFetch, colors, fonts, radius } from '@kicko/shared';
-import { Button, Field } from '../src/components/ui';
+import { Button, Field, LinkButton } from '../src/components/ui';
 import { AuthLayout } from '../src/components/AuthLayout';
 import { GoogleSignInSection } from '../src/components/GoogleSignInButton';
 import { supabase, supabaseConfigured } from '@kicko/shared';
@@ -67,9 +67,7 @@ function HeldPickCard({ pick }: { pick: HeldPick }) {
     <View style={styles.pickCard}>
       <View style={styles.pickTop}>
         <Text style={styles.pickEyebrow}>Holding your game</Text>
-        <Link href={backHref as any} style={styles.pickChange}>
-          Change
-        </Link>
+        <LinkButton href={backHref as any} label="Change" style={{ alignSelf: 'center' }} />
       </View>
       <Text style={styles.pickVenue} numberOfLines={1}>
         {venue?.name ?? ' '}
@@ -224,9 +222,7 @@ export default function SignIn() {
         {usesPhone ? (
           <Text style={styles.forgotNote}>Forgot it? Ask your venue owner to set a new one.</Text>
         ) : (
-          <Link href="/forgot-password" style={styles.forgotLink}>
-            Forgot password?
-          </Link>
+          <LinkButton href="/forgot-password" label="Forgot password?" variant="quiet" />
         )}
       </View>
 
@@ -239,9 +235,7 @@ export default function SignIn() {
       ) : (
         <View style={styles.newRow}>
           <Text style={styles.footNote}>{pick ? 'First time on Kicko?' : 'New to Kicko?'}</Text>
-          <Link href={signUpHref as any} style={styles.footLink}>
-            {pick ? 'Create an account — your game stays held' : 'Create an account'}
-          </Link>
+          <LinkButton href={signUpHref as any} label={pick ? 'Create an account — your game stays held' : 'Create an account'} />
         </View>
       )}
 
@@ -249,13 +243,8 @@ export default function SignIn() {
       {!pick && (
         <View style={styles.roleRow}>
           <Text style={styles.roleText}>Not {role === 'owner' ? 'an' : 'a'} {ROLE_NAMES[role].toLowerCase()}?</Text>
-          {otherRoles.map((r, i) => (
-            <Text key={r} style={styles.roleText}>
-              {i > 0 ? '· ' : ''}
-              <Link href={`/sign-in?role=${r}` as any} style={styles.roleLink}>
-                {ROLE_NAMES[r]} sign in
-              </Link>
-            </Text>
+          {otherRoles.map((r) => (
+            <LinkButton key={r} href={`/sign-in?role=${r}` as any} label={`${ROLE_NAMES[r]} sign in`} style={{ alignSelf: 'center' }} />
           ))}
         </View>
       )}

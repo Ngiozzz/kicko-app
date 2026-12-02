@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { VenueForm, VenueFormValue, venueInputFromForm } from '../../../../src/components/owner/VenueForm';
 import { PhotoAssistCard } from '../../../../src/components/owner/PhotoAssistCard';
@@ -8,6 +8,7 @@ import { venuesApi, Venue } from '../../../../src/lib/venuesApi';
 import { Sport } from '../../../../src/components/SportIcon';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
+import { LinkButton } from '../../../../src/components/ui';
 
 // Owner → venue → Edit. One column of sections (see VenueForm) with a
 // sticky save bar, then "Delete this venue" at the very end. Gone: the
@@ -110,9 +111,7 @@ export default function VenueEdit() {
           </Text>
           <Text style={styles.subtitle}>Changes show to players as soon as you save.</Text>
         </View>
-        <Link href={`/owner/venues/${id}` as any} style={styles.viewLink}>
-          View ›
-        </Link>
+        <LinkButton href={`/owner/venues/${id}` as any} label="View venue" style={{ alignSelf: 'center' }} />
       </View>
 
       {venue.status === 'pending' && <Text style={styles.note}>Waiting for Kicko to approve this venue. You can keep editing meanwhile.</Text>}

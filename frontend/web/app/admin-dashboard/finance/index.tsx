@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Link, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { adminApi, FinanceOverview, VenueFinance } from '../../../src/lib/adminApi';
 import { useAdminRole } from '../../../src/lib/adminRoleContext';
 import { VenueFinanceList } from '../../../src/components/admin/VenueFinanceList';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 import { CeoOnlyNotice } from '../../../src/components/admin/CeoOnlyNotice';
+import { LinkButton } from '../../../src/components/ui';
 
 // Admin → Finance (CEO only): what Kicko itself has made. The service fee
 // is Kicko's: it's never paid out or refunded (admin.controller.ts
@@ -90,9 +91,7 @@ export default function AdminFinance() {
         <View style={styles.secHead}>
           <Text style={styles.secTitle}>Top venues for Kicko</Text>
           {venues && venues.length > TOP && (
-            <Link href="/admin-dashboard/finance/venues" style={styles.seeAll}>
-              All {venues.length} ›
-            </Link>
+            <LinkButton href="/admin-dashboard/finance/venues" label={`All ${venues.length} venues`} style={{ alignSelf: 'center' }} />
           )}
         </View>
         {venues === null ? (

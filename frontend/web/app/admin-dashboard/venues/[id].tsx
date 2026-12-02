@@ -12,6 +12,7 @@ import { VenuePhotoGallery } from '../../../src/components/owner/VenuePhotoGalle
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { useIsMobile } from '../../../src/lib/useIsMobile';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { LinkButton } from '../../../src/components/ui';
 
 // Admin → one venue. Photos, who submitted it and when, the decision
 // (approve / reject or suspend with a reason / back to review / delete,
@@ -224,9 +225,7 @@ export default function AdminVenueDetail() {
         <View style={styles.secHead}>
           <Text style={styles.secTitle}>Photos</Text>
           {panel !== 'photos' && (
-            <Pressable onPress={() => open('photos')}>
-              <Text style={styles.link}>{venue.photos.length ? 'Edit' : 'Add photos'}</Text>
-            </Pressable>
+            <LinkButton onPress={() => open('photos')} label={venue.photos.length ? 'Edit photos' : 'Add photos'} />
           )}
         </View>
         {venue.photo_assist_requested_at && (
@@ -355,13 +354,9 @@ export default function AdminVenueDetail() {
                 actions={
                   <View style={styles.reviewActions}>
                     {r.flagged_at && (
-                      <Pressable onPress={() => reviewAction(r.id, 'dismiss')} disabled={reviewBusy === r.id}>
-                        <Text style={styles.link}>{reviewBusy === r.id ? '…' : 'Keep it'}</Text>
-                      </Pressable>
+                      <LinkButton onPress={() => reviewAction(r.id, 'dismiss')} disabled={reviewBusy === r.id} label={reviewBusy === r.id ? '…' : 'Keep it'} />
                     )}
-                    <Pressable onPress={() => reviewAction(r.id, 'remove')} disabled={reviewBusy === r.id}>
-                      <Text style={[styles.link, styles.red]}>{reviewBusy === r.id ? '…' : 'Remove'}</Text>
-                    </Pressable>
+                    <LinkButton onPress={() => reviewAction(r.id, 'remove')} disabled={reviewBusy === r.id} variant="danger" label={reviewBusy === r.id ? '…' : 'Remove'} />
                   </View>
                 }
               />

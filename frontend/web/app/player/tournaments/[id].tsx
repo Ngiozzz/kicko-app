@@ -9,6 +9,7 @@ import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../..
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../src/components/KickoLoader';
+import { LinkButton } from '../../../src/components/ui';
 
 export default function TournamentDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -170,9 +171,7 @@ export default function TournamentDetail() {
                   <Text style={styles.myTeamStatus}>{t.status === 'withdrawn' ? 'Withdrawn' : t.payment_status === 'paid' ? 'Paid & registered' : 'Awaiting payment'}</Text>
                 </View>
                 {t.status === 'registered' && t.payment_status === 'unpaid' && (
-                  <Pressable onPress={() => handleWithdraw(t.team_id)}>
-                    <Text style={styles.withdrawLink}>Withdraw</Text>
-                  </Pressable>
+                  <LinkButton onPress={() => handleWithdraw(t.team_id)} variant="danger" label="Withdraw" />
                 )}
               </View>
             ))}
@@ -211,9 +210,7 @@ export default function TournamentDetail() {
                 {isLivePayment(pendingPayment) ? (
                   <Text style={styles.stkBody}>Waiting for M-Pesa to confirm…</Text>
                 ) : (
-                  <Pressable onPress={handleConfirm} disabled={submitting}>
-                    <Text style={styles.confirmLink}>{submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
-                  </Pressable>
+                  <LinkButton onPress={handleConfirm} disabled={submitting} variant="quiet" label={submitting ? 'Confirming…' : 'Simulate M-Pesa confirmation'} style={{ alignSelf: 'center' }} />
                 )}
               </View>
             ) : (

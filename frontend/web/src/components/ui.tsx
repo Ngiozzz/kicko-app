@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { Link, type Href } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 
 export function Field({
@@ -48,6 +49,77 @@ export function Button({
       ]}
     >
       <Text style={[styles.btnText, variant === 'outline' && styles.btnTextOutline]}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * A compact pill button for anything that goes to another page or does a
+ * small action ("See all", "Back to sign in", "Edit venue"). Kicko uses
+ * these instead of underlined text links. With `href` it's still a real
+ * link underneath (open-in-new-tab works on the web); with only `onPress`
+ * it's a plain button.
+ *
+ *   secondary (default) — outlined, for most links
+ *   primary             — solid accent, for the one main next step
+ *   danger              — red outline, for remove/cancel/withdraw
+ *   quiet               — borderless tint, for low-key actions inside cards
+ */
+export function LinkButton({
+  label,
+  href,
+  onPress,
+  variant = 'secondary',
+  size = 'sm',
+  disabled,
+  style,
+  accessibilityLabel,
+}: {
+  label: string;
+  href?: Href;
+  onPress?: () => void;
+  variant?: 'secondary' | 'primary' | 'danger' | 'quiet';
+  size?: 'sm' | 'md';
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+}) {
+  // A flat object, not an array: Pressable inside <Link asChild> crashes on
+  // style arrays on web.
+  const boxStyle = StyleSheet.flatten([
+    styles.lb,
+    size === 'md' && styles.lbMd,
+    variant === 'primary' && styles.lbPrimary,
+    variant === 'danger' && styles.lbDanger,
+    variant === 'quiet' && styles.lbQuiet,
+    disabled && styles.btnDisabled,
+    style,
+  ]);
+  const text = (
+    <Text
+      style={StyleSheet.flatten([
+        styles.lbText,
+        size === 'md' && styles.lbTextMd,
+        variant === 'primary' && styles.lbTextPrimary,
+        variant === 'danger' && styles.lbTextDanger,
+      ])}
+      numberOfLines={1}
+    >
+      {label}
+    </Text>
+  );
+  if (href && !disabled) {
+    return (
+      <Link href={href} onPress={onPress} asChild>
+        <Pressable style={boxStyle} accessibilityRole="link" accessibilityLabel={accessibilityLabel ?? label}>
+          {text}
+        </Pressable>
+      </Link>
+    );
+  }
+  return (
+    <Pressable onPress={onPress} disabled={disabled} style={boxStyle} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}>
+      {text}
     </Pressable>
   );
 }
@@ -153,4 +225,26 @@ const styles = StyleSheet.create({
     color: colors.accentText,
   },
   btnTextOutline: { color: colors.text },
+
+  lb: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: 'transparent',
+    borderRadius: radius.pill,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    minHeight: 36,
+  },
+  lbMd: { paddingVertical: 11, paddingHorizontal: 18, minHeight: 44 },
+  lbPrimary: { backgroundColor: colors.accent, borderColor: colors.accent },
+  lbDanger: { borderColor: colors.danger },
+  lbQuiet: { borderColor: 'transparent', backgroundColor: colors.surface2 },
+  lbText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
+  lbTextMd: { fontSize: 14 },
+  lbTextPrimary: { color: colors.accentText, fontFamily: fonts.sansBold },
+  lbTextDanger: { color: colors.danger },
 });

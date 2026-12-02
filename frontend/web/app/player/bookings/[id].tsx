@@ -10,6 +10,7 @@ import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { MatchCodeCard } from '../../../src/components/player/MatchCodeCard';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 import { PushPrompt } from '../../../src/components/player/PushPrompt';
+import { LinkButton } from '../../../src/components/ui';
 
 const NAIROBI = 'Africa/Nairobi';
 
@@ -378,9 +379,7 @@ export default function BookingDetail() {
             {isLivePayment(pendingSharePayment) ? (
               <Text style={styles.stkBody}>Waiting for M-Pesa to confirm…</Text>
             ) : (
-              <Pressable onPress={handleConfirmShare} disabled={payingShare}>
-                <Text style={styles.confirmLink}>{payingShare ? 'Confirming…' : 'Simulate M-Pesa confirmation →'}</Text>
-              </Pressable>
+              <LinkButton onPress={handleConfirmShare} disabled={payingShare} variant="quiet" label={payingShare ? 'Confirming…' : 'Simulate M-Pesa confirmation'} style={{ alignSelf: 'center' }} />
             )}
           </View>
         ))}
@@ -391,9 +390,7 @@ export default function BookingDetail() {
 
       {canCancel &&
         (!confirmingCancel ? (
-          <Pressable onPress={() => setConfirmingCancel(true)} style={styles.cancelLink} accessibilityRole="button">
-            <Text style={styles.cancelLinkText}>Cancel booking</Text>
-          </Pressable>
+          <LinkButton onPress={() => setConfirmingCancel(true)} variant="danger" label="Cancel booking" style={{ alignSelf: 'center', marginTop: 14 }} />
         ) : (
           <View style={styles.cancelConfirm}>
             <Text style={styles.cancelConfirmText}>Cancel this booking? Any refund follows the cancellation policy; the booking fee isn't refunded.</Text>

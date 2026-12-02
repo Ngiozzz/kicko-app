@@ -9,6 +9,7 @@ import { KickoLoader } from '../../../src/components/KickoLoader';
 import { hhmm } from '../../../src/components/TimePicker';
 import { addDays, freeHours, kenyaToday } from '../../../src/lib/slots';
 import { teamsApi, Team } from '../../../src/lib/teamsApi';
+import { LinkButton } from '../../../src/components/ui';
 
 // "Start a game" (review P7): pick a squad-sport venue and see its next free
 // times straight away; tapping a time opens the venue page with that hour
@@ -126,9 +127,7 @@ export default function NewOpenSession() {
       <View style={styles.note}>
         <Text style={styles.noteTitle}>Tennis or padel?</Text>
         <Text style={styles.noteBody}>Book a court from Explore and choose Split with friends. Leave a spot open and it shows up here for anyone to fill.</Text>
-        <Pressable onPress={() => router.push('/player/explore')}>
-          <Text style={styles.noteLink}>Go to Explore ›</Text>
-        </Pressable>
+        <LinkButton onPress={() => router.push('/player/explore')} label="Go to Explore" />
       </View>
       )}
     </View>
