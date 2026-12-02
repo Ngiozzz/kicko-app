@@ -7,6 +7,7 @@ export type NotificationType =
   | "new_booking"
   | "payout_paid"
   | "payout_failed"
+  | "payout_attention" // admins: payouts can't go out (balance too low, transfer OTP on)
   | "venue_status_changed"
   | "new_review"
   | "split_booking_invite"

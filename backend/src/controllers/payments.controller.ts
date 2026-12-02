@@ -7,6 +7,7 @@ import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { activePaymentProvider } from "../services/stk.service.js";
+import { finalizePayout } from "../jobs/resolvePayouts.js";
 import { isValidWebhookSignature, toSubunits, verifyTransaction, type PaystackTransaction } from "../services/paystack.service.js";
 
 type Payment = Record<string, any>;
@@ -279,7 +280,27 @@ export async function paystackWebhook(req: Request, res: Response) {
   res.sendStatus(200);
 
   const tx = event.data;
-  if (!tx?.reference || (event.event !== "charge.success" && event.event !== "charge.failed")) return;
+  if (!tx?.reference) return;
+
+  // Venue payouts (Paystack Transfers) finishing.
+  if (event.event === "transfer.success" || event.event === "transfer.failed" || event.event === "transfer.reversed") {
+    if (!tx.reference.startsWith("kickopayout_")) return;
+    try {
+      const { data: payout } = await supabase.from("payouts").select("id").eq("provider_reference", tx.reference).eq("status", "pending").maybeSingle();
+      if (!payout) return;
+      await finalizePayout(
+        payout.id,
+        event.event === "transfer.success"
+          ? { ok: true, reference: tx.reference }
+          : { ok: false, reference: tx.reference, reason: tx.gateway_response || (event.event === "transfer.reversed" ? "The transfer was reversed." : "Paystack couldn't complete the transfer.") }
+      );
+    } catch (err) {
+      console.error("Paystack transfer webhook failed:", err);
+    }
+    return;
+  }
+
+  if (event.event !== "charge.success" && event.event !== "charge.failed") return;
 
   try {
     const { data: payment } = await supabase.from("payments").select("*").eq("provider_reference", tx.reference).maybeSingle();

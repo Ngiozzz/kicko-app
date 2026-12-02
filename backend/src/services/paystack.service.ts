@@ -99,3 +99,53 @@ export function isValidWebhookSignature(rawBody: Buffer, signature: string | und
   const b = Buffer.from(signature);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+// ── Transfers (venue payouts) ────────────────────────────────────────────
+// Paid out of the Paystack balance, so the balance must hold enough (see
+// jobs/resolvePayouts.ts for what happens when it doesn't).
+
+export type PayoutDestination = { type: "phone" | "paybill" | "till"; number: string; accountRef: string | null; name: string };
+
+/** Creates (or, for the same details, re-returns) a transfer recipient. */
+export async function createTransferRecipient(dest: PayoutDestination): Promise<string> {
+  const digits = dest.number.replace(/[^\d]/g, "");
+  const body =
+    dest.type === "phone"
+      ? { type: "mobile_money", bank_code: "MPESA", account_number: `0${digits.slice(-9)}` }
+      : dest.type === "till"
+        ? { type: "mobile_money_business", bank_code: "MPTILL", account_number: digits }
+        : { type: "mobile_money_business", bank_code: "MPPAYBILL", account_number: digits, account_reference: dest.accountRef ?? undefined };
+  const data = await paystackFetch<{ recipient_code: string }>("/transferrecipient", {
+    method: "POST",
+    body: JSON.stringify({ ...body, name: dest.name.slice(0, 100), currency: "KES" }),
+  });
+  return data.recipient_code;
+}
+
+export interface PaystackTransfer {
+  reference: string;
+  transfer_code?: string;
+  status: string; // "pending" | "success" | "failed" | "reversed" | "otp" | "received" | "queued" | "abandoned"
+  amount?: number;
+  reason?: string;
+  failures?: unknown;
+}
+
+/** Sends from the Paystack balance. The reference makes it idempotent: Paystack refuses a second transfer with the same one. */
+export async function initiateTransfer(params: { recipientCode: string; amountKes: number; reference: string; reason: string }): Promise<PaystackTransfer> {
+  return paystackFetch<PaystackTransfer>("/transfer", {
+    method: "POST",
+    body: JSON.stringify({
+      source: "balance",
+      amount: toSubunits(params.amountKes),
+      currency: "KES",
+      recipient: params.recipientCode,
+      reference: params.reference,
+      reason: params.reason.slice(0, 100),
+    }),
+  });
+}
+
+export async function verifyTransfer(reference: string): Promise<PaystackTransfer> {
+  return paystackFetch<PaystackTransfer>(`/transfer/verify/${encodeURIComponent(reference)}`);
+}
