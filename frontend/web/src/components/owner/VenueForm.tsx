@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
 import { Field, LinkButton } from '../ui';
 import { PlaceSearch } from '../PlaceSearch';
+import { VenuePinEditor } from './VenuePinEditor';
 import { SportIcon, Sport } from '../SportIcon';
 import { PayoutType, VenueInput } from '../../lib/venuesApi';
 import { VenuePhotoGallery } from './VenuePhotoGallery';
@@ -75,6 +76,8 @@ export type VenueFormValue = {
   address: string | null;
   lat: number | null;
   lng: number | null;
+  // "How to find it": the owner's own directions for the last stretch.
+  directionsNote: string;
 };
 
 const EMPTY: VenueFormValue = {
@@ -95,6 +98,7 @@ const EMPTY: VenueFormValue = {
   address: null,
   lat: null,
   lng: null,
+  directionsNote: '',
 };
 
 export function venueInputFromForm(form: VenueFormValue): VenueInput | null {
@@ -135,6 +139,7 @@ export function venueInputFromForm(form: VenueFormValue): VenueInput | null {
     address: form.address,
     lat: form.lat,
     lng: form.lng,
+    directions_note: form.directionsNote.trim() || null,
   };
 }
 
@@ -231,17 +236,9 @@ export function VenueForm({
           placeholder="Parklands Turf"
           value={form.name}
           onText={(v) => set('name', v)}
-          hint={form.lat == null ? 'Start typing and pick your venue from the list, so players can find it on the map.' : undefined}
+          hint={form.lat == null ? 'If Google knows your venue, pick it from the list to pin it. If not, pin it under “Where exactly is it?” below.' : undefined}
           onPick={(p) => setForm((f) => ({ ...f, name: p.name, location: p.area || f.location, placeId: p.place_id, address: p.address, lat: p.lat, lng: p.lng }))}
         />
-        {form.lat != null && (
-          <View style={styles.pinRow}>
-            <Text style={styles.pinText} numberOfLines={2}>
-              On the map: {form.address || 'pinned'}
-            </Text>
-            <LinkButton variant="quiet" label="Remove" onPress={() => setForm((f) => ({ ...f, placeId: null, address: null, lat: null, lng: null }))} />
-          </View>
-        )}
         <Field label="Area shown to players" placeholder="Parklands, Nairobi" value={form.location} onChangeText={(v) => set('location', v)} />
         <Text style={styles.label}>Sport</Text>
         <View style={styles.chips}>
@@ -249,6 +246,27 @@ export function VenueForm({
             <Chip key={sport} label={label} on={form.sport === sport} onPress={() => set('sport', sport)} icon={<SportIcon sport={sport} size={16} />} />
           ))}
         </View>
+      </Section>
+
+      <Section title="Where exactly is it?" sub="Players’ Directions button takes them to this pin, even if Google Maps doesn’t know your venue.">
+        <VenuePinEditor
+          value={{ lat: form.lat, lng: form.lng, address: form.address }}
+          name={form.name}
+          onPin={(p) =>
+            setForm((f) => ({
+              ...f,
+              lat: p.lat,
+              lng: p.lng,
+              address: p.address || null,
+              // Pinned by hand, not from a Google listing.
+              placeId: null,
+              location: f.location.trim() ? f.location : p.area,
+            }))
+          }
+          onClear={() => setForm((f) => ({ ...f, placeId: null, address: null, lat: null, lng: null }))}
+          note={form.directionsNote}
+          onNote={(v) => set('directionsNote', v)}
+        />
       </Section>
 
       {form.sport === 'football' && (
@@ -346,8 +364,6 @@ const styles = StyleSheet.create({
   secSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 2 },
   card: { marginTop: 10, padding: 14, paddingBottom: 2, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   label: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.text, marginBottom: 8 },
-  pinRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: -6, marginBottom: 16, padding: 10, borderRadius: radius.md, backgroundColor: colors.accentSoft },
-  pinText: { flex: 1, fontFamily: fonts.sans, fontSize: 13, color: colors.text },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 13 },

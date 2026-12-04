@@ -31,6 +31,8 @@ export type Venue = {
   address: string | null;
   lat: number | null;
   lng: number | null;
+  // "How to find it": the owner's directions for the last stretch.
+  directions_note: string | null;
   // Mobile-money only for now — see backend/src/services/b2c.service.ts.
   payout_type: PayoutType | null;
   payout_number: string | null;
@@ -59,6 +61,7 @@ export type VenueInput = {
   address?: string | null;
   lat?: number | null;
   lng?: number | null;
+  directions_note?: string | null;
 };
 
 export type VenueStats = { totalBookings: number; totalRevenue: number };

@@ -30,7 +30,7 @@ export type Booking = {
   refund_amount: number | null;
   refund_pct: number | null;
   created_at: string;
-  venue: Pick<Venue, 'id' | 'name' | 'location' | 'sport' | 'photos' | 'price_peak' | 'price_off_peak' | 'owner_id' | 'status' | 'place_id' | 'lat' | 'lng'>;
+  venue: Pick<Venue, 'id' | 'name' | 'location' | 'sport' | 'photos' | 'price_peak' | 'price_off_peak' | 'owner_id' | 'status' | 'place_id' | 'lat' | 'lng' | 'directions_note'>;
   player?: { id: string; name: string; email: string; phone: string | null };
   // Only populated on the owner/manager venue-scoped listing (bookingsApi.venue()).
   payouts?: { status: 'pending' | 'held' | 'paid' | 'failed' | 'cancelled'; amount: number }[];

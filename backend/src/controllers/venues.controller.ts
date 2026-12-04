@@ -21,8 +21,9 @@ function fmtTime(t: string): string {
 
 /** The map fields of a venue body, for insert/update. Absent = left as they are on update. */
 function placeFields(body: Record<string, any>) {
-  if (body.lat === undefined && body.lng === undefined && body.place_id === undefined && body.address === undefined) return {};
-  return { place_id: body.place_id ?? null, address: body.address ?? null, lat: body.lat ?? null, lng: body.lng ?? null };
+  const note = body.directions_note === undefined ? {} : { directions_note: typeof body.directions_note === "string" && body.directions_note.trim() ? body.directions_note.trim() : null };
+  if (body.lat === undefined && body.lng === undefined && body.place_id === undefined && body.address === undefined) return note;
+  return { ...note, place_id: body.place_id ?? null, address: body.address ?? null, lat: body.lat ?? null, lng: body.lng ?? null };
 }
 
 function validateVenueInput(body: Record<string, unknown>) {
@@ -38,6 +39,9 @@ function validateVenueInput(body: Record<string, unknown>) {
   }
   if (body.place_id != null && !isPlaceId(body.place_id)) errors.location = "That map location isn't valid. Pick the venue again.";
   if (body.address != null && (typeof body.address !== "string" || body.address.length > 300)) errors.location = "That address is too long.";
+  if (body.directions_note != null && (typeof body.directions_note !== "string" || body.directions_note.length > 300)) {
+    errors.directions_note = "Keep “How to find it” under 300 characters.";
+  }
   if (typeof body.sport !== "string" || !SPORTS.includes(body.sport)) {
     errors.sport = `Sport must be one of: ${SPORTS.join(", ")}.`;
   }

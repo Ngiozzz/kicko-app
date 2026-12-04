@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { HowToFind } from '../../../src/components/VenueMap';
 import { directionsUrl } from '../../../src/lib/placesApi';
 import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -899,6 +900,7 @@ export default function MatchSessionDetail() {
             <Text style={s2.where}>{session.venue.location}</Text>
             <LinkButton onPress={() => Linking.openURL(mapsUrl)} label="Directions" />
           </View>
+          <HowToFind note={session.venue.directions_note} />
         </View>
       </View>
 

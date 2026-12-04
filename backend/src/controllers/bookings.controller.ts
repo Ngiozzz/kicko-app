@@ -11,7 +11,7 @@ import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.j
 import { attachVenueCheckIns } from "./checkin.controller.js";
 
 const EXCLUSION_VIOLATION = "23P01";
-const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status, place_id, lat, lng";
+const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status, place_id, lat, lng, directions_note";
 const BOOKING_SELECT = `*, venue:venues(${VENUE_COLUMNS})`;
 // Two FKs into users (user_id, invited_by) — must name the one we mean, same
 // disambiguation session_participants needs.

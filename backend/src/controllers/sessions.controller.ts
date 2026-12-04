@@ -10,7 +10,7 @@ import { notify } from "../services/notifications.service.js";
 import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
 import { sideCapacity } from "../services/sideSize.service.js";
 
-const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status, players_per_side, place_id, lat, lng";
+const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status, players_per_side, place_id, lat, lng, directions_note";
 const SESSION_SELECT = `*, venue:venues(${VENUE_COLUMNS}), organizer:users(name), home_team:teams!match_sessions_home_team_id_fkey(id, name), away_team:teams!match_sessions_away_team_id_fkey(id, name)`;
 // Two FKs into users once invited_by exists — must name the one we mean.
 const PARTICIPANT_SELECT = "*, user:users!session_participants_user_id_fkey(id, name, email, phone)";

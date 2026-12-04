@@ -9,7 +9,7 @@ import { directionsUrl, venueMapUrl } from '../lib/placesApi';
 // Maps. Venues not pinned on the map yet just get the Directions button,
 // which searches by name.
 
-type MapVenue = { id: string; name: string; location: string; address?: string | null; lat?: number | null; lng?: number | null; place_id?: string | null };
+type MapVenue = { id: string; name: string; location: string; address?: string | null; lat?: number | null; lng?: number | null; place_id?: string | null; directions_note?: string | null };
 
 export function VenueMap({ venue }: { venue: MapVenue }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -30,6 +30,18 @@ export function VenueMap({ venue }: { venue: MapVenue }) {
         </Text>
         <LinkButton label="Directions" onPress={open} />
       </View>
+      <HowToFind note={venue.directions_note} />
+    </View>
+  );
+}
+
+/** The owner's "How to find it" note, for the last stretch after Directions. Renders nothing without one. */
+export function HowToFind({ note }: { note?: string | null }) {
+  if (!note?.trim()) return null;
+  return (
+    <View style={styles.note}>
+      <Text style={styles.noteLabel}>How to find it</Text>
+      <Text style={styles.noteText}>{note.trim()}</Text>
     </View>
   );
 }
@@ -41,4 +53,7 @@ const styles = StyleSheet.create({
   map: { width: '100%', aspectRatio: 2, backgroundColor: colors.surface2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   address: { flex: 1, fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
+  note: { marginTop: 10, padding: 12, borderRadius: radius.md, backgroundColor: colors.accentSoft, gap: 2 },
+  noteLabel: { fontFamily: fonts.sansSemiBold, fontSize: 12.5, color: colors.accent },
+  noteText: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 20, color: colors.text },
 });

@@ -6,13 +6,14 @@ import { supabase } from "../config/supabase.js";
 // day's cap is passed, so a bug or an abuser can't run up the bill. On top
 // of that the routes have per-IP rate limits (places.routes.ts).
 //
-// APIs used: Places API (New) autocomplete + place details, Maps Static API.
+// APIs used: Places API (New) autocomplete + place details, Maps Static
+// API, Geocoding API (reverse: a venue's pin -> its area name).
 
 const KEY = process.env.GOOGLE_MAPS_API_KEY ?? "";
 // Per API, per day (Kenya time). Plenty for Kicko today; raise via env.
 const DAILY_CAP = Number(process.env.GOOGLE_DAILY_CAP ?? 2000);
 
-type Api = "autocomplete" | "details" | "staticmap";
+type Api = "autocomplete" | "details" | "staticmap" | "geocode";
 
 export class PlacesUnavailable extends Error {}
 
@@ -77,7 +78,7 @@ export async function details(placeId: string, sessionToken: string | undefined)
   const local = comp("neighborhood") ?? comp("sublocality_level_1") ?? comp("sublocality");
   const town = comp("locality") ?? comp("administrative_area_level_1");
   const area = [local, town].filter((v, i, a) => v && a.indexOf(v) === i).join(", ") || p.shortFormattedAddress || p.formattedAddress || "";
-  return { place_id: p.id, address: p.formattedAddress ?? "", area, lat: p.location?.latitude, lng: p.location?.longitude };
+  return { place_id: p.id, address: withoutPlusCode(p.formattedAddress ?? ""), area, lat: p.location?.latitude, lng: p.location?.longitude };
 }
 
 // Map pictures, kept in memory: a venue's map is fetched from Google once
@@ -109,4 +110,100 @@ export async function staticMap(lat: number, lng: number): Promise<Buffer> {
 /** A Google place id as Google writes them; anything else is refused before calling Google. */
 export function isPlaceId(v: unknown): v is string {
   return typeof v === "string" && /^[A-Za-z0-9_-]{10,300}$/.test(v);
+}
+
+/**
+ * The area name for a venue's pin ("Woodley, Nairobi"), for owners who
+ * pinned it with their phone's location or a pasted link. Only ever called
+ * for a venue's location, never a player's.
+ */
+export async function reverseGeocode(lat: number, lng: number): Promise<{ area: string; address: string }> {
+  await guard("geocode");
+  const params = new URLSearchParams({ latlng: `${lat},${lng}`, key: KEY });
+  const res = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${params}`);
+  if (!res.ok) throw new Error(`Geocode ${res.status}`);
+  const body = (await res.json()) as any;
+  if (body.status !== "OK" && body.status !== "ZERO_RESULTS") throw new Error(`Geocode ${body.status}`);
+  const results: any[] = body.results ?? [];
+  const comp = (type: string) => {
+    for (const r of results) {
+      const c = (r.address_components ?? []).find((c: any) => (c.types ?? []).includes(type));
+      if (c) return c.long_name as string;
+    }
+    return undefined;
+  };
+  const local = comp("sublocality_level_1") ?? comp("sublocality") ?? comp("neighborhood");
+  const town = comp("locality") ?? comp("administrative_area_level_1");
+  const area = [local, town].filter((v, i, a) => v && a.indexOf(v) === i).join(", ");
+  // Skip plus-code-only results ("MPQQ+XH5, Nairobi") for the address if there's a street one.
+  const street = results.find((r) => !(r.types ?? []).includes("plus_code"));
+  return { area, address: withoutPlusCode((street ?? results[0])?.formatted_address ?? "") };
+}
+
+/** Kenya, roughly, with some margin: a pin outside this is almost certainly a mistake. */
+export function inKenya(lat: number, lng: number): boolean {
+  return lat > -5.5 && lat < 5.5 && lng > 33.5 && lng < 42.5;
+}
+
+/**
+ * The point in a Google Maps link. Prefers the place's own pin (!3d..!4d..)
+ * over the map's centre (@lat,lng), which can be off to one side.
+ */
+export function coordsFromMapsUrl(url: string): { lat: number; lng: number } | null {
+  const num = String.raw`(-?\d{1,3}(?:\.\d+)?)`;
+  const sep = String.raw`,\+?\s*`;
+  const patterns = [
+    new RegExp(`!3d${num}!4d${num}`),
+    new RegExp(`[?&](?:q|query|ll|destination|center)=${num}${sep}${num}`),
+    new RegExp(`/(?:search|place|dir)/${num}${sep}${num}`),
+    new RegExp(`@${num},${num}`),
+  ];
+  let decoded = url;
+  try {
+    decoded = decodeURIComponent(url);
+  } catch {
+    // Malformed escapes: match on the raw text.
+  }
+  for (const re of patterns) {
+    const m = decoded.match(re);
+    if (m) {
+      const lat = Number(m[1]);
+      const lng = Number(m[2]);
+      if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+    }
+  }
+  return null;
+}
+
+const MAPS_HOSTS = new Set(["maps.app.goo.gl", "goo.gl", "www.google.com", "google.com", "maps.google.com", "www.google.co.ke", "google.co.ke", "maps.google.co.ke"]);
+
+/**
+ * Follows a Google Maps share link (maps.app.goo.gl/...) to the full URL
+ * that has the coordinates in it. Only ever fetches Google Maps addresses,
+ * checked at every redirect, so it can't be pointed at anything else.
+ */
+export async function resolveMapsLink(input: string): Promise<{ lat: number; lng: number } | null> {
+  let url: URL;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    return null;
+  }
+  for (let hop = 0; hop < 5; hop++) {
+    if (url.protocol !== "https:" || !MAPS_HOSTS.has(url.hostname)) return null;
+    if (url.hostname === "goo.gl" && !url.pathname.startsWith("/maps")) return null;
+    const direct = coordsFromMapsUrl(url.toString());
+    if (direct) return direct;
+    const res = await fetch(url, { redirect: "manual" });
+    const next = res.headers.get("location");
+    if (!next) return null;
+    url = new URL(next, url);
+  }
+  return null;
+}
+
+/** Drops a leading Google plus code ("MPQQ+XH5 Ngong Racecourse, Nairobi" -> "Ngong Racecourse, Nairobi"): it means nothing to players. */
+function withoutPlusCode(address: string): string {
+  const stripped = address.replace(/^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}[\s,]*/i, "");
+  return stripped || address;
 }

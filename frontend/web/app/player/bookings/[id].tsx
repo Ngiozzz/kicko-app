@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { HowToFind } from '../../../src/components/VenueMap';
 import { directionsUrl } from '../../../src/lib/placesApi';
 import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -248,6 +249,7 @@ export default function BookingDetail() {
       <Text style={styles.sectionLabel}>Getting there</Text>
       <Text style={styles.venueName}>{booking.venue.name}</Text>
       <Text style={styles.venueLocation}>{booking.venue.location}</Text>
+      <HowToFind note={booking.venue.directions_note} />
       <View style={styles.linkRow}>
         <Pressable onPress={() => Linking.openURL(mapsUrl)} accessibilityRole="link" style={styles.chip}>
           <Text style={styles.chipText}>Directions</Text>

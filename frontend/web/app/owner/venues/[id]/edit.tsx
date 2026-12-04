@@ -34,6 +34,7 @@ function formValueFromVenue(venue: Venue): VenueFormValue {
     address: venue.address ?? null,
     lat: venue.lat ?? null,
     lng: venue.lng ?? null,
+    directionsNote: venue.directions_note ?? '',
   };
 }
 

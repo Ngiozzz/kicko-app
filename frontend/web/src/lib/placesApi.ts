@@ -1,4 +1,4 @@
-import { apiFetch } from '@kicko/shared';
+import { apiFetch, supabase } from '@kicko/shared';
 
 // Google Maps, always through our backend (/api/places/*): the key never
 // reaches the browser. See backend/src/services/places.service.ts.
@@ -12,14 +12,34 @@ export const placesApi = {
   autocomplete: (q: string, session: string, kind: 'venue' | 'area' = 'venue') =>
     apiFetch<{ suggestions: PlaceSuggestion[] }>(`/api/places/autocomplete?q=${encodeURIComponent(q)}&session=${session}&kind=${kind}`),
   details: (placeId: string, session: string) => apiFetch<{ place: PlaceDetails }>(`/api/places/details/${encodeURIComponent(placeId)}?session=${session}`),
+  /** Owners: pin a venue from the phone's location ({lat,lng}) or pasted coordinates / a Google Maps link ({text}). */
+  pin: (input: { lat: number; lng: number } | { text: string }) =>
+    apiFetch<{ pin: VenuePin }>('/api/places/pin', { method: 'POST', body: JSON.stringify(input) }),
 };
+
+export type VenuePin = { lat: number; lng: number; area: string; address: string };
+
+/**
+ * Owners: the map picture for a pin before it's saved. The endpoint needs
+ * the sign-in token, which an <img> can't send, so it's fetched here and
+ * handed back as a local picture URL (revoke it when done).
+ */
+export async function pinPreviewUrl(lat: number, lng: number): Promise<string | null> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) return null;
+  const res = await fetch(`${API_URL}/api/places/preview.png?lat=${lat}&lng=${lng}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+  if (!res.ok) return null;
+  return URL.createObjectURL(await res.blob());
+}
 
 /** One per search, from first letter to pick: Google then bills the whole search once. */
 export function newPlacesSession(): string {
   return crypto.randomUUID();
 }
 
-type Located = { id?: string; name: string; location: string; lat?: number | null; lng?: number | null; place_id?: string | null };
+type Located = { id?: string; name: string; location: string; lat?: number | null; lng?: number | null; place_id?: string | null; directions_note?: string | null };
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? '';
 
