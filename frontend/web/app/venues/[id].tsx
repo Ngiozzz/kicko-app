@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { VenueMap } from '../../src/components/VenueMap';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Link, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
@@ -186,6 +187,7 @@ export default function PublicVenueDetail() {
                 ))}
               </View>
             )}
+            <VenueMap venue={venue} />
 
 
             <View style={styles.section}>

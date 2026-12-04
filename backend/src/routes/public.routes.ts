@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { listPublicVenues, getPublicVenue, listPublicVenuesAvailability, getPublicVenueAvailability, getPublicVenueReviews } from "../controllers/public.controller.js";
 import { getPublicInvite } from "../controllers/invites.controller.js";
-import { publicLimiter } from "../middleware/rateLimit.middleware.js";
+import { venueMap } from "../controllers/places.controller.js";
+import { placesLimiter, publicLimiter } from "../middleware/rateLimit.middleware.js";
 
 // No requireAuth anywhere in this file — these are the only endpoints in the
 // backend meant to be reachable without a login, so they exist separately
@@ -17,5 +18,7 @@ router.get("/venues/:id", getPublicVenue);
 router.get("/venues/:id/availability", getPublicVenueAvailability);
 router.get("/venues/:id/reviews", getPublicVenueReviews);
 router.get("/invites/:code", getPublicInvite);
+// Mounted after publicLimiter, so both limits apply.
+router.get("/venues/:id/map.png", placesLimiter, venueMap);
 
 export default router;

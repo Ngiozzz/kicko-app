@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { directionsUrl } from '../../../src/lib/placesApi';
 import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -683,7 +684,7 @@ export default function MatchSessionDetail() {
   const clockPct = windowSecs > 0 ? Math.max(0, Math.min(100, (countdown.secondsLeft / windowSecs) * 100)) : 0;
   const urgent = countdown.secondsLeft <= 120;
   const paidPct = total_target > 0 ? Math.min(100, (amount_paid_so_far / total_target) * 100) : 0;
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${session.venue.name}, ${session.venue.location}`)}`;
+  const mapsUrl = directionsUrl(session.venue);
   const shareText = (token: string) => `Join my ${session.venue.sport} game at ${session.venue.name}, ${dayOf(session.start_at).toLowerCase()} ${timeOf(session.start_at)}: ${inviteLinkUrl(token)}`;
 
   const payPanel = (title: string, amount: number, onPay: () => void) =>

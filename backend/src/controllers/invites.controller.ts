@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
+import { isPlaceId } from "../services/places.service.js";
 
 // "Invite the owner" (see the venue_invites migration). A player invites a
 // venue that isn't on Kicko yet; the owner lands on /?for=owners&invite=<code>;
@@ -12,7 +13,7 @@ export const INVITE_DISCOUNT_KES = 1000;
 
 type InviteStatus = "sent" | "signed_up" | "live" | "used";
 
-const INVITE_SELECT = "id, code, venue_name, area, venue_id, discount_kes, redeemed_booking_id, created_at, linked_at, venue:venues(id, name, status)";
+const INVITE_SELECT = "id, code, venue_name, area, place_id, venue_id, discount_kes, redeemed_booking_id, created_at, linked_at, venue:venues(id, name, status)";
 
 function statusOf(row: { venue_id: string | null; redeemed_booking_id: string | null; venue: { status: string } | null }): InviteStatus {
   if (row.redeemed_booking_id) return "used";
@@ -39,6 +40,8 @@ export async function createInvite(req: Request, res: Response) {
   const venueName = cleanText(req.body?.venue_name, 120);
   const area = cleanText(req.body?.area, 120);
   const code = typeof req.body?.code === "string" && /^[a-f0-9]{10}$/.test(req.body.code) ? req.body.code : undefined;
+  // The Google place the player picked, if they picked one (optional).
+  const placeId = isPlaceId(req.body?.place_id) ? req.body.place_id : null;
   if (!venueName || venueName.length < 2) return res.status(400).json({ error: "Type the venue's name." });
 
   if (code) {
@@ -51,7 +54,7 @@ export async function createInvite(req: Request, res: Response) {
 
   const { data, error } = await supabase
     .from("venue_invites")
-    .insert({ inviter_id: req.user!.id, venue_name: venueName, area, discount_kes: INVITE_DISCOUNT_KES, ...(code ? { code } : {}) })
+    .insert({ inviter_id: req.user!.id, venue_name: venueName, area, place_id: placeId, discount_kes: INVITE_DISCOUNT_KES, ...(code ? { code } : {}) })
     .select(INVITE_SELECT)
     .single();
   if (error || !data) return res.status(500).json({ error: "Could not create the invite." });
@@ -90,14 +93,15 @@ export async function getPublicInvite(req: Request, res: Response) {
 
 /**
  * Called when an owner lists a venue: links the invite they came in on (if
- * any) to the new venue. Never fails the venue creation; an unknown or
- * already-used code is just ignored.
+ * any), plus every other open invite for the same Google place, so each
+ * player who invited it gets the discount. Never fails the venue creation.
  */
-export async function linkInviteToVenue(code: unknown, venueId: string): Promise<void> {
-  if (typeof code !== "string" || !/^[a-f0-9]{6,20}$/.test(code)) return;
-  await supabase
-    .from("venue_invites")
-    .update({ venue_id: venueId, linked_at: new Date().toISOString() })
-    .eq("code", code)
-    .is("venue_id", null);
+export async function linkInviteToVenue(code: unknown, venueId: string, placeId?: string | null): Promise<void> {
+  const linked = { venue_id: venueId, linked_at: new Date().toISOString() };
+  if (typeof code === "string" && /^[a-f0-9]{6,20}$/.test(code)) {
+    await supabase.from("venue_invites").update(linked).eq("code", code).is("venue_id", null);
+  }
+  if (placeId && isPlaceId(placeId)) {
+    await supabase.from("venue_invites").update(linked).eq("place_id", placeId).is("venue_id", null);
+  }
 }

@@ -6,7 +6,7 @@ import { supabase } from "../config/supabase.js";
 // reach an unauthenticated response (see venues.controller.ts's authenticated
 // explore endpoints for the private version of these same queries).
 const PUBLIC_VENUE_SELECT =
-  "id, name, location, sport, price_peak, price_off_peak, opening_time, closing_time, amenities, photos, avg_rating, review_count, created_at";
+  "id, name, location, sport, price_peak, price_off_peak, opening_time, closing_time, amenities, photos, avg_rating, review_count, created_at, place_id, address, lat, lng";
 
 // Narrower than reviews.controller.ts's REVIEW_SELECT — drops booking_id,
 // flagged_at, and flag_reason (moderation-internal), and the player's id

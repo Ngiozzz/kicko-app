@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { directionsUrl } from '../../../src/lib/placesApi';
 import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
@@ -216,7 +217,7 @@ export default function BookingDetail() {
   const hint = isLive ? whenHint(booking.start_at) : null;
   const photo = booking.venue.photos?.[0];
   const formatLabel = booking.format ? getSportContent(booking.venue.sport).sessionFormats.find((f) => f.key === booking.format)?.label ?? booking.format : null;
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${booking.venue.name}, ${booking.venue.location}`)}`;
+  const mapsUrl = directionsUrl(booking.venue);
 
   // ── Sections ───────────────────────────────────────────────────────────
 

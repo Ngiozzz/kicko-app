@@ -18,6 +18,7 @@ import tournamentsRoutes from "./routes/tournaments.routes.js";
 import checkinRoutes from "./routes/checkin.routes.js";
 import notificationsRoutes from "./routes/notifications.routes.js";
 import invitesRoutes from "./routes/invites.routes.js";
+import placesRoutes from "./routes/places.routes.js";
 import { startMatchSessionExpiryJob } from "./jobs/expireMatchSessions.js";
 import { startSplitBookingExpiryJob } from "./jobs/expireSplitBookings.js";
 import { startResolvePayoutsJob } from "./jobs/resolvePayouts.js";
@@ -68,6 +69,7 @@ app.use("/api/tournaments", tournamentsRoutes);
 app.use("/api/notifications", notificationsRoutes);
 app.use("/api/checkin", checkinRoutes);
 app.use("/api/invites", invitesRoutes);
+app.use("/api/places", placesRoutes);
 
 // 404 handler
 app.use((req, res) => {

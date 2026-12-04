@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts, radius } from '@kicko/shared';
 import { Field, LinkButton } from '../ui';
+import { PlaceSearch } from '../PlaceSearch';
 import { SportIcon, Sport } from '../SportIcon';
 import { PayoutType, VenueInput } from '../../lib/venuesApi';
 import { VenuePhotoGallery } from './VenuePhotoGallery';
@@ -68,6 +69,12 @@ export type VenueFormValue = {
   payoutAccountRef: string;
   // Football only: players a side including the keeper (5, 7, 8-a-side…). null = not set.
   playersPerSide: number | null;
+  // Where it is on the map, set by picking the venue in the Google search.
+  // All null until picked (older venues, or Google unavailable).
+  placeId: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
 };
 
 const EMPTY: VenueFormValue = {
@@ -84,6 +91,10 @@ const EMPTY: VenueFormValue = {
   payoutNumber: '',
   payoutAccountRef: '',
   playersPerSide: null,
+  placeId: null,
+  address: null,
+  lat: null,
+  lng: null,
 };
 
 export function venueInputFromForm(form: VenueFormValue): VenueInput | null {
@@ -120,6 +131,10 @@ export function venueInputFromForm(form: VenueFormValue): VenueInput | null {
     payout_number: form.payoutType ? form.payoutNumber.trim() : null,
     payout_account_ref: form.payoutType === 'paybill' && form.payoutAccountRef.trim() ? form.payoutAccountRef.trim() : null,
     players_per_side: form.sport === 'football' ? form.playersPerSide : null,
+    place_id: form.placeId,
+    address: form.address,
+    lat: form.lat,
+    lng: form.lng,
   };
 }
 
@@ -211,8 +226,23 @@ export function VenueForm({
       </Section>
 
       <Section title="About the venue">
-        <Field label="Venue name" placeholder="Parklands Turf" value={form.name} onChangeText={(v) => set('name', v)} />
-        <Field label="Area" placeholder="Parklands, Nairobi" value={form.location} onChangeText={(v) => set('location', v)} />
+        <PlaceSearch
+          label="Venue name"
+          placeholder="Parklands Turf"
+          value={form.name}
+          onText={(v) => set('name', v)}
+          hint={form.lat == null ? 'Start typing and pick your venue from the list, so players can find it on the map.' : undefined}
+          onPick={(p) => setForm((f) => ({ ...f, name: p.name, location: p.area || f.location, placeId: p.place_id, address: p.address, lat: p.lat, lng: p.lng }))}
+        />
+        {form.lat != null && (
+          <View style={styles.pinRow}>
+            <Text style={styles.pinText} numberOfLines={2}>
+              On the map: {form.address || 'pinned'}
+            </Text>
+            <LinkButton variant="quiet" label="Remove" onPress={() => setForm((f) => ({ ...f, placeId: null, address: null, lat: null, lng: null }))} />
+          </View>
+        )}
+        <Field label="Area shown to players" placeholder="Parklands, Nairobi" value={form.location} onChangeText={(v) => set('location', v)} />
         <Text style={styles.label}>Sport</Text>
         <View style={styles.chips}>
           {SPORTS.map(({ sport, label }) => (
@@ -316,6 +346,8 @@ const styles = StyleSheet.create({
   secSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 2 },
   card: { marginTop: 10, padding: 14, paddingBottom: 2, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   label: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.text, marginBottom: 8 },
+  pinRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: -6, marginBottom: 16, padding: 10, borderRadius: radius.md, backgroundColor: colors.accentSoft },
+  pinText: { flex: 1, fontFamily: fonts.sans, fontSize: 13, color: colors.text },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 13 },

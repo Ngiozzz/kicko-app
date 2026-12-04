@@ -30,6 +30,10 @@ function formValueFromVenue(venue: Venue): VenueFormValue {
     payoutNumber: venue.payout_number ?? '',
     payoutAccountRef: venue.payout_account_ref ?? '',
     playersPerSide: venue.players_per_side ?? null,
+    placeId: venue.place_id ?? null,
+    address: venue.address ?? null,
+    lat: venue.lat ?? null,
+    lng: venue.lng ?? null,
   };
 }
 

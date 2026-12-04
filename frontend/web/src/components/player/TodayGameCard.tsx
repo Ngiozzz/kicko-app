@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { directionsUrl } from '../../lib/placesApi';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
@@ -21,6 +22,10 @@ export type TodayGame = {
   photo: string | null;
   venueName: string;
   location: string;
+  // The venue's map point, for exact Directions (null if not pinned).
+  lat?: number | null;
+  lng?: number | null;
+  placeId?: string | null;
   startAt: string;
   endAt: string;
   kindLabel: string;
@@ -98,7 +103,7 @@ export function TodayGameCard({ game, now }: { game: TodayGame; now: number }) {
 
   const cd = countdown(game.startAt, game.endAt, now);
   const hours = Math.max(1, Math.round((new Date(game.endAt).getTime() - new Date(game.startAt).getTime()) / 3600000));
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${game.venueName}, ${game.location}`)}`;
+  const mapsUrl = directionsUrl({ name: game.venueName, location: game.location, lat: game.lat, lng: game.lng, place_id: game.placeId });
 
   return (
     <Pressable onPress={() => router.push(game.href as any)} accessibilityRole="link" style={styles.card}>

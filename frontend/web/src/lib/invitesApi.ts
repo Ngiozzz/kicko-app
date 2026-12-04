@@ -20,7 +20,7 @@ export type VenueInvite = {
 export type PublicInvite = { venue_name: string; area: string | null; inviter_first_name: string | null };
 
 export const invitesApi = {
-  create: (input: { venue_name: string; area?: string; code?: string }) =>
+  create: (input: { venue_name: string; area?: string; code?: string; place_id?: string }) =>
     apiFetch<{ invite: VenueInvite }>('/api/invites', { method: 'POST', body: JSON.stringify(input) }),
   mine: () => apiFetch<{ invites: VenueInvite[] }>('/api/invites/mine'),
   // No login: for the owner's landing page.

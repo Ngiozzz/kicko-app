@@ -26,6 +26,11 @@ export type Venue = {
   // showing it on a list of venues never needs a per-venue reviews query.
   avg_rating: number;
   review_count: number;
+  // Where it is on the map (Google place search). Null for venues not pinned yet.
+  place_id: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
   // Mobile-money only for now — see backend/src/services/b2c.service.ts.
   payout_type: PayoutType | null;
   payout_number: string | null;
@@ -49,6 +54,11 @@ export type VenueInput = {
   payout_account_ref: string | null;
   // Football venues: 5, 7, 8-a-side… (keeper included). Sets the side size of shared games here.
   players_per_side?: number | null;
+  // Where it is on the map (Google place search). Null = not pinned.
+  place_id?: string | null;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 };
 
 export type VenueStats = { totalBookings: number; totalRevenue: number };

@@ -49,6 +49,9 @@ type Row = {
   photo: string | null;
   venueName: string;
   location: string;
+  lat: number | null;
+  lng: number | null;
+  placeId: string | null;
   startAt: string;
   endAt: string;
   venueId: string;
@@ -139,6 +142,9 @@ export default function PlayerBookings() {
         photo: b.venue.photos[0] ?? null,
         venueName: b.venue.name,
         location: b.venue.location,
+        lat: b.venue.lat ?? null,
+        lng: b.venue.lng ?? null,
+        placeId: b.venue.place_id ?? null,
         startAt: b.start_at,
         endAt: b.end_at,
         venueId: b.venue.id,
@@ -170,6 +176,9 @@ export default function PlayerBookings() {
         photo: s.venue.photos[0] ?? null,
         venueName: s.venue.name,
         location: s.venue.location,
+        lat: s.venue.lat ?? null,
+        lng: s.venue.lng ?? null,
+        placeId: s.venue.place_id ?? null,
         startAt: s.start_at,
         endAt: s.end_at,
         venueId: s.venue.id,
@@ -269,7 +278,7 @@ export default function PlayerBookings() {
             <TodayGameCard
               key={r.key}
               now={now}
-              game={{ href: r.href, ref: r.ref, sport: r.sport, photo: r.photo, venueName: r.venueName, location: r.location, startAt: r.startAt, endAt: r.endAt, kindLabel: kindLabel(r), status: r.badge }}
+              game={{ href: r.href, ref: r.ref, sport: r.sport, photo: r.photo, venueName: r.venueName, location: r.location, lat: r.lat, lng: r.lng, placeId: r.placeId, startAt: r.startAt, endAt: r.endAt, kindLabel: kindLabel(r), status: r.badge }}
             />
           )) : g.rows.map((r) => (
             <Link key={r.key} href={r.href as any} asChild>

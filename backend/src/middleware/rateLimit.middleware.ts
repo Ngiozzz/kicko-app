@@ -31,3 +31,17 @@ export const sensitiveActionLimiter = rateLimit({
   legacyHeaders: false,
   handler: jsonHandler("Too many attempts. Please wait a few minutes before trying again."),
 });
+
+/**
+ * Google place search and map pictures (/api/places/*, venue map.png). Each
+ * request can cost Kicko money at Google, so per IP this is tighter than
+ * plain browsing. Typing is debounced on the website, so one search is a
+ * handful of requests. The daily cap in places.service.ts sits behind this.
+ */
+export const placesLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  limit: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: jsonHandler("Too many place searches. Please wait a few minutes."),
+});

@@ -41,7 +41,7 @@ export type MatchSession = {
   away_roster_completed_at: string | null;
   created_at: string;
   updated_at: string;
-  venue: Pick<Venue, 'id' | 'name' | 'location' | 'sport' | 'photos' | 'price_peak' | 'price_off_peak' | 'owner_id' | 'status'>;
+  venue: Pick<Venue, 'id' | 'name' | 'location' | 'sport' | 'photos' | 'price_peak' | 'price_off_peak' | 'owner_id' | 'status' | 'place_id' | 'lat' | 'lng'>;
   organizer: { name: string };
   // Only populated on the sessionsApi.mine() list view — a cheap headcount
   // for the card, not the full roster (that's getSession's job).

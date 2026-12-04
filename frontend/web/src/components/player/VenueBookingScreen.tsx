@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { VenueMap } from '../VenueMap';
+import { directionsUrl } from '../../lib/placesApi';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { apiFetch } from '@kicko/shared';
@@ -600,7 +602,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
             <Pressable
               style={styles.doneChip}
               accessibilityRole="link"
-              onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${venue.name}, ${venue.location}`)}`)}
+              onPress={() => Linking.openURL(directionsUrl(venue))}
             >
               <Text style={styles.doneChipText}>Directions</Text>
             </Pressable>
@@ -658,6 +660,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
           ))}
         </View>
       )}
+      <VenueMap venue={venue} />
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Pick a date</Text>

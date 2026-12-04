@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { linkInviteToVenue } from "./invites.controller.js";
+import { isPlaceId } from "../services/places.service.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { initiateStkPush, StkPushError, type StkPushResult } from "../services/stk.service.js";
@@ -18,11 +19,25 @@ function fmtTime(t: string): string {
   return `${h12}:${String(m).padStart(2, "0")} ${period}`;
 }
 
+/** The map fields of a venue body, for insert/update. Absent = left as they are on update. */
+function placeFields(body: Record<string, any>) {
+  if (body.lat === undefined && body.lng === undefined && body.place_id === undefined && body.address === undefined) return {};
+  return { place_id: body.place_id ?? null, address: body.address ?? null, lat: body.lat ?? null, lng: body.lng ?? null };
+}
+
 function validateVenueInput(body: Record<string, unknown>) {
   const errors: Record<string, string> = {};
 
   if (typeof body.name !== "string" || !body.name.trim()) errors.name = "Name is required.";
   if (typeof body.location !== "string" || !body.location.trim()) errors.location = "Location is required.";
+  // Optional: where the venue is on the map, from the Google place search.
+  if (body.lat != null || body.lng != null) {
+    if (typeof body.lat !== "number" || typeof body.lng !== "number" || body.lat < -90 || body.lat > 90 || body.lng < -180 || body.lng > 180) {
+      errors.location = "That map location isn't valid. Pick the venue again.";
+    }
+  }
+  if (body.place_id != null && !isPlaceId(body.place_id)) errors.location = "That map location isn't valid. Pick the venue again.";
+  if (body.address != null && (typeof body.address !== "string" || body.address.length > 300)) errors.location = "That address is too long.";
   if (typeof body.sport !== "string" || !SPORTS.includes(body.sport)) {
     errors.sport = `Sport must be one of: ${SPORTS.join(", ")}.`;
   }
@@ -214,6 +229,7 @@ export async function createVenue(req: Request, res: Response) {
       payout_number: payout_number ?? null,
       payout_account_ref: payout_account_ref ?? null,
       ...(players_per_side !== undefined ? { players_per_side: players_per_side ?? null } : {}),
+      ...placeFields(req.body),
     })
     .select()
     .single();
@@ -221,7 +237,7 @@ export async function createVenue(req: Request, res: Response) {
   if (error) return res.status(500).json({ error: "Could not create venue." });
 
   // Came in on a player's "Invite the owner" link: link it to this venue.
-  await linkInviteToVenue(req.body.invite_code, data.id);
+  await linkInviteToVenue(req.body.invite_code, data.id, data.place_id);
 
   const { data: admins } = await supabase.from("users").select("id, email").in("role", ["admin", "ceo"]);
   for (const admin of admins ?? []) {
@@ -285,6 +301,7 @@ export async function updateVenue(req: Request, res: Response) {
       payout_number: payout_number ?? null,
       payout_account_ref: payout_account_ref ?? null,
       ...(players_per_side !== undefined ? { players_per_side: players_per_side ?? null } : {}),
+      ...placeFields(req.body),
     })
     .eq("id", req.params.id)
     .eq("owner_id", req.user!.id)

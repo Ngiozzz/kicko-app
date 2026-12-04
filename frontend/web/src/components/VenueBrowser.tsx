@@ -13,6 +13,8 @@ import { useClickOutside } from '../lib/useClickOutside';
 import { WebNav } from './WebNav';
 import { LinkButton } from './ui';
 import { InviteOwnerCard } from './InviteOwner';
+import { PlaceSearch } from './PlaceSearch';
+import { distanceKm, distanceLabel } from '../lib/placesApi';
 
 // The venue list, shared by the public /venues page and the signed-in
 // player's Explore tab (review P2.1), so the two can't drift apart. Built
@@ -66,6 +68,15 @@ function FilterIcon({ color }: { color: string }) {
   );
 }
 
+function PinGlyph({ color }: { color: string }) {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+      <Path d="M12 12.2a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />
+    </Svg>
+  );
+}
+
 function SearchGlyph({ color }: { color: string }) {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round">
@@ -76,7 +87,8 @@ function SearchGlyph({ color }: { color: string }) {
 
 // free: bookable hours that day (null while loading). dayOver: no hours
 // left at all because they've passed, as opposed to every hour being booked.
-type VenueRow = { venue: PublicVenue; free: number[] | null; dayOver: boolean };
+// km: distance from the "near me" point, when one is set and the venue is pinned.
+type VenueRow = { venue: PublicVenue; free: number[] | null; dayOver: boolean; km: number | null };
 
 function hoursLeft(v: PublicVenue, date: string): number {
   const now = Date.now();
@@ -98,7 +110,7 @@ function VenueCard({
   onTomorrow: () => void;
   base: string;
 }) {
-  const { venue, free, dayOver } = row;
+  const { venue, free, dayOver, km } = row;
   const [hovered, setHovered] = useState(false);
   const open = (hour?: number) =>
     router.push(`${base}/${venue.id}?date=${date}${hour !== undefined ? `&hour=${hour}` : ''}` as any);
@@ -141,6 +153,12 @@ function VenueCard({
           <Text style={styles.metaText} numberOfLines={1}>
             {venue.location}
           </Text>
+          {km !== null && (
+            <>
+              <Text style={styles.metaDot}>·</Text>
+              <Text style={styles.metaDistance}>{distanceLabel(km)}</Text>
+            </>
+          )}
           {venue.review_count > 0 && (
             <>
               <Text style={styles.metaDot}>·</Text>
@@ -317,6 +335,39 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
   const [sortBy, setSortBy] = useState<SortKey>('recommended');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  // "Near me": the point venues are sorted from. Location is only asked for
+  // when the player taps Near me; if they say no (or it fails), they type
+  // their area instead.
+  const [origin, setOrigin] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [askArea, setAskArea] = useState(false);
+  const [areaText, setAreaText] = useState('');
+
+  function nearMe() {
+    if (origin) {
+      setOrigin(null);
+      return;
+    }
+    const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined;
+    if (!geo) {
+      setAskArea(true);
+      return;
+    }
+    setLocating(true);
+    geo.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        setAskArea(false);
+        setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude, label: 'you' });
+      },
+      () => {
+        setLocating(false);
+        setAskArea(true);
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 }
+    );
+  }
+
 
   useEffect(() => {
     api
@@ -373,13 +424,16 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
         venue,
         free: booked === null ? null : freeHours(venue.opening_time, venue.closing_time, date, booked.filter((b) => b.venue_id === venue.id)),
         dayOver: hoursLeft(venue, date) === 0,
+        km: origin && venue.lat != null && venue.lng != null ? distanceKm(origin, { lat: venue.lat, lng: venue.lng }) : null,
       }));
 
-    if (sortBy === 'price_asc') list.sort((a, b) => a.venue.price_off_peak - b.venue.price_off_peak);
+    // Near me: nearest first; venues not pinned on the map yet go last.
+    if (origin && sortBy === 'recommended') list.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
+    else if (sortBy === 'price_asc') list.sort((a, b) => a.venue.price_off_peak - b.venue.price_off_peak);
     else if (sortBy === 'price_desc') list.sort((a, b) => b.venue.price_off_peak - a.venue.price_off_peak);
     else list.sort((a, b) => (b.free?.length ?? 0) - (a.free?.length ?? 0));
     return list;
-  }, [venues, query, sport, priceMin, priceMax, selectedAmenities, sortBy, booked, date]);
+  }, [venues, query, sport, priceMin, priceMax, selectedAmenities, sortBy, booked, date, origin]);
 
   const activeFilterCount = (priceMin || priceMax ? 1 : 0) + selectedAmenities.length + (sortBy !== 'recommended' ? 1 : 0);
   const dayLabel = dates.find((d) => d.date === date)?.label ?? 'Today';
@@ -419,6 +473,14 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
               style={styles.searchInput}
             />
           </View>
+          <Pressable
+            onPress={nearMe}
+            style={[styles.filterBtn, origin && styles.filterBtnActive]}
+            accessibilityLabel={origin ? 'Stop sorting by distance' : 'Sort venues by distance from me'}
+          >
+            <PinGlyph color={origin ? colors.accent : colors.text} />
+            {!phone && <Text style={[styles.filterBtnText, origin && styles.filterBtnTextActive]}>{locating ? 'Finding you…' : 'Near me'}</Text>}
+          </Pressable>
           <View style={styles.filterWrap} ref={filtersRef as any}>
             <Pressable
               onPress={() => setFiltersOpen((o) => !o)}
@@ -452,6 +514,36 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
             )}
           </View>
         </View>
+
+        {askArea && !origin && (
+          <View style={styles.areaBox}>
+            <PlaceSearch
+              kind="area"
+              label="Where are you? Type your area"
+              placeholder="e.g. Kilimani"
+              value={areaText}
+              onText={setAreaText}
+              autoFocus
+              onPick={(p) => {
+                setOrigin({ lat: p.lat, lng: p.lng, label: p.name });
+                setAskArea(false);
+              }}
+            />
+          </View>
+        )}
+        {origin && (
+          <View style={styles.originRow}>
+            <Text style={styles.originText}>Nearest to {origin.label} first</Text>
+            <LinkButton
+              variant="quiet"
+              label="Clear"
+              onPress={() => {
+                setOrigin(null);
+                setAreaText('');
+              }}
+            />
+          </View>
+        )}
 
         {/* Sports: one scrolling row, never wraps */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.strip}>
@@ -679,6 +771,10 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   metaText: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft, flexShrink: 1 },
   metaDot: { fontFamily: fonts.sans, fontSize: 13, color: colors.textSoft },
+  metaDistance: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.text },
+  areaBox: { maxWidth: 420, marginBottom: 4 },
+  originRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  originText: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.accent },
   metaRating: { fontFamily: fonts.sansSemiBold, fontSize: 13, color: colors.accent },
 
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 8, flexWrap: 'wrap' },
