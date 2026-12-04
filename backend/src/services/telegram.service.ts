@@ -89,6 +89,74 @@ export async function sendTelegram(userId: string, msg: { title: string; body?: 
   }
 }
 
+// ── Action messages (buttons that do things) ─────────────────────────────
+// Player-side actions from the chat (decided 2026-12-04): accept/decline
+// invites, pay a share, "can't make it", rate the venue. A button either
+// opens a link or carries `data` (max 64 bytes) that comes back as a
+// callback_query, handled in telegramActions.ts as the linked account.
+
+export type TelegramButton = { text: string; url: string } | { text: string; data: string } | { text: string; app: string };
+export type TelegramRich = { text: string; buttons?: TelegramButton[][] };
+
+/** HTML-escape text for action messages (they're sent with parse_mode HTML). */
+export const tgEscape = escapeHtml;
+
+function keyboard(buttons: TelegramButton[][] | undefined) {
+  if (!buttons?.length) return undefined;
+  const rows = buttons
+    .map((row) =>
+      row
+        .map((b) => {
+          if ("data" in b) return { text: b.text, callback_data: b.data };
+          const url = "app" in b ? appUrl(b.app) : b.url;
+          // Telegram refuses non-public links on buttons (local dev): drop the button.
+          if (!/^https:\/\//.test(url) || ("app" in b && !buttonsAllowed)) return null;
+          return { text: b.text, url };
+        })
+        .filter(Boolean),
+    )
+    .filter((row) => row.length);
+  return rows.length ? { inline_keyboard: rows } : undefined;
+}
+
+export async function chatIdFor(userId: string): Promise<number | null> {
+  if (!telegramConfigured) return null;
+  const { data } = await supabase.from("telegram_links").select("chat_id").eq("user_id", userId).maybeSingle();
+  return data ? Number(data.chat_id) : null;
+}
+
+/** Sends an action message to a chat. Never throws. */
+export async function sendRichToChat(chatId: number, msg: TelegramRich): Promise<boolean> {
+  try {
+    const r = await call("sendMessage", { chat_id: chatId, text: msg.text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: keyboard(msg.buttons) });
+    if (!r.ok) {
+      if (r.error_code === 403) await supabase.from("telegram_links").delete().eq("chat_id", chatId);
+      else console.error("sendTelegramRich error:", r.error_code, r.description);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error("sendTelegramRich error:", err);
+    return false;
+  }
+}
+
+/** Sends an action message to the user's Telegram, if connected. Never throws. */
+export async function sendTelegramRich(userId: string, msg: TelegramRich): Promise<boolean> {
+  const chatId = await chatIdFor(userId);
+  return chatId === null ? false : sendRichToChat(chatId, msg);
+}
+
+/** Replaces a message's text and buttons (e.g. "✅ You're in" instead of the invite buttons). */
+export async function editMessage(chatId: number, messageId: number, msg: TelegramRich): Promise<void> {
+  await call("editMessageText", { chat_id: chatId, message_id: messageId, text: msg.text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, reply_markup: keyboard(msg.buttons) ?? { inline_keyboard: [] } }).catch(() => {});
+}
+
+/** Stops the button's loading spinner, optionally with a small toast. */
+export async function answerCallback(id: string, toast?: string): Promise<void> {
+  await call("answerCallbackQuery", { callback_query_id: id, ...(toast ? { text: toast } : {}) }).catch(() => {});
+}
+
 /** A fresh t.me link that connects this Kicko account when its owner taps Start. */
 export async function createLink(userId: string): Promise<string> {
   const code = crypto.randomBytes(12).toString("hex");
@@ -160,10 +228,20 @@ const HELP =
 
 /** Handles one update from Telegram (webhook or polling). Only private chats with the bot matter. */
 export async function handleUpdate(update: any): Promise<void> {
+  // Button taps and free-text replies are player actions: telegramActions.ts
+  // (loaded lazily, it pulls in the booking/session controllers).
+  if (update?.callback_query) {
+    const { handleCallback } = await import("./telegramActions.js");
+    return handleCallback(update.callback_query);
+  }
   const m = update?.message;
   if (!m || m.chat?.type !== "private") return;
   if (m.contact) return handleContact(m);
   if (typeof m.text !== "string") return;
+  if (!m.text.startsWith("/")) {
+    const { handleText } = await import("./telegramActions.js");
+    if (await handleText(Number(m.chat.id), m.text)) return;
+  }
   const chatId = Number(m.chat.id);
   const firstName = typeof m.from?.first_name === "string" ? m.from.first_name.slice(0, 64) : null;
   const [command, arg] = m.text.trim().split(/\s+/, 2);
@@ -187,7 +265,7 @@ export async function handleUpdate(update: any): Promise<void> {
     const name = (user?.name ?? firstName ?? "").split(" ")[0];
     await sendToChat(
       chatId,
-      `✅ <b>You're connected${name ? `, ${escapeHtml(name)}` : ""}.</b>\nBooking confirmations and game reminders from Kicko will come here when they can't reach you as a notification.\n\nSend /stop any time to turn this off.`,
+      `✅ <b>You're connected${name ? `, ${escapeHtml(name)}` : ""}.</b>\nGame invites, "time to pay", game-day reminders and ratings will come here with buttons, so you can answer and pay with M-Pesa right in this chat.\n\nSend /stop any time to turn this off.`,
     );
     return;
   }
@@ -207,7 +285,7 @@ export function startTelegram(): void {
   const webhookUrl = process.env.TELEGRAM_WEBHOOK_URL;
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
   if (webhookUrl && secret) {
-    call("setWebhook", { url: webhookUrl, secret_token: secret, allowed_updates: ["message"] })
+    call("setWebhook", { url: webhookUrl, secret_token: secret, allowed_updates: ["message", "callback_query"] })
       .then((r) => console.log(r.ok ? "[telegram] webhook set" : `[telegram] setWebhook failed: ${r.description}`))
       .catch((err) => console.error("[telegram] setWebhook error:", err));
     void call("setMyCommands", { commands: [{ command: "stop", description: "Stop Kicko alerts here" }] });
@@ -221,7 +299,7 @@ async function poll(): Promise<void> {
   console.log("[telegram] polling for updates (local)");
   for (;;) {
     try {
-      const r = await call<any[]>("getUpdates", { offset, timeout: 25, allowed_updates: ["message"] });
+      const r = await call<any[]>("getUpdates", { offset, timeout: 25, allowed_updates: ["message", "callback_query"] });
       if (!r.ok) {
         if (r.error_code === 409) {
           console.log("[telegram] a webhook is set (production is receiving updates); local polling is off");

@@ -1,4 +1,6 @@
 import { supabase } from "../config/supabase.js";
+import { sendTelegramRich } from "../services/telegram.service.js";
+import { rateGame } from "../services/telegramMessages.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 
 const CHECK_INTERVAL_MS = 15 * 60_000;
@@ -32,6 +34,8 @@ export async function runReviewRequestOnce() {
 
     for (const booking of due) {
       if (!reviewedIds.has(booking.id)) {
+        // One-tap rating on Telegram, for bookers who connected it (only the booker can review).
+        void sendTelegramRich(booking.player_id, rateGame({ bookingId: booking.id, venueName: (booking.venue as any).name }));
         const { data: player } = await supabase.from("users").select("name, email").eq("id", booking.player_id).maybeSingle();
         if (player?.email) {
           await sendTemplatedEmail("review_request", player.email, {

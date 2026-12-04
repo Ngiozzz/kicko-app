@@ -1,6 +1,6 @@
 import { supabase } from "../config/supabase.js";
 import { sendPush } from "./push.service.js";
-import { sendTelegram } from "./telegram.service.js";
+import { sendTelegram, sendTelegramRich, type TelegramRich } from "./telegram.service.js";
 
 export type NotificationType =
   | "booking_confirmed"
@@ -29,7 +29,9 @@ export type NotificationType =
   | "game_checked_in"
   | "payout_held"
   | "game_refunded"
-  | "game_reminder";
+  | "game_reminder"
+  | "session_pay_now" // player: a session moved to paying, their share is due
+  | "player_cant_make_it"; // organiser: someone on their game says they can't make it
 
 /**
  * Inserts one notification row. Called directly from whatever controller
@@ -47,7 +49,19 @@ export type NotificationType =
  * instead, for people who connected @KickoAppBot. Never both, so nobody
  * gets the same alert twice.
  */
-export async function notify(params: { userId: string; type: NotificationType; title: string; body?: string; link?: string }): Promise<void> {
+export async function notify(params: {
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body?: string;
+  link?: string;
+  /**
+   * An action message for Telegram (buttons: accept, pay, rate…). Players who
+   * connected Telegram always get it there; push still sends its short
+   * heads-up. Without it, Telegram is only the fallback when push can't reach.
+   */
+  telegram?: TelegramRich;
+}): Promise<void> {
   const { error } = await supabase.from("notifications").insert({
     user_id: params.userId,
     type: params.type,
@@ -57,6 +71,11 @@ export async function notify(params: { userId: string; type: NotificationType; t
   });
   if (error) console.error("notify insert error:", error);
   // Not awaited: the request that caused this shouldn't wait on Google/Apple/Telegram. Neither throws.
+  if (params.telegram) {
+    void sendPush(params.userId, { title: params.title, body: params.body, link: params.link, tag: params.type });
+    void sendTelegramRich(params.userId, params.telegram);
+    return;
+  }
   void sendPush(params.userId, { title: params.title, body: params.body, link: params.link, tag: params.type }).then((delivered) => {
     if (delivered === 0) return sendTelegram(params.userId, { title: params.title, body: params.body, link: params.link });
   });

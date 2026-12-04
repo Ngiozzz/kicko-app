@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { kes, payNow, sessionInvite } from "../services/telegramMessages.js";
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { computeFeeInclusiveRefund, computeRefundPct, computeSessionSplit, wholeHoursBetween, MAX_BOOKING_HOURS } from "../services/pricing.service.js";
@@ -157,6 +158,7 @@ async function inviteTeamToSide(session: any, side: Side, team: { id: string; na
       title: teamInviteTitle(session, side, team.name),
       body: `${session.venue?.name ?? "Kicko"} · set up by ${inviter.name}`,
       link: `/player/sessions/${session.id}`,
+      telegram: sessionInvite({ sessionId: session.id, title: `${teamInviteTitle(session, side, team.name)} · set up by ${inviter.name}`, venueName: session.venue?.name ?? "Kicko", startAt: session.start_at }),
     });
   }
   await supabase.from("match_sessions").update({ [side === "home" ? "home_team_id" : "away_team_id"]: team.id }).eq("id", session.id);
@@ -296,11 +298,41 @@ async function reopenFundedSession(session: any) {
 async function maybeAdvanceToPaying(sessionId: string, settings: PlatformSettings) {
   const { data: participants } = await getParticipants(sessionId);
   if ((participants ?? []).some((p) => p.status === "invited")) return;
-  await supabase
+  const { data: moved } = await supabase
     .from("match_sessions")
     .update({ phase: "paying", phase_deadline: minutesFromNow(settings.session_pay_window_minutes) })
     .eq("id", sessionId)
-    .eq("phase", "joining");
+    .eq("phase", "joining")
+    .select("id");
+  if (moved?.length) void announcePaying(sessionId);
+}
+
+/**
+ * Tells everyone who still owes their share that the game is collecting
+ * payment: bell + push, and on Telegram a "Pay my share" button. Called
+ * whenever a session moves to paying (before 2026-12-04 nothing told them).
+ */
+async function announcePaying(sessionId: string) {
+  try {
+    const { data: session } = await loadSession(sessionId);
+    if (!session || session.phase !== "paying") return;
+    const { data: participants } = await getParticipants(sessionId);
+    const { perPersonShare } = getCurrentTarget(session, participants ?? [], await getPlatformSettings());
+    const venueName = session.venue?.name ?? "Kicko";
+    for (const p of participants ?? []) {
+      if (p.status !== "accepted" || p.paid || !p.user_id) continue;
+      await notify({
+        userId: p.user_id,
+        type: "session_pay_now",
+        title: "Time to pay for your game",
+        body: `${venueName} · ${kenyaWhen(session.start_at)} · your share: ${kes(perPersonShare)}`,
+        link: `/player/sessions/${sessionId}`,
+        telegram: payNow({ kind: "s", id: sessionId, venueName, startAt: session.start_at, amount: perPersonShare, deadline: session.phase_deadline }),
+      });
+    }
+  } catch (err) {
+    console.error("announcePaying error:", err);
+  }
 }
 
 // Called from payments.controller.ts#confirmPayment once a session_share/
@@ -716,6 +748,7 @@ export async function inviteParticipant(req: Request, res: Response) {
     title: `${req.user!.name} invited you to a game · ${kenyaWhen(session.start_at)}`,
     body: `${session.venue?.name ?? "Kicko"} · just you, not a team invite`,
     link: `/player/sessions/${session.id}`,
+    telegram: sessionInvite({ sessionId: session.id, title: `${req.user!.name} invited you to a game`, venueName: session.venue?.name ?? "Kicko", startAt: session.start_at }),
   });
 
   res.status(201).json({ participant: shapeParticipant(participant) });
@@ -782,11 +815,13 @@ export async function completeRoster(req: Request, res: Response) {
   const { data: refreshed } = await supabase.from("match_sessions").select("home_roster_completed_at, away_roster_completed_at").eq("id", session.id).single();
   if (refreshed?.home_roster_completed_at && refreshed?.away_roster_completed_at) {
     const settings = await getPlatformSettings();
-    await supabase
+    const { data: moved } = await supabase
       .from("match_sessions")
       .update({ phase: "paying", phase_deadline: minutesFromNow(settings.session_pay_window_minutes) })
       .eq("id", session.id)
-      .eq("phase", "joining");
+      .eq("phase", "joining")
+      .select("id");
+    if (moved?.length) void announcePaying(session.id);
   }
 
   const { data: updated } = await loadSession(session.id);
@@ -1183,6 +1218,7 @@ export async function proceedToPayment(req: Request, res: Response) {
     .select(SESSION_SELECT)
     .single();
   if (updateError || !updated) return res.status(409).json({ error: "Could not move on to payment. Try again." });
+  void announcePaying(updated.id);
   res.status(200).json({ session: updated });
 }
 

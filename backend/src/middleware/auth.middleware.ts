@@ -40,7 +40,7 @@ declare global {
   }
 }
 
-const USER_COLUMNS = "id, role, name, email, phone, phone_verified_at, suspended, sport, position, owner_id, venue_id, avatar_url, admin_approved_at";
+export const USER_COLUMNS = "id, role, name, email, phone, phone_verified_at, suspended, sport, position, owner_id, venue_id, avatar_url, admin_approved_at";
 
 /**
  * Verifies the Supabase access token sent from any client (web, mobile,

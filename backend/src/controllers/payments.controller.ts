@@ -1,4 +1,6 @@
 import type { Request, Response } from "express";
+import { kes } from "../services/telegramMessages.js";
+import { sendTelegramRich, tgEscape } from "../services/telegram.service.js";
 import { supabase } from "../config/supabase.js";
 import { recomputeSessionFunding } from "./sessions.controller.js";
 import { recomputeSplitBookingFunding } from "./bookings.controller.js";
@@ -46,7 +48,29 @@ async function settlePayment(payment: Payment, raw?: unknown, mpesaReceipt?: str
   if (payment.save_phone && payment.payer_id && payment.phone_number) {
     await saveVerifiedPhone(payment.payer_id, payment.phone_number, "mpesa").catch((err) => console.error("save phone after payment:", err));
   }
-  return confirmPurpose({ ...payment, mpesa_receipt: mpesaReceipt ?? payment.mpesa_receipt ?? null });
+  const confirmed = await confirmPurpose({ ...payment, mpesa_receipt: mpesaReceipt ?? payment.mpesa_receipt ?? null });
+  if (SHARE_PURPOSES.has(payment.purpose) && confirmed.status === 200) void telegramPaid(payment, mpesaReceipt ?? payment.mpesa_receipt ?? null, (confirmed.body as any)?.funded === true);
+  return confirmed;
+}
+
+const SHARE_PURPOSES = new Set(["split_share", "session_share", "session_topup", "session_remainder"]);
+
+/** "✅ Paid" on Telegram for players who connected it (they may have paid from the bot's button). */
+async function telegramPaid(payment: Payment, receipt: string | null, funded: boolean) {
+  let link = payment.booking_id ? `/player/bookings/${payment.booking_id}` : "/player/bookings";
+  if (payment.session_participant_id) {
+    const { data: part } = await supabase.from("session_participants").select("session_id").eq("id", payment.session_participant_id).maybeSingle();
+    if (part) link = `/player/sessions/${part.session_id}`;
+  }
+  await sendTelegramRich(payment.payer_id, {
+    text:
+      `✅ <b>Paid ${tgEscape(kes(payment.amount))}</b>${receipt ? `
+M-Pesa code: <code>${tgEscape(receipt)}</code>` : ""}
+
+` +
+      (funded ? "🎉 Everyone's paid. The game is booked!" : "We'll let you know once everyone has paid."),
+    buttons: [[{ text: "Open in Kicko", app: link }]],
+  });
 }
 
 /**

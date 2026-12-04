@@ -1,4 +1,6 @@
 import type { Request, Response } from "express";
+import { hasTelegram } from "../services/telegram.service.js";
+import { splitInvite } from "../services/telegramMessages.js";
 import { supabase } from "../config/supabase.js";
 import { computeFeeInclusiveRefund, computeServiceFee, computeSessionSplit, computeRefundPct, wholeHoursBetween, MAX_BOOKING_HOURS } from "../services/pricing.service.js";
 import { getPlatformSettings, type PlatformSettings } from "../services/settings.service.js";
@@ -361,8 +363,10 @@ export async function createSplitBooking(req: Request, res: Response) {
       title: `${req.user!.name} invited you to split a booking`,
       body: `${venue.name} · ${when} · your share: KES ${perPersonShare.toLocaleString()}`,
       link: `/player/bookings/${booking.id}`,
+      telegram: splitInvite({ bookingId: booking.id, inviterName: req.user!.name, venueName: venue.name, startAt: booking.start_at, share: perPersonShare }),
     });
-    if (p.phone) {
+    // Players on Telegram get the invite there, with buttons: no SMS needed.
+    if (p.phone && !(await hasTelegram(p.id))) {
       await sendSms({
         to: p.phone,
         message: `Kicko: ${req.user!.name} invited you to split a ${format} booking at ${venue.name} on ${when}. Your share: KES ${perPersonShare.toLocaleString()}. Open Kicko to accept and pay.`,

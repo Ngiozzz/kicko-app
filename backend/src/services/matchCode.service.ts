@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { matchCode } from "./telegramMessages.js";
 import { refundStartStatus } from "../jobs/processRefunds.js";
 import { supabase } from "../config/supabase.js";
 import { reverseServiceFee } from "./pricing.service.js";
@@ -455,12 +456,14 @@ export async function notifyCodeReady(game: Game, payout: PayoutRow) {
     .select("id")
     .maybeSingle();
   if (!claimed) return;
-  await ensureMatchCode(payout);
+  const code = await ensureMatchCode(payout);
   await notify({
     userId: game.bookerId,
     type: "match_code_ready",
     title: "Your match code is ready",
     body: `${game.venueName} · ${kickoffLabel(game.startAt)}. Show it to the venue staff when you arrive. Don't share it before then.`,
     link: playerLink(game),
+    // Only the booker ever gets this message, same as the code in the app.
+    telegram: matchCode({ venueName: game.venueName, startAt: game.startAt, code, link: playerLink(game) }),
   });
 }

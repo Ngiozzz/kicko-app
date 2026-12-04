@@ -4,9 +4,9 @@ import { colors, fonts } from '@kicko/shared';
 import { telegramApi, TelegramStatus } from '../lib/telegramApi';
 import { LinkButton } from './ui';
 
-// "Telegram alerts" in Settings, next to the push switch. Free, for people
-// push can't reach (iPhones without Kicko on the Home Screen, phones without
-// Google services): the backend sends there only when push reaches no device.
+// "Telegram alerts" in Settings, next to the push switch. Free. Action
+// messages (invites, pay my share, game day, rating) always go to Telegram
+// with buttons; other alerts only when push reaches no device.
 //
 // The connect link is fetched ahead of time so tapping the button opens
 // Telegram straight away (browsers block opening an app after a wait).
@@ -104,12 +104,12 @@ export function TelegramRow({ last = false }: { last?: boolean }) {
         <Text style={styles.title}>Telegram alerts</Text>
         {status.connected ? (
           <Text style={styles.sub}>
-            Connected{status.firstName ? ` as ${status.firstName}` : ''}. When a notification can’t reach you, it comes to @KickoAppBot on Telegram instead.
+            Connected{status.firstName ? ` as ${status.firstName}` : ''}. Game invites, payments, game-day reminders and ratings come to Telegram with buttons, so you can reply and pay right there.
           </Text>
         ) : waiting ? (
           <Text style={styles.sub}>Telegram opened. Tap Start in the Kicko chat, then come back here.</Text>
         ) : (
-          <Text style={styles.sub}>Free. Get booking confirmations and game reminders on Telegram when notifications can’t reach you.</Text>
+          <Text style={styles.sub}>Free. Accept invites, pay your share with M-Pesa and get game-day directions, all from Telegram.</Text>
         )}
         <View style={styles.actions}>
           {status.connected ? (
