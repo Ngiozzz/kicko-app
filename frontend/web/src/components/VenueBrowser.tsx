@@ -1,7 +1,7 @@
 import { getSportContent } from '../content/sportContent';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import Head from 'expo-router/head';
 import Svg, { Path } from 'react-native-svg';
 import { colors, fonts, radius } from '@kicko/shared';
@@ -305,11 +305,7 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
 
   const [venues, setVenues] = useState<PublicVenue[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // A public visitor who tapped "Message the owner" on the no-results card
-  // made an account and comes back here with ?invite=<venue name>: put the
-  // search back so the same card is there to tap.
-  const { invite: inviteParam } = useLocalSearchParams<{ invite?: string }>();
-  const [query, setQuery] = useState(mode === 'player' && typeof inviteParam === 'string' ? inviteParam : '');
+  const [query, setQuery] = useState('');
   const [sport, setSport] = useState<string>('all');
   const dates = useMemo(dateOptions, []);
   const [date, setDate] = useState(dates[0].date);
@@ -496,7 +492,7 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
           </View>
         )}
         {venues && rows.length === 0 && query.trim().length >= 2 && (
-          <InviteOwnerCard venueName={query.trim()} mode={mode} />
+          <InviteOwnerCard venueName={query.trim()} />
         )}
 
         <View style={styles.grid}>

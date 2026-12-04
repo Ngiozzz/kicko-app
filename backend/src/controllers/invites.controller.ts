@@ -26,29 +26,32 @@ function cleanText(v: unknown, max: number): string | null {
   return t.length === 0 ? null : t.slice(0, max);
 }
 
-/** Player invites a venue's owner. Re-inviting the same venue name returns the existing invite, so sharing twice doesn't make duplicates. */
+/**
+ * Player invites a venue's owner. The app makes the code itself (10 hex
+ * characters) and shares the message straight away: phones only open the
+ * share sheet right after a tap, with no waiting on the server first. So
+ * this records an invite whose link is already on its way. Every share is
+ * its own row; a retry with the same code returns the row already saved.
+ */
 export async function createInvite(req: Request, res: Response) {
   if (req.user!.role !== "player") return res.status(403).json({ error: "Only players can invite venue owners." });
 
   const venueName = cleanText(req.body?.venue_name, 120);
   const area = cleanText(req.body?.area, 120);
+  const code = typeof req.body?.code === "string" && /^[a-f0-9]{10}$/.test(req.body.code) ? req.body.code : undefined;
   if (!venueName || venueName.length < 2) return res.status(400).json({ error: "Type the venue's name." });
 
-  const { data: existing } = await supabase
-    .from("venue_invites")
-    .select(INVITE_SELECT)
-    .eq("inviter_id", req.user!.id)
-    .ilike("venue_name", venueName.replace(/[%_\\]/g, (c) => `\\${c}`))
-    .is("venue_id", null)
-    .maybeSingle();
-  if (existing) {
-    if (area && area !== existing.area) await supabase.from("venue_invites").update({ area }).eq("id", existing.id);
-    return res.status(200).json({ invite: { ...existing, area: area ?? existing.area, status: statusOf(existing as any) } });
+  if (code) {
+    const { data: existing } = await supabase.from("venue_invites").select(`${INVITE_SELECT}, inviter_id`).eq("code", code).maybeSingle();
+    if (existing) {
+      if ((existing as any).inviter_id !== req.user!.id) return res.status(409).json({ error: "That invite code is taken." });
+      return res.status(200).json({ invite: { ...existing, status: statusOf(existing as any) } });
+    }
   }
 
   const { data, error } = await supabase
     .from("venue_invites")
-    .insert({ inviter_id: req.user!.id, venue_name: venueName, area, discount_kes: INVITE_DISCOUNT_KES })
+    .insert({ inviter_id: req.user!.id, venue_name: venueName, area, discount_kes: INVITE_DISCOUNT_KES, ...(code ? { code } : {}) })
     .select(INVITE_SELECT)
     .single();
   if (error || !data) return res.status(500).json({ error: "Could not create the invite." });
