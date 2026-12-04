@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, ScrollView, Pressable, useWindowDimensions } from 'react-native';
 import { Link, useLocalSearchParams } from 'expo-router';
 import Svg, { Circle } from 'react-native-svg';
@@ -10,6 +10,7 @@ import { SportIcon, Sport } from '../src/components/SportIcon';
 import { Role, roleContent } from '../src/content/roleContent';
 import { useFade } from '../src/lib/useFade';
 import { withRole } from '../src/lib/withRole';
+import { invitesApi, PublicInvite, saveOwnerInvite } from '../src/lib/invitesApi';
 
 const NARROW = 900;
 
@@ -118,12 +119,31 @@ export default function Landing() {
   const narrow = width < NARROW;
   const compactNav = width < NAV_COMPACT;
   const phone = width < 600;
-  const { for: forParam } = useLocalSearchParams<{ for?: string }>();
+  const { for: forParam, invite: inviteParam } = useLocalSearchParams<{ for?: string; invite?: string }>();
   const startRole = ({ players: 'player', owners: 'owner', managers: 'manager' } as const)[forParam as 'players'] ?? 'player';
   const [activeRole, setActiveRole] = useState<Role>(startRole);
   const scrollRef = useRef<ScrollView>(null);
   const data = roleContent[activeRole];
   const fade = useFade(activeRole);
+
+  // A player's "Invite the owner" link: say who sent it, and keep the code
+  // so the venue the owner lists later is linked to the invite.
+  const [invite, setInvite] = useState<PublicInvite | null>(null);
+  useEffect(() => {
+    if (typeof inviteParam !== 'string' || !inviteParam) return;
+    let cancelled = false;
+    invitesApi
+      .publicGet(inviteParam)
+      .then(({ invite }) => {
+        if (cancelled) return;
+        saveOwnerInvite(inviteParam);
+        setInvite(invite);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteParam]);
 
 
   function handleSelectRole(role: Role) {
@@ -144,6 +164,13 @@ export default function Landing() {
           {compactNav && (
             <View style={styles.heroRoleSwitch}>
               <RoleSwitch activeRole={activeRole} onSelectRole={handleSelectRole} fill={phone} />
+            </View>
+          )}
+          {invite && activeRole === 'owner' && (
+            <View style={styles.inviteBanner}>
+              <Text style={styles.inviteBannerText}>
+                <Text style={styles.inviteBannerStrong}>{invite.inviter_first_name ?? 'A player'} invited you.</Text> They play at {invite.venue_name} and want to book it on Kicko.
+              </Text>
             </View>
           )}
           <View style={fade}>
@@ -203,6 +230,9 @@ const styles = StyleSheet.create({
   heroRoleSwitch: { alignItems: 'flex-start', marginBottom: 28 },
   heroCopy: { flex: 1, maxWidth: 520 },
   heroCopyNarrow: { maxWidth: '100%' },
+  inviteBanner: { backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 14, marginBottom: 20 },
+  inviteBannerText: { fontFamily: fonts.sans, fontSize: 14.5, lineHeight: 21, color: colors.text },
+  inviteBannerStrong: { fontFamily: fonts.sansBold },
   eyebrow: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.accent, marginBottom: 12 },
   heroTitle: { fontFamily: fonts.serif, fontSize: 52, lineHeight: 57, color: colors.text, marginBottom: 16 },
   heroTitleNarrow: { fontSize: 38, lineHeight: 43 },

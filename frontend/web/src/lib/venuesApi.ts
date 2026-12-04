@@ -75,7 +75,7 @@ export const venuePhotoAssistApi = {
 export const venuesApi = {
   list: () => apiFetch<{ venues: Venue[] }>('/api/venues'),
   get: (id: string) => apiFetch<{ venue: Venue; stats: VenueStats }>(`/api/venues/${id}`),
-  create: (input: VenueInput) =>
+  create: (input: VenueInput & { invite_code?: string }) =>
     apiFetch<{ venue: Venue }>('/api/venues', { method: 'POST', body: JSON.stringify(input) }),
   update: (id: string, input: VenueInput) =>
     apiFetch<{ venue: Venue }>(`/api/venues/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),

@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
+import { linkInviteToVenue } from "./invites.controller.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { initiateStkPush, StkPushError, type StkPushResult } from "../services/stk.service.js";
@@ -218,6 +219,9 @@ export async function createVenue(req: Request, res: Response) {
     .single();
 
   if (error) return res.status(500).json({ error: "Could not create venue." });
+
+  // Came in on a player's "Invite the owner" link: link it to this venue.
+  await linkInviteToVenue(req.body.invite_code, data.id);
 
   const { data: admins } = await supabase.from("users").select("id, email").in("role", ["admin", "ceo"]);
   for (const admin of admins ?? []) {

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { listPublicVenues, getPublicVenue, listPublicVenuesAvailability, getPublicVenueAvailability, getPublicVenueReviews } from "../controllers/public.controller.js";
+import { getPublicInvite } from "../controllers/invites.controller.js";
 import { publicLimiter } from "../middleware/rateLimit.middleware.js";
 
 // No requireAuth anywhere in this file — these are the only endpoints in the
@@ -15,5 +16,6 @@ router.get("/venues-availability", listPublicVenuesAvailability);
 router.get("/venues/:id", getPublicVenue);
 router.get("/venues/:id/availability", getPublicVenueAvailability);
 router.get("/venues/:id/reviews", getPublicVenueReviews);
+router.get("/invites/:code", getPublicInvite);
 
 export default router;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { clearOwnerInvite, readOwnerInvite } from '../../../src/lib/invitesApi';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { colors, fonts, radius, supabase } from '@kicko/shared';
@@ -53,7 +54,10 @@ export default function NewVenue() {
     setError(null);
     setLoading(true);
     try {
-      const { venue } = await venuesApi.create(input);
+      // A player's "Invite the owner" link, if the owner came in on one.
+      const inviteCode = readOwnerInvite();
+      const { venue } = await venuesApi.create(inviteCode ? { ...input, invite_code: inviteCode } : input);
+      if (inviteCode) clearOwnerInvite();
       setCreated(venue);
       return true;
     } catch (err) {

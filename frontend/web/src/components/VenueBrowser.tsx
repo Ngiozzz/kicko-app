@@ -1,7 +1,7 @@
 import { getSportContent } from '../content/sportContent';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import Head from 'expo-router/head';
 import Svg, { Path } from 'react-native-svg';
 import { colors, fonts, radius } from '@kicko/shared';
@@ -12,6 +12,7 @@ import { dateOptions, freeHours, hourSlots, slotRange } from '../lib/slots';
 import { useClickOutside } from '../lib/useClickOutside';
 import { WebNav } from './WebNav';
 import { LinkButton } from './ui';
+import { InviteOwnerCard, InviteOwnerModal } from './InviteOwner';
 
 // The venue list, shared by the public /venues page and the signed-in
 // player's Explore tab (review P2.1), so the two can't drift apart. Built
@@ -316,6 +317,11 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
   const [sortBy, setSortBy] = useState<SortKey>('recommended');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  // "Invite the owner": opened from the no-results card, or straight away
+  // when a public visitor made an account from that card (?invite=<name>).
+  const { invite: inviteParam } = useLocalSearchParams<{ invite?: string }>();
+  const [inviteName, setInviteName] = useState<string | null>(mode === 'player' && typeof inviteParam === 'string' && inviteParam ? inviteParam : null);
+
   useEffect(() => {
     api
       .list()
@@ -488,6 +494,18 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
             <Text style={styles.emptyTitle}>No venues match</Text>
             <Text style={styles.emptyText}>Try another sport or area, or clear your filters.</Text>
           </View>
+        )}
+        {venues && rows.length === 0 && query.trim().length >= 2 && (
+          <InviteOwnerCard venueName={query.trim()} mode={mode} onInvite={() => setInviteName(query.trim())} />
+        )}
+        {inviteName !== null && (
+          <InviteOwnerModal
+            initialName={inviteName}
+            onClose={() => {
+              setInviteName(null);
+              if (inviteParam) router.setParams({ invite: undefined } as any);
+            }}
+          />
         )}
 
         <View style={styles.grid}>
