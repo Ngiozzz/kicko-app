@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
 import { sensitiveActionLimiter } from "../middleware/rateLimit.middleware.js";
-import { createTelegramLink, deleteTelegramLink, getTelegramStatus, telegramWebhook } from "../controllers/telegram.controller.js";
+import { createTelegramLink, requestTelegramPhone, deleteTelegramLink, getTelegramStatus, telegramWebhook } from "../controllers/telegram.controller.js";
 
 const router = Router();
 
@@ -11,5 +11,6 @@ router.post("/webhook", telegramWebhook);
 router.get("/status", requireAuth, getTelegramStatus);
 router.post("/link", requireAuth, sensitiveActionLimiter, createTelegramLink);
 router.delete("/link", requireAuth, deleteTelegramLink);
+router.post("/share-phone", requireAuth, sensitiveActionLimiter, requestTelegramPhone);
 
 export default router;

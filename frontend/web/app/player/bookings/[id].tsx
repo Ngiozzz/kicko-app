@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { HowToFind } from '../../../src/components/VenueMap';
 import { directionsUrl } from '../../../src/lib/placesApi';
-import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { bookingsApi, paymentsApi, Booking, BookingParticipant, BookingReceipt, Payment, isPending } from '../../../src/lib/bookingsApi';
@@ -14,6 +14,7 @@ import { KickoLoader } from '../../../src/components/KickoLoader';
 import { PushPrompt } from '../../../src/components/player/PushPrompt';
 import { LinkButton } from '../../../src/components/ui';
 import { MPESA_CODE_FONT } from '../../../src/lib/mpesaCode';
+import { useMpesaNumber } from '../../../src/components/MpesaNumber';
 
 const NAIROBI = 'Africa/Nairobi';
 
@@ -73,7 +74,8 @@ export default function BookingDetail() {
   const [cancelling, setCancelling] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [responding, setResponding] = useState(false);
-  const [sharePhone, setSharePhone] = useState('');
+  const mpesa = useMpesaNumber();
+  const sharePhone = mpesa.phone;
   const [payingShare, setPayingShare] = useState(false);
   const [pendingSharePayment, setPendingSharePayment] = useState<Payment | null>(null);
   const [canClaimOpenSlot, setCanClaimOpenSlot] = useState(false);
@@ -138,7 +140,7 @@ export default function BookingDetail() {
     setPayingShare(true);
     setError(null);
     try {
-      const { payment } = await bookingsApi.paySplitShare(booking.id, sharePhone.trim());
+      const { payment } = await bookingsApi.paySplitShare(booking.id, sharePhone.trim(), mpesa.savePhone);
       setPendingSharePayment(payment);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not start payment.');
@@ -368,14 +370,7 @@ export default function BookingDetail() {
         (!pendingSharePayment ? (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>Your share · KES {myParticipant?.share_amount.toLocaleString()}</Text>
-            <TextInput
-              value={sharePhone}
-              onChangeText={setSharePhone}
-              placeholder="0712 345 678"
-              placeholderTextColor={colors.textSoft}
-              keyboardType="phone-pad"
-              style={styles.phoneInput}
-            />
+            <View style={{ marginBottom: 12 }}>{mpesa.picker}</View>
             <Pressable disabled={payingShare} onPress={handlePayShare} style={[styles.btn, payingShare && styles.btnDisabled]}>
               <Text style={styles.btnText}>{payingShare ? 'Starting…' : 'Pay my share with M-Pesa'}</Text>
             </Pressable>

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { supabase } from "../config/supabase.js";
 import { FRONTEND_URL } from "./email.service.js";
+import { saveVerifiedPhone } from "./phone.service.js";
 
 // Telegram alerts through @KickoAppBot (decided 2026-12-04): free, so it's
 // the stopgap for people push can't reach until SMS gets its paid KICKO
@@ -97,9 +98,10 @@ export async function createLink(userId: string): Promise<string> {
   return `https://t.me/${await username()}?start=${code}`;
 }
 
-export async function linkStatus(userId: string): Promise<{ connected: boolean; firstName: string | null }> {
+export async function linkStatus(userId: string): Promise<{ connected: boolean; firstName: string | null; bot: string | null }> {
   const { data } = await supabase.from("telegram_links").select("first_name").eq("user_id", userId).maybeSingle();
-  return { connected: Boolean(data), firstName: data?.first_name ?? null };
+  const bot = await username().catch(() => null);
+  return { connected: Boolean(data), firstName: data?.first_name ?? null, bot };
 }
 
 export async function unlink(userId: string): Promise<void> {
@@ -108,13 +110,57 @@ export async function unlink(userId: string): Promise<void> {
   if (data) await sendToChat(Number(data.chat_id), "Disconnected from Kicko. You won’t get alerts here any more. Connect again any time from Settings in Kicko.");
 }
 
+const SHARE_BUTTON = "📱 Share my number";
+
+/**
+ * Settings → "Verify with Telegram": the bot shows a button that shares the
+ * number on this Telegram account. Telegram itself vouches for that number,
+ * so it's saved as verified (see handleContact). Returns false if this
+ * account hasn't connected Telegram.
+ */
+export async function askForPhone(userId: string): Promise<boolean> {
+  const { data } = await supabase.from("telegram_links").select("chat_id").eq("user_id", userId).maybeSingle();
+  if (!data) return false;
+  const r = await call("sendMessage", {
+    chat_id: Number(data.chat_id),
+    text: "Tap the button below to share your phone number with Kicko. It's saved to your account as verified, and it's the number we'll suggest when you pay with M-Pesa.",
+    reply_markup: { keyboard: [[{ text: SHARE_BUTTON, request_contact: true }]], one_time_keyboard: true, resize_keyboard: true },
+  });
+  return r.ok;
+}
+
+async function handleContact(m: any): Promise<void> {
+  const chatId = Number(m.chat.id);
+  const done = (text: string) => call("sendMessage", { chat_id: chatId, text, parse_mode: "HTML", reply_markup: { remove_keyboard: true } });
+  // Only their own number: a forwarded contact card has someone else's user_id (or none).
+  if (m.contact.user_id !== m.from?.id) {
+    await done("Please use the <b>Share my number</b> button, so it's your own number.");
+    return;
+  }
+  const { data: link } = await supabase.from("telegram_links").select("user_id").eq("chat_id", chatId).maybeSingle();
+  if (!link) {
+    await done("Connect your Kicko account first: in Kicko, go to Settings → Notifications → <b>Connect Telegram</b>.");
+    return;
+  }
+  const result = await saveVerifiedPhone(link.user_id, String(m.contact.phone_number ?? ""), "telegram");
+  const replies: Record<typeof result, string> = {
+    verified: "✅ <b>Number verified.</b> It's saved to your Kicko account and will be filled in when you pay with M-Pesa.",
+    taken: "That number is already on another Kicko account, so it wasn't saved. If it's yours, contact Kicko support.",
+    invalid: "That doesn't look like a Kenyan mobile number (07… or 01…), so it wasn't saved.",
+    manager: "Manager numbers are set by the venue owner, so this one wasn't changed.",
+  };
+  await done(replies[result]);
+}
+
 const HELP =
   "This bot sends your Kicko booking confirmations and game reminders.\n\nTo connect: open Kicko → Settings → Notifications → <b>Connect Telegram</b>.\nTo stop: send /stop.";
 
 /** Handles one update from Telegram (webhook or polling). Only private chats with the bot matter. */
 export async function handleUpdate(update: any): Promise<void> {
   const m = update?.message;
-  if (!m || m.chat?.type !== "private" || typeof m.text !== "string") return;
+  if (!m || m.chat?.type !== "private") return;
+  if (m.contact) return handleContact(m);
+  if (typeof m.text !== "string") return;
   const chatId = Number(m.chat.id);
   const firstName = typeof m.from?.first_name === "string" ? m.from.first_name.slice(0, 64) : null;
   const [command, arg] = m.text.trim().split(/\s+/, 2);

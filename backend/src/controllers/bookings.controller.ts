@@ -244,6 +244,7 @@ export async function createBooking(req: Request, res: Response) {
       purpose: "booking",
       amount: booking.total_amount,
       phone_number,
+      save_phone: req.body?.save_phone === true,
       provider: stk.provider,
 
       provider_reference: stk.providerReference,
@@ -669,6 +670,7 @@ export async function paySplitBookingShare(req: Request, res: Response) {
       purpose: "split_share",
       amount: participant.share_amount,
       phone_number,
+      save_phone: req.body?.save_phone === true,
       provider: stk.provider,
 
       provider_reference: stk.providerReference,

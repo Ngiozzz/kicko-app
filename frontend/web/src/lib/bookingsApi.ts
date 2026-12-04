@@ -99,7 +99,7 @@ export const bookingsApi = {
       can_claim_open_slot?: boolean;
     }>(`/api/bookings/${id}`),
   open: () => apiFetch<{ bookings: OpenBookingSummary[] }>('/api/bookings/open'),
-  create: (input: { venue_id: string; start_at: string; end_at: string; phone_number: string; format?: string }) =>
+  create: (input: { venue_id: string; start_at: string; end_at: string; phone_number: string; save_phone?: boolean; format?: string }) =>
     apiFetch<{ booking: Booking; payment: Payment }>('/api/bookings', { method: 'POST', body: JSON.stringify(input) }),
   // A partner_phones entry of null leaves that slot open for anyone to claim
   // instead of naming a specific player.
@@ -107,8 +107,8 @@ export const bookingsApi = {
     apiFetch<{ booking: Booking; participants: BookingParticipant[] }>('/api/bookings/split', { method: 'POST', body: JSON.stringify(input) }),
   cancel: (id: string) => apiFetch<{ booking: Booking }>(`/api/bookings/${id}/cancel`, { method: 'POST' }),
   respond: (id: string, accept: boolean) => apiFetch<{ booking: Booking }>(`/api/bookings/${id}/respond`, { method: 'POST', body: JSON.stringify({ accept }) }),
-  paySplitShare: (id: string, phone_number: string) =>
-    apiFetch<{ payment: Payment }>(`/api/bookings/${id}/pay`, { method: 'POST', body: JSON.stringify({ phone_number }) }),
+  paySplitShare: (id: string, phone_number: string, save_phone = false) =>
+    apiFetch<{ payment: Payment }>(`/api/bookings/${id}/pay`, { method: 'POST', body: JSON.stringify({ phone_number, save_phone }) }),
   claimOpenSlot: (id: string) => apiFetch<{ booking: Booking; participant: BookingParticipant }>(`/api/bookings/${id}/claim`, { method: 'POST' }),
 };
 

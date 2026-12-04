@@ -6,6 +6,7 @@ import { confirmTournamentEntry } from "./tournaments.controller.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
+import { saveVerifiedPhone } from "../services/phone.service.js";
 import { activePaymentProvider } from "../services/stk.service.js";
 import { finalizePayout } from "../jobs/resolvePayouts.js";
 import { settleRefundFromWebhook } from "../jobs/processRefunds.js";
@@ -41,6 +42,10 @@ async function settlePayment(payment: Payment, raw?: unknown, mpesaReceipt?: str
     .select("id");
   if (claimError) return result(500, { error: "Could not confirm payment." });
   if (!claimed?.length) return settledBody(payment);
+  // The payer entered their M-Pesa PIN on this phone and said it's theirs: remember it, verified.
+  if (payment.save_phone && payment.payer_id && payment.phone_number) {
+    await saveVerifiedPhone(payment.payer_id, payment.phone_number, "mpesa").catch((err) => console.error("save phone after payment:", err));
+  }
   return confirmPurpose({ ...payment, mpesa_receipt: mpesaReceipt ?? payment.mpesa_receipt ?? null });
 }
 

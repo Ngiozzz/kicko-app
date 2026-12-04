@@ -987,6 +987,7 @@ export async function payTopUp(req: Request, res: Response) {
       purpose: result.purpose,
       amount: result.owed,
       phone_number,
+      save_phone: req.body?.save_phone === true,
       provider: stk.provider,
 
       provider_reference: stk.providerReference,
@@ -1039,6 +1040,7 @@ export async function payMyShare(req: Request, res: Response) {
       purpose: "session_share",
       amount: perPersonShare,
       phone_number,
+      save_phone: req.body?.save_phone === true,
       provider: stk.provider,
 
       provider_reference: stk.providerReference,

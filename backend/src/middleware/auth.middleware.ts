@@ -11,6 +11,8 @@ export interface AuthedUser {
   // manager may have no email on file at all.
   email: string | null;
   phone: string | null;
+  /** Set when the number was proven (M-Pesa payment or Telegram); see 20261209000000_phone_verified.sql. */
+  phone_verified_at: string | null;
   suspended: boolean;
   sport: string | null;
   position: string | null;
@@ -38,7 +40,7 @@ declare global {
   }
 }
 
-const USER_COLUMNS = "id, role, name, email, phone, suspended, sport, position, owner_id, venue_id, avatar_url, admin_approved_at";
+const USER_COLUMNS = "id, role, name, email, phone, phone_verified_at, suspended, sport, position, owner_id, venue_id, avatar_url, admin_approved_at";
 
 /**
  * Verifies the Supabase access token sent from any client (web, mobile,

@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
-import { createLink, handleUpdate, linkStatus, telegramConfigured, unlink, webhookSecretMatches } from "../services/telegram.service.js";
+import { askForPhone, createLink, handleUpdate, linkStatus, telegramConfigured, unlink, webhookSecretMatches } from "../services/telegram.service.js";
 
 /** Settings: is this account connected to the Kicko bot? */
 export async function getTelegramStatus(req: Request, res: Response) {
-  if (!telegramConfigured) return res.status(200).json({ available: false, connected: false, firstName: null });
+  if (!telegramConfigured) return res.status(200).json({ available: false, connected: false, firstName: null, bot: null });
   const status = await linkStatus(req.user!.id);
   res.status(200).json({ available: true, ...status });
 }
@@ -30,4 +30,12 @@ export async function telegramWebhook(req: Request, res: Response) {
   if (!webhookSecretMatches(req.headers["x-telegram-bot-api-secret-token"])) return res.status(401).end();
   res.status(200).end();
   handleUpdate(req.body).catch((err) => console.error("telegram webhook error:", err));
+}
+
+/** Settings: "Verify with Telegram" — the bot sends a Share my number button. */
+export async function requestTelegramPhone(req: Request, res: Response) {
+  if (!telegramConfigured) return res.status(503).json({ error: "Telegram isn't set up yet." });
+  const sent = await askForPhone(req.user!.id);
+  if (!sent) return res.status(409).json({ error: "Connect Telegram first." });
+  res.status(200).json({ sent: true });
 }

@@ -224,6 +224,7 @@ export async function registerTeam(req: Request, res: Response) {
       purpose: "tournament_entry",
       amount: totalAmount,
       phone_number,
+      save_phone: req.body?.save_phone === true,
       provider: stk.provider,
       provider_reference: stk.providerReference,
       status: "pending",

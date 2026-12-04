@@ -3,7 +3,6 @@ import { VenueMap } from '../VenueMap';
 import { directionsUrl } from '../../lib/placesApi';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { apiFetch } from '@kicko/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { exploreApi, Venue, BookedSlot } from '../../lib/venuesApi';
@@ -26,6 +25,7 @@ import { KickoLoader } from '../../components/KickoLoader';
 import { PushPrompt } from './PushPrompt';
 import { LinkButton } from '../ui';
 import { MPESA_CODE_FONT } from '../../lib/mpesaCode';
+import { useMpesaNumber } from '../MpesaNumber';
 
 // Admin-editable via /admin-dashboard/settings — this is only a preview
 // before submitting; the server recomputes and is the source of truth for
@@ -67,7 +67,8 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
   // The picked game (start + end hour) — same tap rules as the public venue
   // page, see TimePicker. Starts from the ?hour=&hours= handoff, if any.
   const [range, setRange] = useState<TimeRange | null>(() => (isPickableDate(dateParam) ? rangeFromParams(hourParam, hoursParam) : null));
-  const [phone, setPhone] = useState('');
+  const mpesa = useMpesaNumber();
+  const phone = mpesa.phone;
   const [mode, setMode] = useState<BookingMode>('solo');
   const [splitFormat, setSplitFormat] = useState<SplitFormat>('singles');
   const [partnerPhones, setPartnerPhones] = useState<string[]>(['']);
@@ -97,13 +98,6 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
   const [reviewsOpen, setReviewsOpen] = useState(false);
   const { width } = useWindowDimensions();
   const narrow = width < 760;
-
-  // Pre-fill the M-Pesa number from the player's profile, if they've set one.
-  useEffect(() => {
-    apiFetch<{ user: { phone: string | null } }>('/api/account/me')
-      .then(({ user }) => user.phone && setPhone((cur) => cur || user.phone!))
-      .catch(() => {});
-  }, []);
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -236,6 +230,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
         start_at: selectionRange.start.toISOString(),
         end_at: selectionRange.end.toISOString(),
         phone_number: phone.trim(),
+        save_phone: mpesa.savePhone,
         format: sessionFormat ?? undefined,
       });
       setBooking(booking);
@@ -421,16 +416,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
           {mode === 'solo' ? (
             <>
               <Text style={styles.fieldLabel}>M-Pesa number</Text>
-              <TextInput
-                value={phone}
-                onChangeText={setPhone}
-                placeholder="0712 345 678"
-                placeholderTextColor={colors.textSoft}
-                keyboardType="phone-pad"
-                inputMode="tel"
-                autoComplete="tel"
-                style={styles.input}
-              />
+              {mpesa.picker}
               <Text style={styles.help}>We'll send the payment prompt to this phone.</Text>
 
               <View style={styles.breakdown}>

@@ -9,6 +9,7 @@ import { Field } from '../../src/components/ui';
 import { isDarkMode, setDarkMode } from '../../src/lib/theme';
 import { KickoLoader } from '../../src/components/KickoLoader';
 import { SignOutEverywhere } from '../../src/components/SignOutEverywhere';
+import { PhoneVerify } from '../../src/components/PhoneVerify';
 
 // Owner → Settings:
 //   1. Profile (name, phone; email shown with how they sign in)
@@ -19,7 +20,7 @@ import { SignOutEverywhere } from '../../src/components/SignOutEverywhere';
 //   4. Appearance: Light / Dark
 //   5. Help: support inbox, Terms, Privacy
 
-type Account = { name: string; email: string; phone: string | null; avatar_url: string | null };
+type Account = { name: string; email: string; phone: string | null; phone_verified_at: string | null; avatar_url: string | null };
 
 const EMAILS = [
   { title: 'New booking', sub: 'When a player books and pays at one of your venues' },
@@ -149,6 +150,14 @@ export default function OwnerSettings() {
         </View>
         <Field label="Full name" value={name} onChangeText={setName} />
         <Field label="Phone" value={phone} onChangeText={setPhone} placeholder="0712 345 678" keyboardType="phone-pad" />
+        <PhoneVerify
+          saved={account}
+          edited={phone}
+          onVerified={(u) => {
+      setAccount((a) => (a ? { ...a, ...u } : a));
+      setPhone(u.phone ?? '');
+            }}
+        />
         <Text style={styles.hint}>Kicko and your managers can reach you on this number.</Text>
         {profileMsg && <Text style={[styles.msg, profileMsg.bad && styles.msgBad]}>{profileMsg.text}</Text>}
         <Pressable onPress={saveProfile} disabled={!dirty || saving} style={[styles.primary, (!dirty || saving) && styles.primaryOff]}>

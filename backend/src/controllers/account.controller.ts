@@ -1,3 +1,4 @@
+import { toPaystackPhone } from "../services/paystack.service.js";
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { parseDevice } from "../services/deviceInfo.service.js";
@@ -38,7 +39,13 @@ export async function updateOwnAccount(req: Request, res: Response) {
   // that identity from what Supabase actually has on file and lock them
   // out. Only their owner can change it (not built yet), so it's simply
   // not editable through this self-service endpoint.
-  if (req.user!.role !== "manager") update.phone = phone || null;
+  if (req.user!.role !== "manager") {
+    const next = phone ? (toPaystackPhone(String(phone)) ?? String(phone).trim()) : null;
+    const current = req.user!.phone ? (toPaystackPhone(req.user!.phone) ?? req.user!.phone) : null;
+    update.phone = next;
+    // A different number hasn't been proven yet (see phone.service.ts).
+    if (next !== current) update.phone_verified_at = null;
+  }
   // Playing preferences are player-only fields, but harmless to accept from
   // anyone — the columns are just null for every other role.
   if (sport !== undefined) update.sport = sport || null;
@@ -48,9 +55,10 @@ export async function updateOwnAccount(req: Request, res: Response) {
     .from("users")
     .update(update)
     .eq("id", req.user!.id)
-    .select("id, role, name, email, phone, suspended, sport, position, owner_id, avatar_url")
+    .select("id, role, name, email, phone, phone_verified_at, suspended, sport, position, owner_id, avatar_url")
     .single();
 
+  if (error?.code === "23505") return res.status(409).json({ error: "That phone number is already on another Kicko account." });
   if (error || !data) return res.status(500).json({ error: "Could not update your profile." });
   res.status(200).json({ user: data });
 }
@@ -106,7 +114,7 @@ export async function claimOwnerRole(req: Request, res: Response) {
     .from("users")
     .update({ role: "owner" })
     .eq("id", req.user!.id)
-    .select("id, role, name, email, phone, suspended, sport, position, owner_id, avatar_url")
+    .select("id, role, name, email, phone, phone_verified_at, suspended, sport, position, owner_id, avatar_url")
     .single();
 
   if (error || !data) return res.status(500).json({ error: "Could not update your role." });

@@ -26,6 +26,7 @@ import { KickoLoader } from '../../../src/components/KickoLoader';
 import { formatKenyaDate, kenyaToday, localDate } from '../../../src/lib/slots';
 import { teamsApi, Team } from '../../../src/lib/teamsApi';
 import { LinkButton } from '../../../src/components/ui';
+import { useMpesaNumber } from '../../../src/components/MpesaNumber';
 
 const ACTIVE_PHASES: MatchSession['phase'][] = ['joining', 'paying', 'awaiting_decision'];
 const POLL_MS = 6000;
@@ -292,7 +293,8 @@ export default function MatchSessionDetail() {
   const [inviting, setInviting] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
 
-  const [phone, setPhone] = useState('');
+  const mpesa = useMpesaNumber();
+  const phone = mpesa.phone;
   const [pendingPayment, setPendingPayment] = useState<Payment | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -453,7 +455,7 @@ export default function MatchSessionDetail() {
     setSubmitting(true);
     setActionError(null);
     try {
-      const { payment } = await sessionsApi.pay(id, phone.trim());
+      const { payment } = await sessionsApi.pay(id, phone.trim(), mpesa.savePhone);
       setPendingPayment(payment);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not start payment.');
@@ -470,7 +472,7 @@ export default function MatchSessionDetail() {
     setSubmitting(true);
     setActionError(null);
     try {
-      const { payment } = await sessionsApi.payTopup(id, phone.trim());
+      const { payment } = await sessionsApi.payTopup(id, phone.trim(), mpesa.savePhone);
       setPendingPayment(payment);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not start payment.');
@@ -486,7 +488,6 @@ export default function MatchSessionDetail() {
       const result = await sessionsApi.confirmPayment(pendingPayment.id);
       if (isPending(result)) return 'pending';
       setPendingPayment(null);
-      setPhone('');
       await load();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Could not confirm payment.');
@@ -694,7 +695,7 @@ export default function MatchSessionDetail() {
         <Text style={s2.stepTitle}>{title}</Text>
         <Text style={s2.amount}>KES {amount.toLocaleString()}</Text>
         <Text style={s2.fieldLabel}>M-Pesa number</Text>
-        <TextInput value={phone} onChangeText={setPhone} placeholder="0712 345 678" placeholderTextColor={colors.textSoft} keyboardType="phone-pad" inputMode="tel" style={s2.input} />
+        <View style={{ marginBottom: 14 }}>{mpesa.picker}</View>
         <Pressable disabled={submitting} onPress={onPay} style={[s2.btn, submitting && s2.btnDisabled]}>
           <Text style={s2.btnText}>{submitting ? 'Sending the prompt…' : `Pay KES ${amount.toLocaleString()} with M-Pesa`}</Text>
         </Pressable>

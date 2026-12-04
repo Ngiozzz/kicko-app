@@ -10,8 +10,9 @@ import { PushRow } from '../../src/components/PushRow';
 import { TelegramRow } from '../../src/components/TelegramRow';
 
 import { SignOutEverywhere } from '../../src/components/SignOutEverywhere';
+import { PhoneVerify } from '../../src/components/PhoneVerify';
 
-type Account = { name: string; email: string; phone: string | null; sport: string | null; position: string | null };
+type Account = { name: string; email: string; phone: string | null; phone_verified_at: string | null; sport: string | null; position: string | null };
 
 const SPORTS: { sport: Sport; label: string }[] = [
   { sport: 'football', label: 'Football' },
@@ -145,7 +146,15 @@ export default function PlayerSettings() {
           <>
             <Field label="Full name" value={name} onChangeText={setName} />
             <Field label="Email" value={account?.email ?? ''} editable={false} />
-            <Field label="Phone" value={phone} onChangeText={setPhone} placeholder="+254 700 000 000" keyboardType="phone-pad" />
+            <Field label="Phone" value={phone} onChangeText={setPhone} placeholder="0712 345 678" keyboardType="phone-pad" />
+            <PhoneVerify
+              saved={account}
+              edited={phone}
+              onVerified={(u) => {
+              setAccount((a) => (a ? { ...a, ...u } : a));
+              setPhone(u.phone ?? '');
+            }}
+            />
             {error ? <Text style={styles.error}>{error}</Text> : null}
             {saved ? <Text style={styles.saved}>Saved.</Text> : null}
             <Button title={saving ? 'Saving…' : 'Save changes'} onPress={handleSaveProfile} disabled={saving} />

@@ -142,10 +142,10 @@ export const sessionsApi = {
   proceedToPayment: (id: string) => apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/proceed-to-payment`, { method: 'POST' }),
   cancel: (id: string) => apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/cancel`, { method: 'POST' }),
   topupOwed: (id: string) => apiFetch<{ owed: number; purpose: 'session_topup' | 'session_remainder' }>(`/api/sessions/${id}/topup-owed`),
-  pay: (id: string, phoneNumber: string) =>
-    apiFetch<{ payment: Payment }>(`/api/sessions/${id}/pay`, { method: 'POST', body: JSON.stringify({ phone_number: phoneNumber }) }),
-  payTopup: (id: string, phoneNumber: string) =>
-    apiFetch<{ payment: Payment }>(`/api/sessions/${id}/pay-topup`, { method: 'POST', body: JSON.stringify({ phone_number: phoneNumber }) }),
+  pay: (id: string, phoneNumber: string, savePhone = false) =>
+    apiFetch<{ payment: Payment }>(`/api/sessions/${id}/pay`, { method: 'POST', body: JSON.stringify({ phone_number: phoneNumber, save_phone: savePhone }) }),
+  payTopup: (id: string, phoneNumber: string, savePhone = false) =>
+    apiFetch<{ payment: Payment }>(`/api/sessions/${id}/pay-topup`, { method: 'POST', body: JSON.stringify({ phone_number: phoneNumber, save_phone: savePhone }) }),
   removeParticipant: (id: string, participantId: string) =>
     apiFetch<{ session: MatchSession }>(`/api/sessions/${id}/participants/${participantId}`, { method: 'DELETE' }),
   joinInfo: (token: string) => apiFetch<JoinInfo>(`/api/sessions/join-info?token=${encodeURIComponent(token)}`),
