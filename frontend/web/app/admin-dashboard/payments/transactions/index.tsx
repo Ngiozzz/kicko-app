@@ -61,7 +61,7 @@ export default function AdminTransactions() {
   const all = [...(bookings ?? [])].sort((a, b) => b.start_at.localeCompare(a.start_at)).map((b) => ({ b, s: payoutState(b) }));
   const count = (f: Filter) => (f === 'all' ? all.length : all.filter((x) => x.s.key === f).length);
   const q = query.trim().toLowerCase();
-  const visible = all.filter((x) => (filter === 'all' || x.s.key === filter) && (!q || [x.b.venue?.name, x.b.player?.name, x.b.player?.email].some((v) => v?.toLowerCase().includes(q))));
+  const visible = all.filter((x) => (filter === 'all' || x.s.key === filter) && (!q || [x.b.venue?.name, x.b.player?.name, x.b.player?.email, ...(x.b.mpesa_codes ?? [])].some((v) => v?.toLowerCase().includes(q))));
   const page = visible.slice(0, shown);
   const months: { key: string; items: typeof page }[] = [];
   for (const x of page) {
@@ -84,7 +84,7 @@ export default function AdminTransactions() {
       <Text style={styles.title}>Transactions</Text>
       <Text style={styles.subtitle}>The player pays the slot price plus Kicko's fee. The owner gets the slot price after the game.</Text>
 
-      <TextInput value={query} onChangeText={(v) => (setQuery(v), setShown(PAGE))} placeholder="Search venue or player" placeholderTextColor={colors.textSoft} style={styles.search} autoCapitalize="none" />
+      <TextInput value={query} onChangeText={(v) => (setQuery(v), setShown(PAGE))} placeholder="Search venue, player or M-Pesa code" placeholderTextColor={colors.textSoft} style={styles.search} autoCapitalize="none" />
       <View style={styles.chips}>
         {FILTERS.map(([key, label]) => {
           const on = filter === key;
@@ -124,6 +124,11 @@ export default function AdminTransactions() {
                     <Text style={styles.rowSub}>
                       Owner {kes(b.subtotal)} · Kicko fee {kes(b.service_fee)}
                     </Text>
+                    {(b.mpesa_codes?.length ?? 0) > 0 && (
+                      <Text style={styles.rowCode} selectable>
+                        M-Pesa {b.mpesa_codes!.join(', ')}
+                      </Text>
+                    )}
                   </View>
                   <View style={styles.side}>
                     <Text style={styles.amount}>{kes(b.total_amount)}</Text>
@@ -169,6 +174,7 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1, minWidth: 0 },
   rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
   rowSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1 },
+  rowCode: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.text, marginTop: 2, letterSpacing: 0.5 },
   side: { alignItems: 'flex-end', gap: 5 },
   amount: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.text },
   pill: { fontFamily: fonts.sansSemiBold, fontSize: 11, paddingVertical: 3, paddingHorizontal: 8, borderRadius: radius.pill, overflow: 'hidden' },

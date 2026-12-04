@@ -712,12 +712,12 @@ export async function listVenueBookings(req: Request, res: Response) {
 
 /**
  * Adds `mpesa_codes` to each venue booking: the M-Pesa confirmation codes of
- * the payments that paid for it, so an owner can match a player's quoted
- * code to a booking. Only the codes — never who paid or from which phone.
+ * the payments that paid for it, so an owner (or admin) can match a
+ * player's quoted code to a booking. Only the codes — never who paid or from which phone.
  * A plain booking has one; a split booking or an open session has one per
  * payer (session payments hang off its participants, not the booking).
  */
-async function attachMpesaCodes<T extends { id: string; session_id?: string | null }>(bookings: T[]): Promise<(T & { mpesa_codes: string[] })[]> {
+export async function attachMpesaCodes<T extends { id: string; session_id?: string | null }>(bookings: T[]): Promise<(T & { mpesa_codes: string[] })[]> {
   const byBooking = new Map<string, string[]>();
   const add = (bookingId: string, code: string | null) => {
     if (!code) return;

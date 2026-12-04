@@ -5,6 +5,7 @@ import { notify } from "../services/notifications.service.js";
 import { getPlatformSettings } from "../services/settings.service.js";
 import { sideCapacity } from "../services/sideSize.service.js";
 import { sendEmail, sendTemplatedEmail, renderEmailTemplate, SAMPLE_VARS, FALLBACK_TEMPLATES, FRONTEND_URL, SUPPORT_EMAIL_URL, wrapper, escapeHtml, type EmailTemplateKey } from "../services/email.service.js";
+import { attachMpesaCodes } from "./bookings.controller.js";
 
 // 'ceo' is a full admin-equivalent account — same access, distinct label.
 // A pending admin (role='admin', admin_approved_at still null — see
@@ -598,7 +599,7 @@ export async function listAdminTransactions(req: Request, res: Response) {
     .limit(200);
 
   if (error) return res.status(500).json({ error: "Could not load transactions." });
-  res.status(200).json({ bookings: data });
+  res.status(200).json({ bookings: await attachMpesaCodes(data ?? []) });
 }
 
 /** Match sessions platform-wide with roster fill and real cancellation reason — the admin Match sessions table. */
