@@ -283,6 +283,23 @@ async function materializeSessionBooking(session: any, totalCollected: number) {
     amount: session.total_cost,
     status: "pending",
   });
+
+  // Same "New booking" alert solo and split bookings give the owner and the venue's managers.
+  const when = new Date(session.start_at).toLocaleString("en-KE", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Africa/Nairobi" });
+  const { data: staff } = await supabase.from("users").select("id, email").eq("venue_id", session.venue_id).eq("role", "manager");
+  const { data: owner } = await supabase.from("users").select("email").eq("id", session.venue.owner_id).maybeSingle();
+  for (const recipient of [{ id: session.venue.owner_id, email: owner?.email, base: "/owner" }, ...(staff ?? []).map((s) => ({ id: s.id, email: s.email, base: "/manager" }))]) {
+    await notify({ userId: recipient.id, type: "new_booking", title: "New booking", body: `${session.venue.name} · ${when} · KES ${Number(session.total_cost).toLocaleString()} · match session`, link: `${recipient.base}/bookings` });
+    if (recipient.email) {
+      await sendTemplatedEmail("new_booking", recipient.email, {
+        venueName: session.venue.name,
+        when,
+        amount: `KES ${Number(session.total_cost).toLocaleString()}`,
+        dashboardUrl: `${FRONTEND_URL}${recipient.base === "/owner" ? "/owner/payments" : "/manager/bookings"}`,
+        manageNotificationsUrl: `${FRONTEND_URL}${recipient.base}/settings`,
+      });
+    }
+  }
 }
 
 /** Undoes materializeSessionBooking and reopens funding — used when a refund-owed participant leaves an already-funded session. */

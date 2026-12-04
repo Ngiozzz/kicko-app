@@ -26,10 +26,10 @@ import { kes, maskPhone, when } from "./telegramMessages.js";
 //   r:<bookingId>:<1-5>    rate the venue;  r:skip  no comment
 
 type Result = { status: number; body: any };
-type Handler = (req: Request, res: Response) => unknown;
+export type Handler = (req: Request, res: Response) => unknown;
 
 /** Runs an API handler as `userId`, exactly as if they'd tapped the button in the app. */
-async function runAs(userId: string, handler: Handler, input: { params?: Record<string, string>; body?: Record<string, unknown> }): Promise<Result> {
+export async function runAs(userId: string, handler: Handler, input: { params?: Record<string, string>; body?: Record<string, unknown> }): Promise<Result> {
   const { data: user } = await supabase.from("users").select(USER_COLUMNS).eq("id", userId).maybeSingle();
   if (!user || (user as any).suspended) return { status: 403, body: { error: "This account can’t do that right now." } };
   const out: Result = { status: 200, body: null };
@@ -56,8 +56,8 @@ async function runAs(userId: string, handler: Handler, input: { params?: Record<
   return out;
 }
 
-const ok = (r: Result) => r.status >= 200 && r.status < 300;
-const errorOf = (r: Result) => (r.body?.error as string | undefined) ?? "That didn’t work. Please try again in Kicko.";
+export const ok = (r: Result) => r.status >= 200 && r.status < 300;
+export const errorOf = (r: Result) => (r.body?.error as string | undefined) ?? "That didn’t work. Please try again in Kicko.";
 
 
 // ── Handling taps ──────────────────────────────────────────────────────────
@@ -65,7 +65,7 @@ const errorOf = (r: Result) => (r.body?.error as string | undefined) ?? "That di
 type Tap = { id: string; chatId: number; messageId: number; text: string; data: string };
 
 async function linkedUser(chatId: number): Promise<{ id: string; name: string; phone: string | null } | null> {
-  const { data: link } = await supabase.from("telegram_links").select("user_id").eq("chat_id", chatId).maybeSingle();
+  const { data: link } = await supabase.from("telegram_links").select("user_id").eq("bot", "app").eq("chat_id", chatId).maybeSingle();
   if (!link) return null;
   const { data: user } = await supabase.from("users").select("id, name, phone").eq("id", link.user_id).maybeSingle();
   return user ?? null;

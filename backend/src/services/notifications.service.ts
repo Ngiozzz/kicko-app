@@ -1,6 +1,6 @@
 import { supabase } from "../config/supabase.js";
 import { sendPush } from "./push.service.js";
-import { sendTelegram, sendTelegramRich, type TelegramRich } from "./telegram.service.js";
+import { linkFor, sendTelegram, sendTelegramRich, type TelegramRich } from "./telegram.service.js";
 
 export type NotificationType =
   | "booking_confirmed"
@@ -76,7 +76,9 @@ export async function notify(params: {
     void sendTelegramRich(params.userId, params.telegram);
     return;
   }
-  void sendPush(params.userId, { title: params.title, body: params.body, link: params.link, tag: params.type }).then((delivered) => {
-    if (delivered === 0) return sendTelegram(params.userId, { title: params.title, body: params.body, link: params.link });
+  // Owners and managers who connected the venue bot asked for their work alerts there: always send.
+  // Players: Telegram only when push reached no device.
+  void Promise.all([sendPush(params.userId, { title: params.title, body: params.body, link: params.link, tag: params.type }), linkFor(params.userId)]).then(([delivered, link]) => {
+    if (link && (link.bot === "venue" || delivered === 0)) return sendTelegram(params.userId, { title: params.title, body: params.body, link: params.link });
   });
 }

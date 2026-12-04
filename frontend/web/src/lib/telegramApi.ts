@@ -1,7 +1,8 @@
 import { apiFetch } from '@kicko/shared';
 
-// Telegram alerts through @KickoAppBot. See backend/src/services/telegram.service.ts.
-export type TelegramStatus = { available: boolean; connected: boolean; firstName: string | null; bot: string | null };
+// Telegram alerts: players through @KickoAppBot, owners and managers through the
+// venue bot (the backend picks by role). See backend/src/services/telegram.service.ts.
+export type TelegramStatus = { available: boolean; connected: boolean; firstName: string | null; bot: string | null; kind?: 'app' | 'venue' };
 
 export const telegramApi = {
   status: () => apiFetch<TelegramStatus>('/api/telegram/status'),

@@ -5,6 +5,7 @@ import { hasPush } from "../services/push.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { hasTelegram } from "../services/telegram.service.js";
 import { gameDay } from "../services/telegramMessages.js";
+import { venueComingUp } from "../services/telegramVenue.js";
 
 // SMS is the backup channel: only players with no device subscribed to push
 // (e.g. iPhone users who haven't added Kicko to their Home Screen) and no
@@ -128,6 +129,7 @@ export async function runGameReminderOnce() {
           manageNotificationsUrl: `${FRONTEND_URL}/player/settings`,
         });
       }
+      await venueComingUp(booking.id);
       await supabase.from("bookings").update({ reminder_sent_at: new Date().toISOString() }).eq("id", booking.id);
     }
   } catch (err) {

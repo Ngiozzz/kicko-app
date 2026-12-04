@@ -98,18 +98,26 @@ export function TelegramRow({ last = false }: { last?: boolean }) {
   }
 
   if (!status?.available) return null;
+  const venue = status.kind === 'venue';
   return (
     <View style={[styles.row, last && styles.rowLast]}>
       <View style={styles.text}>
         <Text style={styles.title}>Telegram alerts</Text>
         {status.connected ? (
           <Text style={styles.sub}>
-            Connected{status.firstName ? ` as ${status.firstName}` : ''}. Game invites, payments, game-day reminders and ratings come to Telegram with buttons, so you can reply and pay right there.
+            Connected{status.firstName ? ` as ${status.firstName}` : ''}.{' '}
+            {venue
+              ? 'New bookings, payouts and a heads-up before each game come to Telegram. Send /today for the schedule, or type a match code to check players in.'
+              : 'Game invites, payments, game-day reminders and ratings come to Telegram with buttons, so you can reply and pay right there.'}
           </Text>
         ) : waiting ? (
           <Text style={styles.sub}>Telegram opened. Tap Start in the Kicko chat, then come back here.</Text>
         ) : (
-          <Text style={styles.sub}>Free. Accept invites, pay your share with M-Pesa and get game-day directions, all from Telegram.</Text>
+          <Text style={styles.sub}>
+            {venue
+              ? "Free. Get new bookings, see today's games and check players in with their match code, all from Telegram."
+              : 'Free. Accept invites, pay your share with M-Pesa and get game-day directions, all from Telegram.'}
+          </Text>
         )}
         <View style={styles.actions}>
           {status.connected ? (
