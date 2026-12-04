@@ -6,6 +6,69 @@ import { adminApi, AdminTransaction, TxUser } from '../../../../src/lib/adminApi
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
 import { LinkButton } from '../../../../src/components/ui';
+import { MPESA_CODE_FONT } from '../../../../src/lib/mpesaCode';
+import { copyToClipboard } from '../../../../src/lib/copyToClipboard';
+
+/** "KCK-8bc517c1-9662-…-fa0e2b5b48f2" → "KCK-8bc517c1…48f2", so it fits one line on a phone. */
+const shortRef = (ref: string) => (ref.length > 20 ? `${ref.slice(0, 12)}…${ref.slice(-4)}` : ref);
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Copy ${text}`}
+      hitSlop={8}
+      onPress={async () => {
+        if (await copyToClipboard(text)) {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }
+      }}
+      style={styles.copyBtn}
+    >
+      <Text style={styles.copyText}>{copied ? 'Copied' : 'Copy'}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * One payment's references, one short line each so nothing wraps on a
+ * phone: the M-Pesa code (the one people quote), who paid, and Paystack's
+ * own reference shortened (Copy gives the full one, for Paystack search).
+ */
+function PaymentCodeBlock({ code, payer, paystackRef }: { code: string | null; payer: string; paystackRef: string | null }) {
+  return (
+    <View style={styles.codeBlock}>
+      <View style={styles.codeLine}>
+        <Text style={styles.k}>M-Pesa code</Text>
+        <View style={styles.codeValue}>
+          <Text style={[styles.code, !code && styles.codeMissing]} selectable numberOfLines={1}>
+            {code ?? 'Not given'}
+          </Text>
+          {code && <CopyButton text={code} />}
+        </View>
+      </View>
+      <View style={styles.codeLine}>
+        <Text style={styles.codeLabel}>Paid by</Text>
+        <Text style={styles.codeSub} numberOfLines={1}>
+          {payer}
+        </Text>
+      </View>
+      {paystackRef && (
+        <View style={styles.codeLine}>
+          <Text style={styles.codeLabel}>Paystack ref</Text>
+          <View style={styles.codeValue}>
+            <Text style={styles.codeSub} numberOfLines={1}>
+              {shortRef(paystackRef)}
+            </Text>
+            <CopyButton text={paystackRef} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
 
 // Admin → Payments → Transactions → one transaction: the whole story.
 //   1. What it was: venue, when, type, booking status
@@ -310,19 +373,7 @@ export default function AdminTransactionDetail() {
           {payments
             .filter((p) => p.mpesa_receipt || p.provider_reference)
             .map((p) => (
-              <View key={p.id} style={styles.kv}>
-                <Text style={styles.k}>M-Pesa code ({name(p.payer_id)})</Text>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={styles.mono} selectable>
-                    {p.mpesa_receipt ?? 'Not given'}
-                  </Text>
-                  {p.provider_reference && (
-                    <Text style={[styles.mono, { opacity: 0.6, fontSize: 11 }]} selectable>
-                      Paystack {p.provider_reference}
-                    </Text>
-                  )}
-                </View>
-              </View>
+              <PaymentCodeBlock key={p.id} code={p.mpesa_receipt} payer={name(p.payer_id)} paystackRef={p.provider_reference} />
             ))}
           {payout?.provider_reference && (
             <View style={styles.kv}>
@@ -379,6 +430,15 @@ const styles = StyleSheet.create({
   k: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
   v: { flexShrink: 1, textAlign: 'right', fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.text },
   vBig: { fontFamily: fonts.sansBold, fontSize: 17, color: colors.text },
+  codeBlock: { paddingVertical: 11, borderBottomWidth: 1, borderColor: colors.border, gap: 6 },
+  codeLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, minHeight: 22 },
+  codeValue: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  codeLabel: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft },
+  codeSub: { flexShrink: 1, textAlign: 'right', fontFamily: fonts.sans, fontSize: 12.5, color: colors.text },
+  copyBtn: { paddingVertical: 3, paddingHorizontal: 9, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border },
+  copyText: { fontFamily: fonts.sansMedium, fontSize: 11.5, color: colors.textSoft },
+  code: { fontFamily: MPESA_CODE_FONT, fontSize: 15, fontWeight: '600', color: colors.text, letterSpacing: 0.5 },
+  codeMissing: { fontFamily: fonts.sans, fontSize: 13.5, fontWeight: '400', color: colors.textSoft },
   mono: { flexShrink: 1, textAlign: 'right', fontFamily: fonts.sans, fontSize: 11.5, color: colors.textSoft },
 
   section: { marginTop: 26, gap: 10 },

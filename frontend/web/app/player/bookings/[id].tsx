@@ -11,6 +11,7 @@ import { MatchCodeCard } from '../../../src/components/player/MatchCodeCard';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 import { PushPrompt } from '../../../src/components/player/PushPrompt';
 import { LinkButton } from '../../../src/components/ui';
+import { MPESA_CODE_FONT } from '../../../src/lib/mpesaCode';
 
 const NAIROBI = 'Africa/Nairobi';
 
@@ -298,7 +299,7 @@ export default function BookingDetail() {
           <Text style={styles.paidMeta}>From {r.phone}</Text>
           {r.mpesa_code ? (
             <Text style={styles.paidRef} selectable>
-              M-Pesa code {r.mpesa_code}
+              M-Pesa code <Text style={styles.paidCode}>{r.mpesa_code}</Text>
             </Text>
           ) : (
             r.reference && (
@@ -514,6 +515,7 @@ const styles = StyleSheet.create({
   paidTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   paidTitle: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.good },
   paidMeta: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft },
+  paidCode: { fontFamily: MPESA_CODE_FONT, fontWeight: '600', letterSpacing: 0.3 },
   paidRef: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.text, letterSpacing: 0.5 },
 
   participantRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, gap: 10 },

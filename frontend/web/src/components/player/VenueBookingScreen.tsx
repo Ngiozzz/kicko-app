@@ -23,6 +23,7 @@ import { TimePicker, TimeRange, hhmm, hourStates, rangeFromParams, useNow, valid
 import { KickoLoader } from '../../components/KickoLoader';
 import { PushPrompt } from './PushPrompt';
 import { LinkButton } from '../ui';
+import { MPESA_CODE_FONT } from '../../lib/mpesaCode';
 
 // Admin-editable via /admin-dashboard/settings — this is only a preview
 // before submitting; the server recomputes and is the source of truth for
@@ -574,7 +575,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
             <Text style={styles.donePaidAmount}>KES {booking.total_amount.toLocaleString()} paid with M-Pesa</Text>
             {mpesaCode ? (
               <Text style={styles.donePaidRef} selectable>
-                M-Pesa code {mpesaCode}
+                M-Pesa code <Text style={styles.donePaidCode}>{mpesaCode}</Text>
               </Text>
             ) : (
               payment?.provider_reference && <Text style={styles.donePaidRef}>Ref {payment.provider_reference.replace(/^KCK-/, '').slice(0, 8).toUpperCase()}</Text>
@@ -815,6 +816,7 @@ const styles = StyleSheet.create({
   doneWhere: { fontFamily: fonts.sans, fontSize: 13.5, color: colors.textSoft },
   donePaid: { marginTop: 14, padding: 12, borderRadius: radius.md, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   donePaidAmount: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.good },
+  donePaidCode: { fontFamily: MPESA_CODE_FONT, fontWeight: '600', color: colors.text, letterSpacing: 0.3 },
   donePaidRef: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.textSoft, letterSpacing: 0.4 },
   nextSteps: { marginTop: 14, gap: 6 },
   nextTitle: { fontFamily: fonts.sansBold, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6, color: colors.textSoft, marginBottom: 2 },

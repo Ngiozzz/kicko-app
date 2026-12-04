@@ -7,6 +7,7 @@ import { venuesApi, Venue } from '../../src/lib/venuesApi';
 import { timeLabel } from '../../src/lib/checkinApi';
 import { KickoLoader } from '../../src/components/KickoLoader';
 import { formatKenyaDate, kenyaToday, localDate } from '../../src/lib/slots';
+import { MPESA_CODE_FONT } from '../../src/lib/mpesaCode';
 
 // Owner → Payments, built around "how much is mine, where is it, when do I
 // get it":
@@ -94,7 +95,7 @@ function Row({ b, last }: { b: Booking; last: boolean }) {
         </Text>
         {(b.mpesa_codes?.length ?? 0) > 0 && (
           <Text style={styles.rowCode} selectable>
-            M-Pesa {b.mpesa_codes!.join(', ')}
+            M-Pesa <Text style={styles.rowCodeValue}>{b.mpesa_codes!.join(', ')}</Text>
           </Text>
         )}
         {m.detail && <Text style={[styles.rowDetail, m.tone === 'bad' && styles.rowDetailBad]}>{m.detail}</Text>}
@@ -306,7 +307,8 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1, minWidth: 0 },
   rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
   rowSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1 },
-  rowCode: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.text, marginTop: 3, letterSpacing: 0.5 },
+  rowCode: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 3 },
+  rowCodeValue: { fontFamily: MPESA_CODE_FONT, fontWeight: '600', color: colors.text, letterSpacing: 0.3 },
   rowDetail: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 3, lineHeight: 17 },
   rowDetailBad: { color: colors.danger },
   rowSide: { alignItems: 'flex-end', gap: 5 },

@@ -6,6 +6,7 @@ import { adminApi } from '../../../../src/lib/adminApi';
 import { Booking } from '../../../../src/lib/bookingsApi';
 import { formatKenyaDate, localDate } from '../../../../src/lib/slots';
 import { KickoLoader } from '../../../../src/components/KickoLoader';
+import { MPESA_CODE_FONT } from '../../../../src/lib/mpesaCode';
 
 // Admin → Payments → Transactions: every paid booking on Kicko, grouped by
 // month. Each line: venue, date, player; what the player paid and Kicko's
@@ -126,7 +127,7 @@ export default function AdminTransactions() {
                     </Text>
                     {(b.mpesa_codes?.length ?? 0) > 0 && (
                       <Text style={styles.rowCode} selectable>
-                        M-Pesa {b.mpesa_codes!.join(', ')}
+                        M-Pesa <Text style={styles.rowCodeValue}>{b.mpesa_codes!.join(', ')}</Text>
                       </Text>
                     )}
                   </View>
@@ -174,7 +175,8 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1, minWidth: 0 },
   rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
   rowSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1 },
-  rowCode: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.text, marginTop: 2, letterSpacing: 0.5 },
+  rowCode: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 2 },
+  rowCodeValue: { fontFamily: MPESA_CODE_FONT, fontWeight: '600', color: colors.text, letterSpacing: 0.3 },
   side: { alignItems: 'flex-end', gap: 5 },
   amount: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.text },
   pill: { fontFamily: fonts.sansSemiBold, fontSize: 11, paddingVertical: 3, paddingHorizontal: 8, borderRadius: radius.pill, overflow: 'hidden' },
