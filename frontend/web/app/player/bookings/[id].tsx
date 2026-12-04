@@ -296,10 +296,16 @@ export default function BookingDetail() {
             {r.paid_at && <Text style={styles.paidMeta}>{paidAtLabel(r.paid_at)}</Text>}
           </View>
           <Text style={styles.paidMeta}>From {r.phone}</Text>
-          {r.reference && (
+          {r.mpesa_code ? (
             <Text style={styles.paidRef} selectable>
-              Ref {r.reference.replace(/^KCK-/, '').slice(0, 8).toUpperCase()}
+              M-Pesa code {r.mpesa_code}
             </Text>
+          ) : (
+            r.reference && (
+              <Text style={styles.paidRef} selectable>
+                Ref {r.reference.replace(/^KCK-/, '').slice(0, 8).toUpperCase()}
+              </Text>
+            )
           )}
         </View>
       ))}

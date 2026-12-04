@@ -405,7 +405,7 @@ export async function listMyBookings(req: Request, res: Response) {
 async function loadMyReceipts(bookingId: string, userId: string) {
   const { data } = await supabase
     .from("payments")
-    .select("id, amount, phone_number, provider, provider_reference, completed_at")
+    .select("id, amount, phone_number, provider, provider_reference, mpesa_receipt, completed_at")
     .eq("booking_id", bookingId)
     .eq("payer_id", userId)
     .eq("status", "success")
@@ -418,6 +418,7 @@ async function loadMyReceipts(bookingId: string, userId: string) {
       phone: digits.length >= 9 ? `${digits.slice(0, 4)} ••• ${digits.slice(-3)}` : (p.phone_number as string),
       method: "M-Pesa",
       reference: p.provider_reference as string | null,
+      mpesa_code: p.mpesa_receipt as string | null,
       paid_at: p.completed_at as string | null,
     };
   });
@@ -706,5 +707,48 @@ export async function listVenueBookings(req: Request, res: Response) {
     .order("start_at", { ascending: false });
 
   if (error) return res.status(500).json({ error: "Could not load bookings." });
-  res.status(200).json({ bookings: await attachVenueCheckIns(data ?? []) });
+  res.status(200).json({ bookings: await attachMpesaCodes(await attachVenueCheckIns(data ?? [])) });
+}
+
+/**
+ * Adds `mpesa_codes` to each venue booking: the M-Pesa confirmation codes of
+ * the payments that paid for it, so an owner can match a player's quoted
+ * code to a booking. Only the codes — never who paid or from which phone.
+ * A plain booking has one; a split booking or an open session has one per
+ * payer (session payments hang off its participants, not the booking).
+ */
+async function attachMpesaCodes<T extends { id: string; session_id?: string | null }>(bookings: T[]): Promise<(T & { mpesa_codes: string[] })[]> {
+  const byBooking = new Map<string, string[]>();
+  const add = (bookingId: string, code: string | null) => {
+    if (!code) return;
+    const list = byBooking.get(bookingId) ?? [];
+    if (!list.includes(code)) list.push(code);
+    byBooking.set(bookingId, list);
+  };
+
+  const bookingIds = bookings.map((b) => b.id);
+  if (bookingIds.length) {
+    const { data } = await supabase.from("payments").select("booking_id, mpesa_receipt").in("booking_id", bookingIds).eq("status", "success").not("mpesa_receipt", "is", null);
+    for (const p of data ?? []) add(p.booking_id as string, p.mpesa_receipt as string);
+  }
+
+  const bookingBySession = new Map(bookings.filter((b) => b.session_id).map((b) => [b.session_id as string, b.id]));
+  if (bookingBySession.size) {
+    const { data: participants } = await supabase.from("session_participants").select("id, session_id").in("session_id", [...bookingBySession.keys()]);
+    const sessionByParticipant = new Map((participants ?? []).map((p) => [p.id as string, p.session_id as string]));
+    if (sessionByParticipant.size) {
+      const { data } = await supabase
+        .from("payments")
+        .select("session_participant_id, mpesa_receipt")
+        .in("session_participant_id", [...sessionByParticipant.keys()])
+        .eq("status", "success")
+        .not("mpesa_receipt", "is", null);
+      for (const p of data ?? []) {
+        const bookingId = bookingBySession.get(sessionByParticipant.get(p.session_participant_id as string) ?? "");
+        if (bookingId) add(bookingId, p.mpesa_receipt as string);
+      }
+    }
+  }
+
+  return bookings.map((b) => ({ ...b, mpesa_codes: byBooking.get(b.id) ?? [] }));
 }

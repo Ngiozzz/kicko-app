@@ -17,11 +17,32 @@ import { formatKenyaDate, kenyaToday, localDate } from '../../src/lib/slots';
 // Gone: the 7-column table / label-value card stack, the "Service fee"
 // column (that's the player's fee to Kicko, not the owner's money), the
 // four wrapping filter tabs.
+// Each game reads "Saturday booking · 2–3 PM", then sport · venue · date,
+// then the player's M-Pesa code. Never the player's name: the slot says
+// which booking it was and the M-Pesa code proves the payment.
 
 const KTZ = 'Africa/Nairobi';
 const kes = (n: number) => `KES ${Math.round(n).toLocaleString()}`;
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-KE', { timeZone: KTZ, weekday: 'short', day: 'numeric', month: 'short' });
 const PAGE = 25;
+
+// "2 PM" / "2:30 PM", Kenya time.
+const hourOf = (iso: string) => {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: KTZ, hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(new Date(iso));
+  const hour = parts.find((p) => p.type === 'hour')?.value ?? '';
+  const minute = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  const period = (parts.find((p) => p.type === 'dayPeriod')?.value ?? '').toUpperCase();
+  return { label: minute === '00' ? hour : `${hour}:${minute}`, period };
+};
+/** "2–3 PM", or "11 AM–1 PM" when the slot crosses noon. */
+function slotRange(startIso: string, endIso: string): string {
+  const a = hourOf(startIso);
+  const b = hourOf(endIso);
+  return a.period === b.period ? `${a.label}–${b.label} ${b.period}` : `${a.label} ${a.period}–${b.label} ${b.period}`;
+}
+const weekdayOf = (iso: string) => new Date(iso).toLocaleDateString('en-KE', { timeZone: KTZ, weekday: 'long' });
+const dayMonthOf = (iso: string) => new Date(iso).toLocaleDateString('en-KE', { timeZone: KTZ, day: 'numeric', month: 'short' });
+const sportOf = (s: string | undefined) => (s ? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ') : '');
 
 type Filter = 'all' | 'way' | 'paid' | 'refund';
 type Tone = 'good' | 'warn' | 'bad' | 'muted';
@@ -66,11 +87,16 @@ function Row({ b, last }: { b: Booking; last: boolean }) {
     <View style={[styles.row, !last && styles.rowSep]}>
       <View style={styles.rowMain}>
         <Text style={styles.rowTitle} numberOfLines={1}>
-          {b.venue.name}
+          {weekdayOf(b.start_at)} {b.is_walk_in ? 'walk-in' : 'booking'} · {slotRange(b.start_at, b.end_at)}
         </Text>
         <Text style={styles.rowSub} numberOfLines={1}>
-          {dateOf(b.start_at)} · {b.is_walk_in ? 'Walk-in' : (b.player?.name ?? 'Player')}
+          {[sportOf(b.venue.sport), b.venue.name, dayMonthOf(b.start_at)].filter(Boolean).join(' · ')}
         </Text>
+        {(b.mpesa_codes?.length ?? 0) > 0 && (
+          <Text style={styles.rowCode} selectable>
+            M-Pesa {b.mpesa_codes!.join(', ')}
+          </Text>
+        )}
         {m.detail && <Text style={[styles.rowDetail, m.tone === 'bad' && styles.rowDetailBad]}>{m.detail}</Text>}
       </View>
       <View style={styles.rowSide}>
@@ -280,6 +306,7 @@ const styles = StyleSheet.create({
   rowMain: { flex: 1, minWidth: 0 },
   rowTitle: { fontFamily: fonts.sansSemiBold, fontSize: 14, color: colors.text },
   rowSub: { fontFamily: fonts.sans, fontSize: 12.5, color: colors.textSoft, marginTop: 1 },
+  rowCode: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: colors.text, marginTop: 3, letterSpacing: 0.5 },
   rowDetail: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 3, lineHeight: 17 },
   rowDetailBad: { color: colors.danger },
   rowSide: { alignItems: 'flex-end', gap: 5 },

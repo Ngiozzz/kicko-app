@@ -85,6 +85,8 @@ export interface PaystackTransaction {
   amount: number; // subunits
   currency: string;
   gateway_response?: string;
+  // For M-Pesa: the payer's M-Pesa confirmation code (e.g. UL1EM4OO93).
+  receipt_number?: string | null;
 }
 
 export async function verifyTransaction(reference: string): Promise<PaystackTransaction> {

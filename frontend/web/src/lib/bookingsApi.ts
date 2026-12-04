@@ -34,6 +34,9 @@ export type Booking = {
   player?: { id: string; name: string; email: string; phone: string | null };
   // Only populated on the owner/manager venue-scoped listing (bookingsApi.venue()).
   payouts?: { status: 'pending' | 'held' | 'paid' | 'failed' | 'cancelled'; amount: number }[];
+  // Owner/manager listing only: M-Pesa confirmation codes of the payments
+  // for this game (one per payer). Never who paid.
+  mpesa_codes?: string[];
   // Owner/manager listing only: match-code check-in for this game (never the code itself).
   checkin?: VenueCheckIn | null;
   refunds?: { status: 'pending' | 'approved' | 'processing' | 'denied' | 'completed' | 'failed'; amount: number; pct: number }[];
@@ -71,8 +74,10 @@ export type Payment = {
 };
 
 // The caller's own successful payment toward a booking (GET /api/bookings/:id).
-// phone has its middle digits hidden; reference is what support asks for.
-export type BookingReceipt = { id: string; amount: number; phone: string; method: string; reference: string | null; paid_at: string | null };
+// phone has its middle digits hidden. mpesa_code is the code from the
+// payer's M-Pesa SMS (e.g. UL1EM4OO93) — what they quote to an owner or
+// support; reference is Kicko's own, shown only when there's no code.
+export type BookingReceipt = { id: string; amount: number; phone: string; method: string; reference: string | null; mpesa_code: string | null; paid_at: string | null };
 
 // What /api/payments/:id/confirm answers while the payer hasn't entered
 // their PIN yet (HTTP 202).
@@ -108,7 +113,7 @@ export const bookingsApi = {
 };
 
 export const paymentsApi = {
-  confirm: (id: string) => apiFetch<{ booking: Booking } | PaymentPending>(`/api/payments/${id}/confirm`, { method: 'POST' }),
+  confirm: (id: string) => apiFetch<{ booking: Booking; mpesa_receipt?: string | null } | PaymentPending>(`/api/payments/${id}/confirm`, { method: 'POST' }),
   // Same endpoint as confirm() — a split_share payment's confirmation
   // response is { booking, funded }, not just { booking }, so it gets its
   // own response type rather than overloading confirm()'s.

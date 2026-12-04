@@ -86,6 +86,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
   const [formError, setFormError] = useState<string | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);
   const [payment, setPayment] = useState<Payment | null>(null);
+  const [mpesaCode, setMpesaCode] = useState<string | null>(null);
   const [serviceFeeTiers, setServiceFeeTiers] = useState<ServiceFeeTier[]>(DEFAULT_SERVICE_FEE_TIERS);
   // How long before kick-off the match code appears (admin setting).
   const [codeShowMinutes, setCodeShowMinutes] = useState(15);
@@ -306,6 +307,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
       const result = await paymentsApi.confirm(payment.id);
       if (isPending(result)) return 'pending';
       setBooking(result.booking);
+      setMpesaCode(result.mpesa_receipt ?? null);
       setStage('success');
       // Clear the picked hours and show the slot as taken straight away.
       setRange(null);
@@ -570,7 +572,13 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
 
           <View style={styles.donePaid}>
             <Text style={styles.donePaidAmount}>KES {booking.total_amount.toLocaleString()} paid with M-Pesa</Text>
-            {payment?.provider_reference && <Text style={styles.donePaidRef}>Ref {payment.provider_reference.replace(/^KCK-/, '').slice(0, 8).toUpperCase()}</Text>}
+            {mpesaCode ? (
+              <Text style={styles.donePaidRef} selectable>
+                M-Pesa code {mpesaCode}
+              </Text>
+            ) : (
+              payment?.provider_reference && <Text style={styles.donePaidRef}>Ref {payment.provider_reference.replace(/^KCK-/, '').slice(0, 8).toUpperCase()}</Text>
+            )}
           </View>
 
           <View style={styles.nextSteps}>
@@ -601,6 +609,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
                 setStage('form');
                 setBooking(null);
                 setPayment(null);
+                setMpesaCode(null);
               }}
             >
               <Text style={styles.doneChipText}>Book another time</Text>

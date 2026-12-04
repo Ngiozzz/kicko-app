@@ -123,7 +123,7 @@ export default function AdminTransactionDetail() {
   if (session) events.push({ at: session.created_at, title: `Match session started by ${name(session.organizer_id)}`, detail: `Total ${kes(session.total_cost)}` });
   for (const p of payments) {
     events.push({ at: p.initiated_at, title: `M-Pesa prompt sent to ${p.phone_number}`, detail: `${kes(p.amount)} ${PURPOSE[p.purpose] ?? p.purpose} for ${name(p.payer_id)}` });
-    if (p.status === 'success' && p.completed_at) events.push({ at: p.completed_at, title: `${name(p.payer_id)} paid ${kes(p.amount)}`, detail: p.provider_reference ? `Ref ${p.provider_reference}` : null, tone: 'good' });
+    if (p.status === 'success' && p.completed_at) events.push({ at: p.completed_at, title: `${name(p.payer_id)} paid ${kes(p.amount)}`, detail: p.mpesa_receipt ? `M-Pesa ${p.mpesa_receipt}` : p.provider_reference ? `Ref ${p.provider_reference}` : null, tone: 'good' });
     if ((p.status === 'failed' || p.status === 'cancelled') && (p.completed_at ?? p.initiated_at))
       events.push({ at: p.completed_at ?? p.initiated_at, title: `Payment ${p.status === 'cancelled' ? 'cancelled' : 'failed'} for ${name(p.payer_id)}`, detail: p.result_desc, tone: 'bad' });
   }
@@ -308,13 +308,20 @@ export default function AdminTransactionDetail() {
             </View>
           )}
           {payments
-            .filter((p) => p.provider_reference)
+            .filter((p) => p.mpesa_receipt || p.provider_reference)
             .map((p) => (
               <View key={p.id} style={styles.kv}>
-                <Text style={styles.k}>M-Pesa ({name(p.payer_id)})</Text>
-                <Text style={styles.mono} selectable>
-                  {p.provider_reference}
-                </Text>
+                <Text style={styles.k}>M-Pesa code ({name(p.payer_id)})</Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.mono} selectable>
+                    {p.mpesa_receipt ?? 'Not given'}
+                  </Text>
+                  {p.provider_reference && (
+                    <Text style={[styles.mono, { opacity: 0.6, fontSize: 11 }]} selectable>
+                      Paystack {p.provider_reference}
+                    </Text>
+                  )}
+                </View>
               </View>
             ))}
           {payout?.provider_reference && (

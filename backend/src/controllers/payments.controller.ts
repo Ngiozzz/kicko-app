@@ -27,16 +27,41 @@ const ABANDON_AFTER_MS = 5 * 60 * 1000;
  * check can arrive for the same payment, so the flip is conditional on the
  * row still being pending — whoever loses the race just reads the result.
  */
-async function settlePayment(payment: Payment, raw?: unknown): Promise<SettleResult> {
+async function settlePayment(payment: Payment, raw?: unknown, mpesaReceipt?: string | null): Promise<SettleResult> {
   const { data: claimed, error: claimError } = await supabase
     .from("payments")
-    .update({ status: "success", completed_at: new Date().toISOString(), ...(raw ? { raw_callback: raw } : {}) })
+    .update({
+      status: "success",
+      completed_at: new Date().toISOString(),
+      ...(raw ? { raw_callback: raw } : {}),
+      ...(mpesaReceipt ? { mpesa_receipt: mpesaReceipt } : {}),
+    })
     .eq("id", payment.id)
     .eq("status", "pending")
     .select("id");
   if (claimError) return result(500, { error: "Could not confirm payment." });
   if (!claimed?.length) return settledBody(payment);
-  return confirmPurpose(payment);
+  return confirmPurpose({ ...payment, mpesa_receipt: mpesaReceipt ?? payment.mpesa_receipt ?? null });
+}
+
+/**
+ * The M-Pesa code for a successful Paystack charge. Usually on the
+ * transaction already; if a webhook arrives without it, ask Paystack once.
+ */
+async function receiptFor(tx: PaystackTransaction): Promise<string | null> {
+  if (tx.receipt_number) return tx.receipt_number;
+  try {
+    return (await verifyTransaction(tx.reference)).receipt_number ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Adds the payment's M-Pesa code to a confirm response, so the "you're booked" screen can show it. */
+async function withReceipt(paymentId: string, r: SettleResult): Promise<SettleResult> {
+  if (r.status !== 200 || !r.body || typeof r.body !== "object") return r;
+  const { data } = await supabase.from("payments").select("mpesa_receipt").eq("id", paymentId).maybeSingle();
+  return { ...r, body: { ...(r.body as object), mpesa_receipt: data?.mpesa_receipt ?? null } };
 }
 
 /** The response for a payment that was already settled (by the webhook, usually). */
@@ -94,7 +119,7 @@ async function confirmPurpose(payment: Payment): Promise<SettleResult> {
     }
     await sendSms({
       to: payment.phone_number,
-      message: `Kicko: your slot at ${booking.venue.name} on ${when} is confirmed. Paid KES ${booking.total_amount.toLocaleString()}.`,
+      message: `Kicko: your slot at ${booking.venue.name} on ${when} is confirmed. Paid KES ${booking.total_amount.toLocaleString()}${payment.mpesa_receipt ? ` (M-Pesa ${payment.mpesa_receipt})` : ""}.`,
     });
 
     // Owner and, if the venue has one, their assigned manager both run
@@ -219,7 +244,7 @@ export async function confirmPayment(req: Request, res: Response) {
   if (!payment) return res.status(404).json({ error: "Payment not found." });
 
   if (payment.status === "success") {
-    const r = await settledBody(payment);
+    const r = await withReceipt(payment.id, await settledBody(payment));
     return res.status(r.status).json(r.body);
   }
   if (payment.status !== "pending") return res.status(400).json({ error: `Payment ${payment.status}. Start it again to retry.` });
@@ -238,7 +263,7 @@ export async function confirmPayment(req: Request, res: Response) {
         console.error(`Paystack amount mismatch on payment ${payment.id}: expected ${toSubunits(payment.amount)} KES, got ${tx.amount} ${tx.currency}`);
         return res.status(400).json({ error: "This payment didn't match the amount due. Contact support." });
       }
-      const r = await settlePayment(payment, tx);
+      const r = await withReceipt(payment.id, await settlePayment(payment, tx, await receiptFor(tx)));
       return res.status(r.status).json(r.body);
     }
 
@@ -324,7 +349,7 @@ export async function paystackWebhook(req: Request, res: Response) {
         console.error(`Paystack webhook amount mismatch on payment ${payment.id}: expected ${toSubunits(payment.amount)} KES, got ${tx.amount} ${tx.currency}`);
         return;
       }
-      await settlePayment(payment, event);
+      await settlePayment(payment, event, await receiptFor(tx));
     } else if (event.event === "charge.failed") {
       await markFailed(payment, event);
     }
