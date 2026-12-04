@@ -230,6 +230,8 @@ const HELP =
 export async function handleUpdate(update: any): Promise<void> {
   // Button taps and free-text replies are player actions: telegramActions.ts
   // (loaded lazily, it pulls in the booking/session controllers).
+  // One line per update (no message text, no names): enough to trace a tap that went nowhere.
+  console.log(`[telegram] update ${update?.update_id}: ${update?.callback_query ? `tap ${String(update.callback_query.data ?? "").split(":").slice(0, 2).join(":")}` : update?.message?.contact ? "contact" : update?.message?.text?.startsWith("/") ? update.message.text.split(" ")[0] : update?.message ? "text" : "other"}`);
   if (update?.callback_query) {
     const { handleCallback } = await import("./telegramActions.js");
     return handleCallback(update.callback_query);
