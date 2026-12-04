@@ -4,7 +4,9 @@ import { supabase } from "../config/supabase.js";
 // "Invite the owner" (see the venue_invites migration). A player invites a
 // venue that isn't on Kicko yet; the owner lands on /?for=owners&invite=<code>;
 // listing the venue from there links the invite. Once the venue is verified,
-// the player gets KES 1,000 off their first game there, paid by Kicko.
+// the player gets KES 1,000 off their first game there, paid by Kicko,
+// but only on a game they organize. They are never told about it up front:
+// they see it as a message while organizing that game, plus an email.
 
 export const INVITE_DISCOUNT_KES = 1000;
 

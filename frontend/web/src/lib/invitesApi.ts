@@ -3,8 +3,6 @@ import { apiFetch } from '@kicko/shared';
 // "Invite the owner": a player invites a venue that isn't on Kicko yet.
 // See backend/src/controllers/invites.controller.ts.
 
-export const INVITE_DISCOUNT_KES = 1000;
-
 export type InviteStatus = 'sent' | 'signed_up' | 'live' | 'used';
 
 export type VenueInvite = {

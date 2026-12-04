@@ -12,7 +12,7 @@ import { dateOptions, freeHours, hourSlots, slotRange } from '../lib/slots';
 import { useClickOutside } from '../lib/useClickOutside';
 import { WebNav } from './WebNav';
 import { LinkButton } from './ui';
-import { InviteOwnerCard, InviteOwnerModal } from './InviteOwner';
+import { InviteOwnerCard } from './InviteOwner';
 
 // The venue list, shared by the public /venues page and the signed-in
 // player's Explore tab (review P2.1), so the two can't drift apart. Built
@@ -305,7 +305,11 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
 
   const [venues, setVenues] = useState<PublicVenue[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
+  // A public visitor who tapped "Message the owner" on the no-results card
+  // made an account and comes back here with ?invite=<venue name>: put the
+  // search back so the same card is there to tap.
+  const { invite: inviteParam } = useLocalSearchParams<{ invite?: string }>();
+  const [query, setQuery] = useState(mode === 'player' && typeof inviteParam === 'string' ? inviteParam : '');
   const [sport, setSport] = useState<string>('all');
   const dates = useMemo(dateOptions, []);
   const [date, setDate] = useState(dates[0].date);
@@ -317,10 +321,6 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
   const [sortBy, setSortBy] = useState<SortKey>('recommended');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // "Invite the owner": opened from the no-results card, or straight away
-  // when a public visitor made an account from that card (?invite=<name>).
-  const { invite: inviteParam } = useLocalSearchParams<{ invite?: string }>();
-  const [inviteName, setInviteName] = useState<string | null>(mode === 'player' && typeof inviteParam === 'string' && inviteParam ? inviteParam : null);
 
   useEffect(() => {
     api
@@ -496,16 +496,7 @@ export function VenueBrowser({ mode, team }: { mode: 'public' | 'player'; team?:
           </View>
         )}
         {venues && rows.length === 0 && query.trim().length >= 2 && (
-          <InviteOwnerCard venueName={query.trim()} mode={mode} onInvite={() => setInviteName(query.trim())} />
-        )}
-        {inviteName !== null && (
-          <InviteOwnerModal
-            initialName={inviteName}
-            onClose={() => {
-              setInviteName(null);
-              if (inviteParam) router.setParams({ invite: undefined } as any);
-            }}
-          />
+          <InviteOwnerCard venueName={query.trim()} mode={mode} />
         )}
 
         <View style={styles.grid}>
