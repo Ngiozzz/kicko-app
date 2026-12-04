@@ -66,7 +66,7 @@ export function PhoneVerify({ saved, edited, onVerified }: { saved: Me | null; e
     <View style={styles.wrap}>
       <Text style={styles.sub}>
         {waiting
-          ? 'In Telegram, tap “📱 Share my number” in the Kicko chat, then come back here.'
+          ? 'In Telegram, tap “Share my number” in the Kicko chat, then come back here.'
           : unchanged && saved?.phone
             ? 'Not verified yet. It’s verified automatically the first time you pay with M-Pesa from it.'
             : 'It’s verified automatically the first time you pay with M-Pesa from it.'}
