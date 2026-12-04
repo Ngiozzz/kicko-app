@@ -123,7 +123,10 @@ export async function askForPhone(userId: string): Promise<boolean> {
   if (!data) return false;
   const r = await call("sendMessage", {
     chat_id: Number(data.chat_id),
-    text: "Tap the button below to share your phone number with Kicko. It's saved to your account as verified, and it's the number we'll suggest when you pay with M-Pesa.",
+    text:
+      "To verify your number, tap <b>Share my number</b> below.\nTelegram will ask “Share your phone number?”. Tap <b>OK</b>.\n\n" +
+      "Kicko only uses it to send your M-Pesa payment prompts. It's never shared, and <b>Kicko will never ask you for a code.</b>",
+    parse_mode: "HTML",
     reply_markup: { keyboard: [[{ text: SHARE_BUTTON, request_contact: true }]], one_time_keyboard: true, resize_keyboard: true },
   });
   return r.ok;
