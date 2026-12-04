@@ -7,6 +7,7 @@ import { getSportContent } from '../../src/content/sportContent';
 import { isDarkMode, setDarkMode } from '../../src/lib/theme';
 import { KickoLoader } from '../../src/components/KickoLoader';
 import { PushRow } from '../../src/components/PushRow';
+import { TelegramRow } from '../../src/components/TelegramRow';
 
 import { SignOutEverywhere } from '../../src/components/SignOutEverywhere';
 
@@ -190,6 +191,7 @@ export default function PlayerSettings() {
 
       <SettingsCard title="Notifications">
         <PushRow />
+        <TelegramRow />
         <ToggleRow
           title="Booking confirmations"
           sub="Get notified when a booking is confirmed"

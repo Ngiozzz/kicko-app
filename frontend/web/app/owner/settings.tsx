@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { PushRow } from '../../src/components/PushRow';
+import { TelegramRow } from '../../src/components/TelegramRow';
 import { unlinkPushDevice } from '../../src/lib/push';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link, router } from 'expo-router';
@@ -218,7 +219,8 @@ export default function OwnerSettings() {
       </Section>
 
       <Section title="Notifications" sub="Per device: turn it on on each phone or computer you use.">
-        <PushRow role="owner" last />
+        <PushRow role="owner" />
+        <TelegramRow last />
       </Section>
 
       {/* Appearance */}

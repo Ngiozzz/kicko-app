@@ -1,0 +1,135 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { colors, fonts } from '@kicko/shared';
+import { telegramApi, TelegramStatus } from '../lib/telegramApi';
+import { LinkButton } from './ui';
+
+// "Telegram alerts" in Settings, next to the push switch. Free, for people
+// push can't reach (iPhones without Kicko on the Home Screen, phones without
+// Google services): the backend sends there only when push reaches no device.
+//
+// The connect link is fetched ahead of time so tapping the button opens
+// Telegram straight away (browsers block opening an app after a wait).
+// After the tap we check back every few seconds until Start is tapped.
+
+const LINK_MAX_AGE_MS = 10 * 60_000; // the backend's codes last 15
+const WAIT_MS = 3 * 60_000;
+
+export function TelegramRow({ last = false }: { last?: boolean }) {
+  const [status, setStatus] = useState<TelegramStatus | null>(null);
+  const [link, setLink] = useState<{ url: string; at: number } | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const waitTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const freshLink = useCallback(async () => {
+    try {
+      const { url } = await telegramApi.link();
+      setLink({ url, at: Date.now() });
+      return url;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    telegramApi
+      .status()
+      .then((s) => {
+        setStatus(s);
+        if (s.available && !s.connected) freshLink();
+      })
+      .catch(() => setStatus(null));
+    return () => {
+      if (waitTimer.current) clearInterval(waitTimer.current);
+    };
+  }, [freshLink]);
+
+  function stopWaiting() {
+    if (waitTimer.current) clearInterval(waitTimer.current);
+    waitTimer.current = null;
+    setWaiting(false);
+  }
+
+  async function connect() {
+    setNote(null);
+    let url = link && Date.now() - link.at < LINK_MAX_AGE_MS ? link.url : null;
+    if (!url) url = await freshLink();
+    if (!url) {
+      setNote('Couldn’t reach Telegram. Please try again.');
+      return;
+    }
+    Linking.openURL(url);
+    setWaiting(true);
+    const started = Date.now();
+    if (waitTimer.current) clearInterval(waitTimer.current);
+    waitTimer.current = setInterval(async () => {
+      try {
+        const s = await telegramApi.status();
+        if (s.connected) {
+          setStatus(s);
+          stopWaiting();
+          return;
+        }
+      } catch {
+        // keep waiting
+      }
+      if (Date.now() - started > WAIT_MS) {
+        stopWaiting();
+        setNote('Didn’t see you tap Start. Tap “Connect Telegram” to try again.');
+        freshLink();
+      }
+    }, 3000);
+  }
+
+  async function disconnect() {
+    setBusy(true);
+    setNote(null);
+    try {
+      await telegramApi.disconnect();
+      setStatus((s) => (s ? { ...s, connected: false, firstName: null } : s));
+      freshLink();
+    } catch {
+      setNote('Couldn’t disconnect. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!status?.available) return null;
+  return (
+    <View style={[styles.row, last && styles.rowLast]}>
+      <View style={styles.text}>
+        <Text style={styles.title}>Telegram alerts</Text>
+        {status.connected ? (
+          <Text style={styles.sub}>
+            Connected{status.firstName ? ` as ${status.firstName}` : ''}. When a notification can’t reach you, it comes to @KickoAppBot on Telegram instead.
+          </Text>
+        ) : waiting ? (
+          <Text style={styles.sub}>Telegram opened. Tap Start in the Kicko chat, then come back here.</Text>
+        ) : (
+          <Text style={styles.sub}>Free. Get booking confirmations and game reminders on Telegram when notifications can’t reach you.</Text>
+        )}
+        <View style={styles.actions}>
+          {status.connected ? (
+            <LinkButton variant="quiet" label={busy ? 'Disconnecting…' : 'Disconnect'} onPress={disconnect} disabled={busy} />
+          ) : (
+            <LinkButton label={waiting ? 'Open Telegram again' : 'Connect Telegram'} onPress={connect} />
+          )}
+        </View>
+        {note && <Text style={styles.note}>{note}</Text>}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border },
+  rowLast: { borderBottomWidth: 0 },
+  text: { flex: 1 },
+  title: { fontFamily: fonts.sansSemiBold, fontSize: 13.5, color: colors.text },
+  sub: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 2 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  note: { fontFamily: fonts.sans, fontSize: 12, color: colors.textSoft, marginTop: 6 },
+});

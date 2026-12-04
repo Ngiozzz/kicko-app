@@ -19,6 +19,8 @@ import checkinRoutes from "./routes/checkin.routes.js";
 import notificationsRoutes from "./routes/notifications.routes.js";
 import invitesRoutes from "./routes/invites.routes.js";
 import placesRoutes from "./routes/places.routes.js";
+import telegramRoutes from "./routes/telegram.routes.js";
+import { startTelegram } from "./services/telegram.service.js";
 import { startMatchSessionExpiryJob } from "./jobs/expireMatchSessions.js";
 import { startSplitBookingExpiryJob } from "./jobs/expireSplitBookings.js";
 import { startResolvePayoutsJob } from "./jobs/resolvePayouts.js";
@@ -70,6 +72,7 @@ app.use("/api/notifications", notificationsRoutes);
 app.use("/api/checkin", checkinRoutes);
 app.use("/api/invites", invitesRoutes);
 app.use("/api/places", placesRoutes);
+app.use("/api/telegram", telegramRoutes);
 
 // 404 handler
 app.use((req, res) => {
@@ -87,6 +90,8 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 const PORT = process.env.PORT || 4001;
 app.listen(PORT, () => {
   console.log(`🟢 Kicko backend running on http://localhost:${PORT}`);
+  // Not a job: connecting Telegram has to work even with DISABLE_JOBS=true.
+  startTelegram();
   // Local previews share the live database, so the jobs (payouts,
   // reminders, expiries) can be switched off with DISABLE_JOBS=true.
   if (process.env.DISABLE_JOBS === "true") {

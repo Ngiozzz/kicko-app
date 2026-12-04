@@ -3,9 +3,11 @@ import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { notify } from "../services/notifications.service.js";
 import { hasPush } from "../services/push.service.js";
 import { sendSms } from "../services/sms.service.js";
+import { hasTelegram } from "../services/telegram.service.js";
 
 // SMS is the backup channel: only players with no device subscribed to push
-// (e.g. iPhone users who haven't added Kicko to their Home Screen) get a text,
+// (e.g. iPhone users who haven't added Kicko to their Home Screen) and no
+// Telegram connected (notify() sends there when push can't) get a text,
 // so the SMS bill only covers people push can't reach. GAME_REMINDER_SMS=false
 // switches the texts off entirely.
 const SMS_BACKUP = process.env.GAME_REMINDER_SMS !== "false";
@@ -78,7 +80,7 @@ export async function runGameReminderOnce() {
       const time = new Date(booking.start_at).toLocaleTimeString("en-KE", { timeZone: "Africa/Nairobi", hour: "numeric", minute: "2-digit" });
       for (const r of recipients) {
         await notify({ userId: r.id, type: "game_reminder", title: `Your game at ${venue.name} starts at ${time}`, body: "Tap for directions and your match code.", link });
-        if (SMS_BACKUP && r.phone && !(await hasPush(r.id))) {
+        if (SMS_BACKUP && r.phone && !(await hasPush(r.id)) && !(await hasTelegram(r.id))) {
           await sendSms({ to: r.phone, message: `Kicko: Your game at ${venue.name.slice(0, 28)} starts at ${time}. Details: ${FRONTEND_URL.replace(/^https?:\/\//, "")}${link}` });
         }
         if (!r.email) continue;

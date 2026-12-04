@@ -1,5 +1,6 @@
 import { supabase } from "../config/supabase.js";
 import { sendPush } from "./push.service.js";
+import { sendTelegram } from "./telegram.service.js";
 
 export type NotificationType =
   | "booking_confirmed"
@@ -41,7 +42,10 @@ export type NotificationType =
  * must still succeed even if the notification insert has a hiccup).
  *
  * Every notification also goes out as a web push to the user's subscribed
- * devices, so nothing in the bell is missed while Kicko is closed.
+ * devices, so nothing in the bell is missed while Kicko is closed. When push
+ * reaches no device (none subscribed, or all gone), it goes to Telegram
+ * instead, for people who connected @KickoAppBot. Never both, so nobody
+ * gets the same alert twice.
  */
 export async function notify(params: { userId: string; type: NotificationType; title: string; body?: string; link?: string }): Promise<void> {
   const { error } = await supabase.from("notifications").insert({
@@ -52,6 +56,8 @@ export async function notify(params: { userId: string; type: NotificationType; t
     link: params.link ?? null,
   });
   if (error) console.error("notify insert error:", error);
-  // Not awaited: the request that caused this shouldn't wait on Google/Apple. sendPush never throws.
-  void sendPush(params.userId, { title: params.title, body: params.body, link: params.link, tag: params.type });
+  // Not awaited: the request that caused this shouldn't wait on Google/Apple/Telegram. Neither throws.
+  void sendPush(params.userId, { title: params.title, body: params.body, link: params.link, tag: params.type }).then((delivered) => {
+    if (delivered === 0) return sendTelegram(params.userId, { title: params.title, body: params.body, link: params.link });
+  });
 }
