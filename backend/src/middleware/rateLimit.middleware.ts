@@ -33,6 +33,22 @@ export const sensitiveActionLimiter = rateLimit({
 });
 
 /**
+ * "Has my M-Pesa payment arrived yet?" The payment screens ask every 4
+ * seconds for up to 3 minutes, about 45 requests per payment, and none of
+ * them costs money or sends a prompt. Counted per player, not per IP, so
+ * people paying on the same wifi don't block each other. Needs requireAuth
+ * to have run first.
+ */
+export const paymentCheckLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => req.user!.id,
+  handler: jsonHandler("Too many payment checks. Please wait a few minutes."),
+});
+
+/**
  * Google place search and map pictures (/api/places/*, venue map.png). Each
  * request can cost Kicko money at Google, so per IP this is tighter than
  * plain browsing. Typing is debounced on the website, so one search is a

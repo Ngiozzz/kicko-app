@@ -4,7 +4,7 @@ import { colors, fonts, radius } from '@kicko/shared';
 import { venuePhotoAssistApi, Venue } from '../../lib/venuesApi';
 import { LinkButton } from '../ui';
 import { Payment, isPending } from '../../lib/bookingsApi';
-import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../lib/usePaymentPolling';
+import { usePaymentPolling, isLivePayment, shouldKeepWaiting, PAYMENT_TIMEOUT_MESSAGE } from '../../lib/usePaymentPolling';
 
 const FEE = 500;
 
@@ -54,6 +54,7 @@ export function PhotoAssistCard({
       onConfirmed(result.venue);
       setStage('success');
     } catch (err) {
+      if (shouldKeepWaiting(payment, err)) return 'pending';
       setError(err instanceof Error ? err.message : 'Could not confirm payment.');
       if (isLivePayment(payment)) setStage('form');
     } finally {

@@ -5,7 +5,7 @@ import { colors, fonts, radius } from '@kicko/shared';
 import { tournamentsApi, Tournament, TournamentTeam, Fixture } from '../../../src/lib/tournamentsApi';
 import { teamsApi, Team } from '../../../src/lib/teamsApi';
 import { Payment, isPending } from '../../../src/lib/bookingsApi';
-import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../../src/lib/usePaymentPolling';
+import { usePaymentPolling, isLivePayment, shouldKeepWaiting, PAYMENT_TIMEOUT_MESSAGE } from '../../../src/lib/usePaymentPolling';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
 import { KickoLoader } from '../../../src/components/KickoLoader';
@@ -75,6 +75,7 @@ export default function TournamentDetail() {
       setPendingPayment(null);
       await load();
     } catch (err) {
+      if (shouldKeepWaiting(pendingPayment, err)) return 'pending';
       setError(err instanceof Error ? err.message : 'Could not confirm payment.');
       if (isLivePayment(pendingPayment)) setPendingPayment(null);
     } finally {

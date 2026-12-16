@@ -14,7 +14,7 @@ import {
   SessionSide,
 } from '../../../src/lib/sessionsApi';
 import { Payment, isPending } from '../../../src/lib/bookingsApi';
-import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../../src/lib/usePaymentPolling';
+import { usePaymentPolling, isLivePayment, shouldKeepWaiting, PAYMENT_TIMEOUT_MESSAGE } from '../../../src/lib/usePaymentPolling';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { MatchCodeCard } from '../../../src/components/player/MatchCodeCard';
 import { getSportContent, SportContent } from '../../../src/content/sportContent';
@@ -490,6 +490,7 @@ export default function MatchSessionDetail() {
       setPendingPayment(null);
       await load();
     } catch (err) {
+      if (shouldKeepWaiting(pendingPayment, err)) return 'pending';
       setActionError(err instanceof Error ? err.message : 'Could not confirm payment.');
       if (isLivePayment(pendingPayment)) setPendingPayment(null);
     } finally {

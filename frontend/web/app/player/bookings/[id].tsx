@@ -5,7 +5,7 @@ import { Image, Linking, Pressable, StyleSheet, Text, View, useWindowDimensions 
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { bookingsApi, paymentsApi, Booking, BookingParticipant, BookingReceipt, Payment, isPending } from '../../../src/lib/bookingsApi';
-import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../../src/lib/usePaymentPolling';
+import { usePaymentPolling, isLivePayment, shouldKeepWaiting, PAYMENT_TIMEOUT_MESSAGE } from '../../../src/lib/usePaymentPolling';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { getSportContent } from '../../../src/content/sportContent';
 import { useBreadcrumb } from '../../../src/lib/breadcrumbContext';
@@ -174,6 +174,7 @@ export default function BookingDetail() {
       if (result.booking) setBooking(result.booking);
       await load();
     } catch (err) {
+      if (shouldKeepWaiting(pendingSharePayment, err)) return 'pending';
       setError(err instanceof Error ? err.message : 'Could not confirm payment.');
       if (isLivePayment(pendingSharePayment)) setPendingSharePayment(null);
     } finally {

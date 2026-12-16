@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { ApiError } from '@kicko/shared';
 
 const POLL_EVERY_MS = 4000;
 const GIVE_UP_AFTER_MS = 3 * 60 * 1000;
@@ -49,5 +50,14 @@ export function usePaymentPolling(
 }
 
 export const isLivePayment = (payment: { provider?: string } | null | undefined) => payment?.provider === 'paystack';
+
+/**
+ * True when a failed check says nothing about the payment itself: no signal,
+ * a busy or restarting server, or a rate limit. The payer may be typing
+ * their PIN right now, so the screen keeps waiting instead of sending them
+ * back to pay again. Stub payments don't poll, so their errors still show.
+ */
+export const shouldKeepWaiting = (payment: { provider?: string } | null | undefined, err: unknown) =>
+  isLivePayment(payment) && err instanceof ApiError && (err.status === 0 || err.status === 429 || err.status >= 500);
 
 export const PAYMENT_TIMEOUT_MESSAGE = "We haven't heard back from M-Pesa yet. If you paid, it will show up shortly; otherwise start the payment again.";

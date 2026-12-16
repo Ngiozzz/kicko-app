@@ -4,6 +4,16 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export const apiConfigured = Boolean(API_URL);
 
+/** A failed backend call. `status` is the HTTP status, or 0 when the request never got an answer (no signal, server restarting). */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 /**
  * Calls the Kicko backend, attaching the current Supabase session's access
  * token as a Bearer header. Auth itself (sign up / sign in) stays direct
@@ -27,11 +37,13 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
       ...init.headers,
     },
+  }).catch((err: unknown) => {
+    throw new ApiError(err instanceof Error ? err.message : 'Network request failed.', 0);
   });
 
   const body = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new Error(body?.error ?? `Request failed (${res.status}).`);
+    throw new ApiError(body?.error ?? `Request failed (${res.status}).`, res.status);
   }
   return body as T;
 }

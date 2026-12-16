@@ -7,7 +7,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { exploreApi, Venue, BookedSlot } from '../../lib/venuesApi';
 import { bookingsApi, paymentsApi, Booking, Payment, SplitFormat, isPending } from '../../lib/bookingsApi';
-import { usePaymentPolling, isLivePayment, PAYMENT_TIMEOUT_MESSAGE } from '../../lib/usePaymentPolling';
+import { usePaymentPolling, isLivePayment, shouldKeepWaiting, PAYMENT_TIMEOUT_MESSAGE } from '../../lib/usePaymentPolling';
 import { sessionsApi } from '../../lib/sessionsApi';
 import { teamsApi, Team } from '../../lib/teamsApi';
 import { settingsApi, computeServiceFee, computeSessionSplit, ServiceFeeTier } from '../../lib/settingsApi';
@@ -311,6 +311,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
       setRange(null);
       if (id) exploreApi.availability(id, selectedDate).then(({ booked }) => setBooked(booked)).catch(() => {});
     } catch (err) {
+      if (shouldKeepWaiting(payment, err)) return 'pending';
       setFormError(err instanceof Error ? err.message : 'Could not confirm payment.');
       // A failed live payment releases the slot server-side; let them try again.
       if (isLivePayment(payment)) setStage('form');
