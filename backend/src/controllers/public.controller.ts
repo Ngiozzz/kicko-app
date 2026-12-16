@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
+import { kenyaDayRange } from "../services/dates.service.js";
 
 // Explicit allowlist — never `select("*")` here. venues also carries
 // owner_id/payout_type/payout_number/payout_account_ref, which must never
@@ -43,19 +44,16 @@ export async function getPublicVenue(req: Request, res: Response) {
 
 /** Booked slots across every verified venue for a given date — powers the public list page's "Date" filter, same as listExploreAvailability but without requiring a login. */
 export async function listPublicVenuesAvailability(req: Request, res: Response) {
-  const date = typeof req.query.date === "string" ? req.query.date : "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "date must be YYYY-MM-DD." });
-
-  const dayStart = new Date(`${date}T00:00:00.000+03:00`);
-  const dayEnd = new Date(`${date}T23:59:59.999+03:00`);
+  const day = kenyaDayRange(req.query.date);
+  if (!day) return res.status(400).json({ error: "date must be a real date, as YYYY-MM-DD." });
 
   const { data, error } = await supabase
     .from("bookings")
     .select("venue_id, start_at, end_at, venue:venues!inner(status)")
     .eq("venue.status", "verified")
     .in("status", ["pending_payment", "confirmed"])
-    .gte("start_at", dayStart.toISOString())
-    .lte("start_at", dayEnd.toISOString());
+    .gte("start_at", day.start)
+    .lte("start_at", day.end);
 
   if (error) return res.status(500).json({ error: "Could not load availability." });
   res.status(200).json({ booked: (data ?? []).map((b) => ({ venue_id: b.venue_id, start_at: b.start_at, end_at: b.end_at })) });
@@ -63,19 +61,16 @@ export async function listPublicVenuesAvailability(req: Request, res: Response) 
 
 /** Booked slot start/end times for a venue on a given date — nothing sensitive here, safe to expose so the public page can grey out taken slots too. */
 export async function getPublicVenueAvailability(req: Request, res: Response) {
-  const date = typeof req.query.date === "string" ? req.query.date : "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: "date must be YYYY-MM-DD." });
-
-  const dayStart = new Date(`${date}T00:00:00.000+03:00`);
-  const dayEnd = new Date(`${date}T23:59:59.999+03:00`);
+  const day = kenyaDayRange(req.query.date);
+  if (!day) return res.status(400).json({ error: "date must be a real date, as YYYY-MM-DD." });
 
   const { data, error } = await supabase
     .from("bookings")
     .select("start_at, end_at")
     .eq("venue_id", req.params.id)
     .in("status", ["pending_payment", "confirmed"])
-    .gte("start_at", dayStart.toISOString())
-    .lte("start_at", dayEnd.toISOString());
+    .gte("start_at", day.start)
+    .lte("start_at", day.end);
 
   if (error) return res.status(500).json({ error: "Could not load availability." });
   res.status(200).json({ booked: (data ?? []).map((b) => ({ start_at: b.start_at, end_at: b.end_at })) });

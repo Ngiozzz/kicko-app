@@ -29,8 +29,12 @@ import { startGameReminderJob } from "./jobs/sendGameReminders.js";
 import { startReviewRequestJob } from "./jobs/sendReviewRequests.js";
 import { requestLogger } from "./middleware/requestLogger.middleware.js";
 import { apiLimiter } from "./middleware/rateLimit.middleware.js";
+import { catchAsyncErrors, logUnhandledRejections } from "./config/asyncErrors.js";
 
 dotenv.config();
+
+catchAsyncErrors();
+logUnhandledRejections();
 
 const app = express();
 
@@ -80,10 +84,11 @@ app.use((req, res) => {
 });
 
 // Global error handler
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
   console.error(err);
   res.locals.errorDetail = err instanceof Error ? (err.stack ?? err.message) : String(err);
+  // Already answered (e.g. the Paystack webhook replies 200 first): nothing left to send.
+  if (res.headersSent) return next(err);
   res.status(500).json({ error: "Something went wrong." });
 });
 
