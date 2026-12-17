@@ -1299,15 +1299,33 @@ export async function removeParticipant(req: Request, res: Response) {
     return res.status(403).json({ error: "You don't have permission to remove this participant." });
   }
 
+  // Cancelling already refunded everyone, so there's nothing left to leave.
+  if (session.phase === "cancelled") return res.status(400).json({ error: "This game has been cancelled." });
+
   if (target.paid && (await isGameLocked({ sessionId: session.id }))) {
     return res.status(400).json({ error: LOCKED_GAME_ERROR });
   }
 
+  // Claim the removal before touching money. Only one request can move the row
+  // to "removed", so a repeat or a double tap changes nothing: no second
+  // refund, and a game that has since been paid up again stays booked.
+  const { data: claimed, error: claimError } = await supabase
+    .from("session_participants")
+    .update({ status: "removed" })
+    .eq("id", target.id)
+    .neq("status", "removed")
+    .select("id, paid")
+    .maybeSingle();
+  if (claimError) return res.status(500).json({ error: "Could not remove this participant." });
+  if (!claimed) {
+    const { data: unchanged } = await loadSession(session.id);
+    return res.status(200).json({ session: unchanged });
+  }
+
   let refundAmount = 0;
-  let totalPaid = 0;
-  if (target.paid) {
+  if (claimed.paid) {
     const settings = await getPlatformSettings();
-    totalPaid = await getParticipantPaidTotal(target.id);
+    const totalPaid = await getParticipantPaidTotal(target.id);
     refundAmount = computeParticipantRefund(session, totalPaid, settings);
     if (refundAmount > 0) {
       const { error: refundError } = await supabase.from("refunds").insert({
@@ -1320,15 +1338,17 @@ export async function removeParticipant(req: Request, res: Response) {
         resolved_by: callerId,
         resolved_at: new Date().toISOString(),
       });
-      if (refundError) return res.status(500).json({ error: "Could not process the refund — participant was not removed." });
+      if (refundError) {
+        await supabase.from("session_participants").update({ status: target.status }).eq("id", target.id);
+        return res.status(500).json({ error: "Could not process the refund — participant was not removed." });
+      }
     }
-  }
-
-  const keptAmount = +(totalPaid - refundAmount).toFixed(2);
-  if (keptAmount > 0) {
-    await supabase.from("session_participants").update({ status: "removed", paid_amount: keptAmount }).eq("id", target.id);
+    await supabase.from("session_participants").update({ paid_amount: +(totalPaid - refundAmount).toFixed(2) }).eq("id", target.id);
   } else {
-    await supabase.from("session_participants").delete().eq("id", target.id);
+    // Deleting the row also deletes its payments and refunds, so only do it
+    // when there are none. An M-Pesa prompt may still be open on their phone.
+    const { data: payments, error: paymentsError } = await supabase.from("payments").select("id").eq("session_participant_id", target.id).limit(1);
+    if (!paymentsError && !payments?.length) await supabase.from("session_participants").delete().eq("id", target.id);
   }
 
   if (session.phase === "funded" && refundAmount > 0) {
