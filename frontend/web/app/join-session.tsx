@@ -116,12 +116,16 @@ export default function JoinSession() {
         if (signInError) throw new Error(signInError.message);
       } else {
         if (!name.trim()) throw new Error('Enter your name.');
-        const { error: signUpError } = await supabase.auth.signUp({
+        const { data, error: signUpError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: { data: { name: name.trim(), role: 'player' } },
         });
         if (signUpError) throw new Error(signUpError.message);
+        if (!data.session) {
+          setAuthMode('signin');
+          throw new Error(`We’ve sent a confirmation link to ${email.trim()}. Open it, then come back to this page and log in.`);
+        }
       }
       apiFetch('/api/account/device-event', { method: 'POST', body: JSON.stringify({ event: authMode }) }).catch(() => {});
       const { user } = await apiFetch<{ user: { name: string } }>('/api/account/me');

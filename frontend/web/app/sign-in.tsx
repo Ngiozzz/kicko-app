@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import Head from 'expo-router/head';
-import { apiFetch, colors, fonts, radius } from '@kicko/shared';
+import { ApiError, apiFetch, colors, fonts, radius } from '@kicko/shared';
 import { Button, Field, LinkButton } from '../src/components/ui';
 import { AuthLayout } from '../src/components/AuthLayout';
 import { GoogleSignInSection } from '../src/components/GoogleSignInButton';
@@ -141,11 +141,17 @@ export default function SignIn() {
     // Route by the account's real role, not by the ?role= this page was
     // opened with — that's just which copy to show, not a guarantee of
     // who's actually signing in.
-    apiFetch('/api/account/device-event', { method: 'POST', body: JSON.stringify({ event: 'signin' }) }).catch(() => {});
     try {
       const { user } = await apiFetch<{ user: { role: string } }>('/api/account/me');
+      apiFetch('/api/account/device-event', { method: 'POST', body: JSON.stringify({ event: 'signin' }) }).catch(() => {});
       router.replace(resolveNext(next, user.role));
-    } catch {
+    } catch (err) {
+      // The account moved to Google sign-in, so this password no longer counts.
+      if (err instanceof ApiError && err.status === 401) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        setFormError(err.message);
+        return;
+      }
       router.replace('/');
     } finally {
       setLoading(false);

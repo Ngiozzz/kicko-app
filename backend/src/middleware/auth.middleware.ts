@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
+import { clearPreGoogleAccess } from "../services/identityGuard.service.js";
 
 export interface AuthedUser {
   id: string;
@@ -75,6 +76,9 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     if (userRow.suspended) {
       return res.status(403).json({ error: "This account has been suspended." });
     }
+    if (!(await clearPreGoogleAccess(authData.user, userRow.role, token))) {
+      return res.status(401).json({ error: "This account now signs in with Google. Use “Continue with Google”. After that you can set a new password with “Forgot password”." });
+    }
 
     req.user = userRow as AuthedUser;
     next();
@@ -102,6 +106,7 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
 
     const { data: userRow } = await supabase.from("users").select(USER_COLUMNS).eq("id", authData.user.id).single();
     if (!userRow || userRow.suspended) return next();
+    if (!(await clearPreGoogleAccess(authData.user, userRow.role, token))) return next();
 
     req.user = userRow as AuthedUser;
     next();
