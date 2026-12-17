@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius, supabase } from '@kicko/shared';
 import { Field, LinkButton } from '../../../../src/components/ui';
 import { emailTemplatesApi, EMAIL_TEMPLATE_LABELS, EmailTemplate, EmailTemplateKey } from '../../../../src/lib/emailTemplatesApi';
+import { openEmailPreview } from '../../../../src/lib/emailPreview';
 import { useBreadcrumb } from '../../../../src/lib/breadcrumbContext';
 import { useIsMobile } from '../../../../src/lib/useIsMobile';
 import { MOBILE_TAB_BAR_HEIGHT } from '../../../../src/components/MobileTabBar';
@@ -181,13 +182,6 @@ export default function AdminEmailTemplateEditor() {
     }
   }
 
-  function openPreviewInNewTab() {
-    if (!previewHtml) return;
-    const url = URL.createObjectURL(new Blob([previewHtml], { type: 'text/html' }));
-    window.open(url, '_blank');
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
-
   function pickImage() {
     if (typeof document === 'undefined' || !key) return;
     const input = document.createElement('input');
@@ -293,7 +287,7 @@ export default function AdminEmailTemplateEditor() {
       </View>
       <View style={styles.previewBody}>{previewHtml ? <iframe srcDoc={previewHtml} style={iframeStyle} sandbox="" title="Email preview" /> : <KickoLoader inline />}</View>
       <Text style={styles.hint}>Sample details are filled in for the placeholders.</Text>
-      <LinkButton onPress={openPreviewInNewTab} disabled={!previewHtml} label="Open full size" />
+      <LinkButton onPress={() => previewHtml && openEmailPreview(previewHtml)} disabled={!previewHtml} label="Open full size" />
     </View>
   );
 
