@@ -16,6 +16,8 @@ const SETTLING_MS = 2 * 60_000;
 // than that is left for a person, who may already have sorted it out by hand.
 const RECENT_MS = 20 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
+// Long enough that no M-Pesa prompt for the booking can still be open.
+const UNPAID_HOLD_MS = 30 * 60_000;
 const FULL_SWEEP_EVERY_MS = 60 * 60_000;
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -31,6 +33,14 @@ async function each<T extends { id: string }>(label: string, rows: T[] | null, f
   }
 }
 
+/** Frees the slot of a solo booking with no payment under way, e.g. the server stopped before saving one. */
+async function releaseUnpaidBooking(booking: { id: string }): Promise<string | null> {
+  const { data: payments, error } = await supabase.from("payments").select("id").eq("booking_id", booking.id).in("status", ["pending", "success"]).limit(1);
+  if (error || payments.length) return null;
+  const { data: released } = await supabase.from("bookings").update({ status: "cancelled", cancelled_at: new Date().toISOString() }).eq("id", booking.id).eq("status", "pending_payment").select("id");
+  return released?.length ? "released, nobody is paying for it" : null;
+}
+
 async function sweep(lookBackMs: number) {
   const [from, until] = [ago(lookBackMs), ago(SETTLING_MS)];
 
@@ -40,6 +50,9 @@ async function sweep(lookBackMs: number) {
     const r = await checkWithPaystack(payment);
     return r.status === 202 ? null : r.status === 200 ? "settled, its Paystack message never arrived" : r.status === 409 ? "returned the money" : "closed, it was never paid";
   });
+
+  const { data: unpaid } = await supabase.from("bookings").select("id").eq("booking_type", "individual").eq("status", "pending_payment").gte("end_at", ago(0)).lte("created_at", ago(UNPAID_HOLD_MS)).limit(1000);
+  await each("booking", unpaid, releaseUnpaidBooking);
 
   const { data: paid } = await supabase.from("payments").select("*").eq("status", "success").gte("completed_at", from).lte("completed_at", until).order("completed_at").limit(1000);
   await each("payment", paid, repairPayment);

@@ -15,6 +15,12 @@ import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.j
 import { attachVenueCheckIns } from "./checkin.controller.js";
 
 const EXCLUSION_VIOLATION = "23P01";
+// An unpaid solo booking holds its slot until the M-Pesa prompt runs out, so
+// one player can only have this many at once.
+const MAX_UNPAID_BOOKINGS = 3;
+// Unpaid bookings are released within 30 minutes (jobs/reconcilePayments.ts).
+// One older than this is stuck, and shouldn't lock its player out.
+const UNPAID_COUNTS_FOR_MS = 60 * 60_000;
 const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status, place_id, lat, lng, directions_note";
 const BOOKING_SELECT = `*, venue:venues(${VENUE_COLUMNS})`;
 // Two FKs into users (user_id, invited_by) — must name the one we mean, same
@@ -120,6 +126,22 @@ export async function repairSplitPayment(payment: { id: string; payer_id: string
   if (!booking || !funded) return null;
   const added = await ensurePayout({ booking_id: booking.id, venue_id: booking.venue_id, owner_id: booking.venue.owner_id, amount: booking.subtotal });
   return added ? "added the missing payout" : null;
+}
+
+/** Whether this new solo booking is within its player's unpaid limit. Run after saving it, so bookings started at the same moment see each other. */
+async function withinUnpaidLimit(playerId: string, bookingId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("bookings")
+    .select("id")
+    .eq("player_id", playerId)
+    .eq("booking_type", "individual")
+    .eq("status", "pending_payment")
+    .gte("created_at", new Date(Date.now() - UNPAID_COUNTS_FOR_MS).toISOString())
+    .order("created_at")
+    .order("id")
+    .limit(MAX_UNPAID_BOOKINGS);
+  if (error) throw error;
+  return data.length < MAX_UNPAID_BOOKINGS || data.some((b) => b.id === bookingId);
 }
 
 /** Shared by the organizer's own cancel action, a declined invite, and the auto-expiry job. Claims the cancellation first so it can't cross with a last payment; returns null if the booking had moved on. */
@@ -314,6 +336,10 @@ export async function createBooking(req: Request, res: Response) {
 
   let stk: StkPushResult;
   try {
+    if (!(await withinUnpaidLimit(req.user!.id, booking.id))) {
+      await supabase.from("bookings").delete().eq("id", booking.id);
+      return res.status(409).json({ error: `You already have ${MAX_UNPAID_BOOKINGS} bookings waiting for payment. Pay for one, cancel one, or wait a few minutes and try again.` });
+    }
     stk = await initiateStkPush({ phoneNumber: phone_number, amount: booking.total_amount, accountReference: booking.id, email: req.user!.email, payerId: req.user!.id });
   } catch (err) {
     await supabase.from("bookings").delete().eq("id", booking.id);
