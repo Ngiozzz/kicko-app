@@ -1,3 +1,4 @@
+import { returnPayment } from "../services/returnPayment.service.js";
 import type { Request, Response } from "express";
 import { hasTelegram } from "../services/telegram.service.js";
 import { splitInvite } from "../services/telegramMessages.js";
@@ -60,6 +61,11 @@ async function refundAllPaidBookingParticipants(booking: { id: string; start_at:
     if (!participant.paid || participant.paid_amount <= 0) continue;
     const refundAmount = computeFeeInclusiveRefund(participant.paid_amount, booking.is_walk_in, hoursToKickoff(booking), settings);
     if (refundAmount <= 0) continue;
+    // A share that landed during the cancellation may already be going back whole (returnPayment).
+    if (participant.user?.id) {
+      const { data: kept, error: keptError } = await supabase.from("payments").select("id").eq("booking_id", booking.id).eq("payer_id", participant.user.id).eq("status", "success").limit(1);
+      if (!keptError && !kept?.length) continue;
+    }
     const { error } = await supabase.from("refunds").insert({
       booking_id: booking.id,
       amount: refundAmount,
@@ -73,16 +79,23 @@ async function refundAllPaidBookingParticipants(booking: { id: string; start_at:
   }
 }
 
-/** Shared by the organizer's own cancel action, a declined invite, and the auto-expiry job. */
+/** Shared by the organizer's own cancel action, a declined invite, and the auto-expiry job. Claims the cancellation first so it can't cross with a last payment; returns null if the booking had moved on. */
 export async function finalizeSplitBookingCancellation(booking: any, reason: string) {
   const settings = await getPlatformSettings();
+  const { data: claimed } = await supabase
+    .from("bookings")
+    .update({ status: "cancelled", cancelled_at: new Date().toISOString() })
+    .eq("id", booking.id)
+    .eq("status", booking.status)
+    .select("id");
+  if (!claimed?.length) return null;
   await refundAllPaidBookingParticipants(booking, reason, settings);
   await supabase.from("payouts").delete().eq("booking_id", booking.id).eq("status", "pending");
 
   const anyPaid = (await getBookingParticipants(booking.id)).data?.some((p) => p.paid_amount > 0) ?? false;
   const { data: updated } = await supabase
     .from("bookings")
-    .update({ status: "cancelled", payment_status: anyPaid ? "refunded" : "unpaid", cancelled_at: new Date().toISOString() })
+    .update({ payment_status: anyPaid ? "refunded" : "unpaid" })
     .eq("id", booking.id)
     .select(BOOKING_SELECT)
     .single();
@@ -109,8 +122,36 @@ export async function finalizeSplitBookingCancellation(booking: any, reason: str
   return updated;
 }
 
-/** Called from payments.controller.ts#confirmPayment once a split_share payment succeeds — recomputes whether every accepted participant has now paid and, if so, confirms the booking. Mirrors sessions.controller.ts#recomputeSessionFunding, but far simpler: the booking row already exists (created up front, not materialized on funding), so this only ever flips status, never inserts one. */
-export async function recomputeSplitBookingFunding(bookingId: string) {
+/** Called from payments.controller.ts once a split_share payment has come in. Returns the money in full if the booking was cancelled, or the share already paid, while the M-Pesa prompt was open. */
+export async function applySplitPayment(payment: { id: string; payer_id: string; amount: number; booking_id: string }): Promise<{ booking: any; funded: boolean; wasReturned: boolean }> {
+  const { data: booking } = await supabase.from("bookings").select(BOOKING_SELECT).eq("id", payment.booking_id).maybeSingle();
+  if (!booking) return { booking: null, funded: false, wasReturned: false };
+  if (booking.status === "cancelled") {
+    await returnPayment(payment, "The booking was cancelled before your payment came in.");
+    return { booking, funded: false, wasReturned: true };
+  }
+  const { data: marked, error } = await supabase
+    .from("booking_participants")
+    .update({ paid: true, paid_amount: payment.amount })
+    .eq("booking_id", payment.booking_id)
+    .eq("user_id", payment.payer_id)
+    .eq("paid", false)
+    .select("id");
+  if (!error && !marked?.length) {
+    await returnPayment(payment, "You had already paid your share.");
+    return { booking, funded: booking.status === "confirmed", wasReturned: true };
+  }
+
+  const outcome = await recomputeSplitBookingFunding(payment.booking_id);
+  if (outcome.booking?.status !== "cancelled") return { ...outcome, wasReturned: false };
+  // Cancelled while this was settling. Give it back unless the cancellation already refunded this player.
+  const { data: refunds } = await supabase.from("refunds").select("id").eq("booking_id", payment.booking_id).eq("payer_id", payment.payer_id).limit(1);
+  if (!refunds?.length) await returnPayment(payment, "The booking was cancelled before your payment came in.");
+  return { ...outcome, wasReturned: true };
+}
+
+/** Recomputes whether every accepted participant has now paid and, if so, confirms the booking. Mirrors sessions.controller.ts#recomputeSessionFunding, but far simpler: the booking row already exists (created up front, not materialized on funding), so this only ever flips status, never inserts one. */
+async function recomputeSplitBookingFunding(bookingId: string) {
   const { data: booking } = await supabase.from("bookings").select(BOOKING_SELECT).eq("id", bookingId).maybeSingle();
   if (!booking) return { booking: null, funded: false };
   if (booking.status !== "pending_payment") return { booking, funded: booking.status === "confirmed" };
@@ -540,6 +581,7 @@ export async function cancelMyBooking(req: Request, res: Response) {
   // means refunding whoever (if anyone) already paid their own share.
   if (booking.booking_type === "split") {
     const updated = await finalizeSplitBookingCancellation(booking, "Cancelled by organizer");
+    if (!updated) return res.status(409).json({ error: "This booking just changed. Refresh and try again." });
     return res.status(200).json({ booking: updated });
   }
 
@@ -560,10 +602,14 @@ export async function cancelMyBooking(req: Request, res: Response) {
       refund_pct: wasPaid ? refundPct : null,
     })
     .eq("id", booking.id)
+    // Only if it's still as we read it: a payment landing right now changes what's owed.
+    .eq("status", booking.status)
+    .eq("payment_status", booking.payment_status)
     .select(BOOKING_SELECT)
-    .single();
+    .maybeSingle();
 
   if (updateError) return res.status(500).json({ error: "Could not cancel booking." });
+  if (!updated) return res.status(409).json({ error: "This booking just changed. Refresh and try again." });
 
   if (wasPaid && refundAmount > 0) {
     await supabase.from("refunds").insert({
@@ -637,6 +683,7 @@ export async function respondToSplitBookingInvite(req: Request, res: Response) {
 
   if (!accept) {
     const updated = await finalizeSplitBookingCancellation(booking, `${req.user!.name} declined the invite`);
+    if (!updated) return res.status(409).json({ error: "This booking just changed. Refresh and try again." });
     return res.status(200).json({ booking: updated });
   }
 

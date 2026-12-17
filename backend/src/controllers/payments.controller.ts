@@ -2,8 +2,9 @@ import type { Request, Response } from "express";
 import { kes } from "../services/telegramMessages.js";
 import { sendTelegramRich, tgEscape } from "../services/telegram.service.js";
 import { supabase } from "../config/supabase.js";
-import { recomputeSessionFunding } from "./sessions.controller.js";
-import { recomputeSplitBookingFunding } from "./bookings.controller.js";
+import { applySessionPayment } from "./sessions.controller.js";
+import { applySplitPayment } from "./bookings.controller.js";
+import { returnPayment, returnedMessage } from "../services/returnPayment.service.js";
 import { confirmTournamentEntry } from "./tournaments.controller.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
@@ -29,6 +30,8 @@ const ABANDON_AFTER_MS = 5 * 60 * 1000;
  * it was paying for. Both the Paystack webhook and the payer's own status
  * check can arrive for the same payment, so the flip is conditional on the
  * row still being pending — whoever loses the race just reads the result.
+ * A payment we had given up on ('failed') can still come through late; that
+ * money is real, so it settles the same way.
  */
 async function settlePayment(payment: Payment, raw?: unknown, mpesaReceipt?: string | null): Promise<SettleResult> {
   const { data: claimed, error: claimError } = await supabase
@@ -40,7 +43,7 @@ async function settlePayment(payment: Payment, raw?: unknown, mpesaReceipt?: str
       ...(mpesaReceipt ? { mpesa_receipt: mpesaReceipt } : {}),
     })
     .eq("id", payment.id)
-    .eq("status", "pending")
+    .in("status", ["pending", "failed"])
     .select("id");
   if (claimError) return result(500, { error: "Could not confirm payment." });
   if (!claimed?.length) return settledBody(payment);
@@ -95,6 +98,8 @@ async function withReceipt(paymentId: string, r: SettleResult): Promise<SettleRe
 
 /** The response for a payment that was already settled (by the webhook, usually). */
 async function settledBody(payment: Payment): Promise<SettleResult> {
+  const { data: fresh } = await supabase.from("payments").select("status").eq("id", payment.id).maybeSingle();
+  if (fresh?.status === "cancelled") return returned(payment);
   if (payment.purpose === "booking" || payment.purpose === "split_share") {
     const { data: booking } = await supabase.from("bookings").select("*, venue:venues(id, name, owner_id, price_peak)").eq("id", payment.booking_id).maybeSingle();
     return result(200, payment.purpose === "booking" ? { booking } : { booking, funded: booking?.status === "confirmed" });
@@ -106,15 +111,25 @@ async function settledBody(payment: Payment): Promise<SettleResult> {
   return result(200, { settled: true });
 }
 
+/** The payer's answer when their money came in but couldn't be used, and is on its way back. */
+const returned = (payment: Payment) => result(409, { error: returnedMessage(payment.amount) });
+
 async function confirmPurpose(payment: Payment): Promise<SettleResult> {
   if (payment.purpose === "booking") {
     const { data: booking, error: bookingError } = await supabase
       .from("bookings")
       .update({ status: "confirmed", payment_status: "paid" })
       .eq("id", payment.booking_id)
+      .eq("status", "pending_payment")
       .select("*, venue:venues(id, name, owner_id, price_peak)")
-      .single();
+      .maybeSingle();
 
+    // Cancelled while the M-Pesa prompt was open: the slot may already be
+    // someone else's, so the booking stays cancelled and the money goes back.
+    if (!bookingError && !booking) {
+      await returnPayment(payment as any, "The booking was cancelled before your payment came in.");
+      return returned(payment);
+    }
     if (bookingError || !booking) return result(500, { error: "Payment confirmed but the booking could not be updated." });
 
     await supabase.from("payouts").insert({
@@ -183,17 +198,13 @@ async function confirmPurpose(payment: Payment): Promise<SettleResult> {
   }
 
   if (payment.purpose === "session_share" || payment.purpose === "session_topup" || payment.purpose === "session_remainder") {
-    if (payment.purpose === "session_share") {
-      await supabase.from("session_participants").update({ paid: true, paid_amount: payment.amount }).eq("id", payment.session_participant_id);
-    }
-    const { session, funded } = await recomputeSessionFunding(payment.session_participant_id);
-    return result(200, { session, funded });
+    const { session, funded, wasReturned } = await applySessionPayment(payment as any);
+    return wasReturned ? returned(payment) : result(200, { session, funded });
   }
 
   if (payment.purpose === "split_share") {
-    await supabase.from("booking_participants").update({ paid: true, paid_amount: payment.amount }).eq("booking_id", payment.booking_id).eq("user_id", payment.payer_id);
-    const { booking, funded } = await recomputeSplitBookingFunding(payment.booking_id);
-    return result(200, { booking, funded });
+    const { booking, funded, wasReturned } = await applySplitPayment(payment as any);
+    return wasReturned ? returned(payment) : result(200, { booking, funded });
   }
 
   if (payment.purpose === "tournament_entry") {
@@ -276,6 +287,7 @@ export async function confirmPayment(req: Request, res: Response) {
     const r = await withReceipt(payment.id, await settledBody(payment));
     return res.status(r.status).json(r.body);
   }
+  if (payment.status === "cancelled") return res.status(409).json({ error: returnedMessage(payment.amount) });
   if (payment.status !== "pending") return res.status(400).json({ error: `Payment ${payment.status}. Start it again to retry.` });
 
   if (payment.provider === "paystack") {
@@ -371,7 +383,8 @@ export async function paystackWebhook(req: Request, res: Response) {
 
   try {
     const { data: payment } = await supabase.from("payments").select("*").eq("provider_reference", tx.reference).maybeSingle();
-    if (!payment || payment.status !== "pending") return;
+    const lateSuccess = payment?.status === "failed" && event.event === "charge.success";
+    if (!payment || (payment.status !== "pending" && !lateSuccess)) return;
 
     if (event.event === "charge.success" && tx.status === "success") {
       if (!amountMatches(payment, tx)) {

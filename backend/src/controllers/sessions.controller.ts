@@ -1,3 +1,5 @@
+import { returnPayment } from "../services/returnPayment.service.js";
+import { warnAdmins } from "../services/adminAlerts.service.js";
 import crypto from "node:crypto";
 import { kes, payNow, sessionInvite } from "../services/telegramMessages.js";
 import type { Request, Response } from "express";
@@ -208,8 +210,9 @@ async function refundAllPaidParticipants(session: { id: string; start_at: string
     const totalPaid = await getParticipantPaidTotal(participant.id);
     if (totalPaid <= 0) continue;
     // Belt and braces: never refund more than is left after earlier refunds.
-    const { data: earlier } = await supabase.from("refunds").select("amount, status").eq("session_participant_id", participant.id);
-    const alreadyRefunded = (earlier ?? []).filter((r) => r.status !== "denied").reduce((sum, r) => sum + Number(r.amount), 0);
+    // Payments returned whole (returnPayment) are already out of totalPaid.
+    const { data: earlier } = await supabase.from("refunds").select("amount, status, payment:payments(status)").eq("session_participant_id", participant.id);
+    const alreadyRefunded = (earlier ?? []).filter((r: any) => r.status !== "denied" && r.payment?.status !== "cancelled").reduce((sum, r) => sum + Number(r.amount), 0);
     const refundAmount = Math.min(computeParticipantRefund(session, totalPaid, settings), +(totalPaid - alreadyRefunded).toFixed(2));
     if (refundAmount <= 0) continue;
     const { error } = await supabase.from("refunds").insert({
@@ -224,18 +227,30 @@ async function refundAllPaidParticipants(session: { id: string; start_at: string
   }
 }
 
-/** Shared by the organizer's own cancel action and the auto-expiry job. Fetches settings itself since both callers are cross-module entry points. */
-export async function finalizeSessionCancellation(session: any, reason: string) {
+/** Sends every payment back whole, for when the game fell through and it was nobody's choice. */
+async function returnAllPayments(sessionId: string, reason: string) {
+  const { data: participants } = await getParticipants(sessionId);
+  const ids = activeParticipantIds(participants ?? []);
+  if (ids.length === 0) return;
+  const { data: payments } = await supabase.from("payments").select("id, payer_id, amount, session_participant_id").eq("status", "success").in("session_participant_id", ids);
+  for (const payment of payments ?? []) await returnPayment(payment, reason);
+}
+
+/**
+ * Shared by the organizer's own cancel action, the auto-expiry job and a lost
+ * slot. Claims the cancellation first, so it can't cross with a payment that
+ * funds the game at the same moment: returns null if the game had moved on.
+ * `fullRefund` returns whole payments instead of applying the refund policy.
+ */
+export async function finalizeSessionCancellation(session: any, reason: string, { fullRefund = false } = {}) {
   const settings = await getPlatformSettings();
-  await refundAllPaidParticipants(session, reason, settings);
+  const { data: claimed } = await supabase.from("match_sessions").update({ phase: "cancelled", cancellation_reason: reason }).eq("id", session.id).eq("phase", session.phase).select("id");
+  if (!claimed?.length) return null;
+  if (fullRefund) await returnAllPayments(session.id, reason);
+  else await refundAllPaidParticipants(session, reason, settings);
   await supabase.from("bookings").update({ status: "cancelled" }).eq("session_id", session.id).eq("status", "confirmed");
   await supabase.from("payouts").delete().eq("session_id", session.id).eq("status", "pending");
-  const { data: updated } = await supabase
-    .from("match_sessions")
-    .update({ phase: "cancelled", cancellation_reason: reason })
-    .eq("id", session.id)
-    .select(SESSION_SELECT)
-    .single();
+  const { data: updated } = await loadSession(session.id);
   if (!updated) return updated;
 
   const { data: participants } = await getParticipants(session.id);
@@ -255,8 +270,12 @@ export async function finalizeSessionCancellation(session: any, reason: string) 
   return updated;
 }
 
-/** Turns a funded session into a real booking so it shows up in the normal booking-listing endpoints. */
-async function materializeSessionBooking(session: any, totalCollected: number) {
+/**
+ * Turns a funded session into a real booking so it shows up in the normal
+ * booking-listing endpoints. Returns false if someone else booked the slot
+ * first: a session doesn't hold its slot while people are still paying.
+ */
+async function materializeSessionBooking(session: any, totalCollected: number): Promise<boolean> {
   const { error } = await supabase.from("bookings").insert({
     venue_id: session.venue_id,
     player_id: session.organizer_id,
@@ -273,7 +292,9 @@ async function materializeSessionBooking(session: any, totalCollected: number) {
   });
   if (error) {
     console.error("materializeSessionBooking: could not insert booking", error);
-    return;
+    if (error.code === "23P01") return false;
+    await warnAdmins("A paid group game has no booking", `Everyone paid for the game at ${session.venue.name}, but its booking couldn't be saved. Check session ${session.id}.`);
+    return true;
   }
 
   await supabase.from("payouts").insert({
@@ -300,6 +321,7 @@ async function materializeSessionBooking(session: any, totalCollected: number) {
       });
     }
   }
+  return true;
 }
 
 /** Undoes materializeSessionBooking and reopens funding — used when a refund-owed participant leaves an already-funded session. */
@@ -352,12 +374,48 @@ async function announcePaying(sessionId: string) {
   }
 }
 
-// Called from payments.controller.ts#confirmPayment once a session_share/
-// session_topup/session_remainder payment succeeds — recomputes whether the
-// session is now fully funded and, if so, flips phase + materializes the
-// booking. Exported so payments.controller.ts doesn't need to know any of
-// this table's internals.
-export async function recomputeSessionFunding(sessionParticipantId: string) {
+/**
+ * Called from payments.controller.ts once a session_share, session_topup or
+ * session_remainder payment has come in. M-Pesa prompts stay open while the
+ * game moves on, so this first checks the money is still needed, and returns
+ * it in full if not.
+ */
+export async function applySessionPayment(payment: { id: string; payer_id: string; amount: number; purpose: string; session_participant_id: string }): Promise<{ session: any; funded: boolean; wasReturned: boolean }> {
+  const { data: participant } = await supabase.from("session_participants").select("id, session_id, status").eq("id", payment.session_participant_id).maybeSingle();
+  const { data: session } = participant ? await loadSession(participant.session_id) : { data: null };
+  if (!participant || !session) return { session: null, funded: false, wasReturned: false };
+
+  const giveBack = async (reason: string) => {
+    await returnPayment(payment, reason);
+    return { session, funded: session.phase === "funded", wasReturned: true };
+  };
+  if (session.phase === "cancelled") return giveBack("The game was cancelled before your payment came in.");
+  if (participant.status !== "accepted") return giveBack("You had already left the game when your payment came in.");
+  if (session.phase === "funded") {
+    // Funded without this payment, so somebody else covered it. If it was
+    // needed (two last shares landing together), it stays.
+    const { data: participants } = await getParticipants(session.id);
+    const { totalTarget } = getCurrentTarget(session, participants ?? [], await getPlatformSettings());
+    const paidByOthers = (await getAmountPaidTotal(activeParticipantIds(participants ?? []))) - Number(payment.amount);
+    if (+paidByOthers.toFixed(2) >= totalTarget) return giveBack("The game was already fully paid for.");
+  }
+  if (payment.purpose === "session_share") {
+    const { data: marked, error } = await supabase.from("session_participants").update({ paid: true, paid_amount: payment.amount }).eq("id", participant.id).eq("paid", false).select("id");
+    if (!error && !marked?.length) return giveBack("You had already paid your share.");
+  }
+
+  const outcome = await recomputeSessionFunding(participant.id);
+  if (outcome.session?.phase !== "cancelled") return { ...outcome, wasReturned: false };
+  // Cancelled while this was settling. Give it back unless the cancellation
+  // already counted it in the player's refund.
+  const { data: refunds } = await supabase.from("refunds").select("id").eq("session_participant_id", participant.id).limit(1);
+  if (!refunds?.length) await returnPayment(payment, "The game was cancelled before your payment came in.");
+  return { ...outcome, wasReturned: true };
+}
+
+// Recomputes whether the session is now fully funded and, if so, flips phase
+// + materializes the booking.
+async function recomputeSessionFunding(sessionParticipantId: string) {
   const { data: participantRow } = await supabase.from("session_participants").select("session_id").eq("id", sessionParticipantId).maybeSingle();
   if (!participantRow) return { session: null, funded: false };
 
@@ -369,7 +427,7 @@ export async function recomputeSessionFunding(sessionParticipantId: string) {
   const { totalTarget } = getCurrentTarget(session, participants ?? [], settings);
   const amountPaid = await getAmountPaidTotal(activeParticipantIds(participants ?? []));
 
-  if (amountPaid >= totalTarget && session.phase !== "funded") {
+  if (amountPaid >= totalTarget && session.phase !== "funded" && session.phase !== "cancelled") {
     const { data: updated, error } = await supabase
       .from("match_sessions")
       .update({ phase: "funded" })
@@ -378,7 +436,10 @@ export async function recomputeSessionFunding(sessionParticipantId: string) {
       .select(SESSION_SELECT)
       .single();
     if (!error && updated) {
-      await materializeSessionBooking(updated, amountPaid);
+      if (!(await materializeSessionBooking(updated, amountPaid))) {
+        const cancelled = await finalizeSessionCancellation(updated, "Someone else booked this slot before everyone had paid. Everyone gets their full payment back.", { fullRefund: true });
+        return { session: cancelled ?? updated, funded: false };
+      }
 
       // Reuses the same booking_confirmed template solo bookings send —
       // each participant gets their own share as "amount", not the
@@ -1176,6 +1237,7 @@ export async function cancelSession(req: Request, res: Response) {
 
   const reason = session.decision_reason === "roster" ? "Abandoned by the organizer: the roster didn't fill in time" : "Session cancelled by organizer";
   const updated = await finalizeSessionCancellation(session, reason);
+  if (!updated) return res.status(409).json({ error: "This game just changed. Refresh and try again." });
   res.status(200).json({ session: updated });
 }
 

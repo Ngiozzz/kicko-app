@@ -5,6 +5,7 @@ import { linkFor, sendTelegram, sendTelegramRich, type TelegramRich } from "./te
 export type NotificationType =
   | "booking_confirmed"
   | "booking_cancelled"
+  | "payment_returned"
   | "new_booking"
   | "payout_paid"
   | "payout_failed"
