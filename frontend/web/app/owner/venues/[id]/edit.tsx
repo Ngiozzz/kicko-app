@@ -143,14 +143,14 @@ export default function VenueEdit() {
         <Text style={styles.dangerTitle}>Delete this venue</Text>
         {!confirmingDelete ? (
           <>
-            <Text style={styles.dangerSub}>Removes it from Kicko for good, with its schedule and reviews.</Text>
+            <Text style={styles.dangerSub}>Takes it off Kicko. You can't delete it while it has upcoming games, refunds or payouts. Past bookings and payment records are kept.</Text>
             <Pressable onPress={() => setConfirmingDelete(true)} style={styles.dangerBtn}>
               <Text style={styles.dangerBtnText}>Delete venue…</Text>
             </Pressable>
           </>
         ) : (
           <>
-            <Text style={styles.dangerSub}>Delete “{venue.name}” permanently? This can't be undone.</Text>
+            <Text style={styles.dangerSub}>Delete “{venue.name}”? Players won't see it any more, and only Kicko can bring it back.</Text>
             <View style={styles.confirmRow}>
               <Pressable onPress={handleDelete} disabled={deleting} style={styles.confirmBtn}>
                 <Text style={styles.confirmBtnText}>{deleting ? 'Deleting…' : 'Yes, delete it'}</Text>

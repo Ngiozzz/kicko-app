@@ -1,4 +1,5 @@
 import { supabase } from "../config/supabase.js";
+import { NOT_DELETED } from "./removeVenue.service.js";
 import { enterMatchCode } from "../controllers/checkin.controller.js";
 import { checkInState, loadGame, loadPayout, type Game, type PayoutRow } from "./matchCode.service.js";
 import { getPlatformSettings } from "./settings.service.js";
@@ -39,7 +40,7 @@ async function venuesOf(user: VenueUser): Promise<{ id: string; name: string }[]
     const { data } = await supabase.from("venues").select("id, name").eq("id", user.venue_id);
     return data ?? [];
   }
-  const { data } = await supabase.from("venues").select("id, name").eq("owner_id", user.id).order("name");
+  const { data } = await supabase.from("venues").select("id, name").eq("owner_id", user.id).or(NOT_DELETED).order("name");
   return data ?? [];
 }
 

@@ -144,6 +144,9 @@ export type AdminSessionDetail = {
   users: Record<string, TxUser>;
 };
 
+/** A deleted venue is a suspended one with this reason (backend: removeVenue.service.ts). */
+export const isDeletedVenue = (v: { status: string; rejection_reason: string | null }) => v.status === 'suspended' && v.rejection_reason === 'Deleted from Kicko';
+
 export const adminApi = {
   stats: () => apiFetch<AdminStats>('/api/admin/stats'),
   listUsers: (role?: string) => apiFetch<{ users: AdminUser[] }>(`/api/admin/users${role ? `?role=${role}` : ''}`),

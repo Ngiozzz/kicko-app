@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
-import { adminApi, AdminVenue } from '../../../src/lib/adminApi';
+import { adminApi, AdminVenue, isDeletedVenue } from '../../../src/lib/adminApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { KickoLoader } from '../../../src/components/KickoLoader';
 
@@ -40,14 +40,14 @@ export default function AdminVenues() {
   );
 
   const all = venues ?? [];
-  const match = (v: AdminVenue, f: Filter) => (f === 'all' ? true : f === 'photos' ? !!v.photo_assist_requested_at : v.status === f);
+  const match = (v: AdminVenue, f: Filter) => (f === 'all' ? true : f === 'photos' ? !!v.photo_assist_requested_at && !isDeletedVenue(v) : v.status === f);
   const count = (f: Filter) => all.filter((v) => match(v, f)).length;
   const q = query.trim().toLowerCase();
   const order = { pending: 0, suspended: 1, verified: 2 } as const;
   const visible = all
     .filter((v) => match(v, filter))
     .filter((v) => !q || [v.name, v.location, v.owner?.name, v.owner?.email].some((x) => x?.toLowerCase().includes(q)))
-    .sort((a, b) => order[a.status] - order[b.status] || b.created_at.localeCompare(a.created_at));
+    .sort((a, b) => Number(isDeletedVenue(a)) - Number(isDeletedVenue(b)) || order[a.status] - order[b.status] || b.created_at.localeCompare(a.created_at));
 
   const FILTERS: [Filter, string][] = [
     ['all', 'All'],
@@ -106,7 +106,7 @@ export default function AdminVenues() {
                 </View>
                 <View style={styles.badges}>
                   {v.status === 'pending' && <Text style={[styles.badge, styles.badgeWarn]}>To review</Text>}
-                  {v.status === 'suspended' && <Text style={[styles.badge, styles.badgeBad]}>Suspended</Text>}
+                  {v.status === 'suspended' && <Text style={[styles.badge, styles.badgeBad]}>{isDeletedVenue(v) ? 'Deleted' : 'Suspended'}</Text>}
                   {v.photo_assist_requested_at && <Text style={[styles.badge, styles.badgeInfo]}>Photo help paid</Text>}
                 </View>
                 <Text style={styles.chev}>›</Text>

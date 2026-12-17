@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { kenyaDayRange } from "../services/dates.service.js";
 import { linkInviteToVenue } from "./invites.controller.js";
+import { NOT_DELETED, removeVenue } from "../services/removeVenue.service.js";
 import { isPlaceId } from "../services/places.service.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
@@ -164,6 +165,7 @@ export async function listMyVenues(req: Request, res: Response) {
     .from("venues")
     .select("*")
     .eq("owner_id", req.user!.id)
+    .or(NOT_DELETED)
     .order("created_at", { ascending: false });
 
   if (error) return res.status(500).json({ error: "Could not load venues." });
@@ -182,7 +184,7 @@ export async function getVenue(req: Request, res: Response) {
     return res.status(403).json({ error: "Only venue owners and their assigned manager can view this venue." });
   }
 
-  let query = supabase.from("venues").select("*").eq("id", req.params.id);
+  let query = supabase.from("venues").select("*").eq("id", req.params.id).or(NOT_DELETED);
   if (role === "owner") query = query.eq("owner_id", userId);
   const { data, error } = await query.maybeSingle();
 
@@ -304,6 +306,7 @@ export async function updateVenue(req: Request, res: Response) {
     })
     .eq("id", req.params.id)
     .eq("owner_id", req.user!.id)
+    .or(NOT_DELETED)
     .select()
     .maybeSingle();
 
@@ -335,6 +338,7 @@ export async function requestVenuePhotoAssist(req: Request, res: Response) {
     .select("id, name")
     .eq("id", req.params.id)
     .eq("owner_id", req.user!.id)
+    .or(NOT_DELETED)
     .maybeSingle();
   if (venueError) return res.status(500).json({ error: "Could not load this venue." });
   if (!venue) return res.status(404).json({ error: "Venue not found." });
@@ -367,21 +371,13 @@ export async function requestVenuePhotoAssist(req: Request, res: Response) {
   res.status(201).json({ payment });
 }
 
-/** Deletes a venue — must belong to the caller. */
+/** Takes a venue off Kicko — must belong to the caller. See removeVenue.service.ts for what's kept. */
 export async function deleteVenue(req: Request, res: Response) {
   if (req.user!.role !== "owner") {
     return res.status(403).json({ error: "Only venue owners can manage venues." });
   }
 
-  const { data, error } = await supabase
-    .from("venues")
-    .delete()
-    .eq("id", req.params.id)
-    .eq("owner_id", req.user!.id)
-    .select()
-    .maybeSingle();
-
-  if (error) return res.status(500).json({ error: "Could not delete venue." });
-  if (!data) return res.status(404).json({ error: "Venue not found." });
+  const { status, error } = await removeVenue(req.params.id, req.user!.id);
+  if (error) return res.status(status).json({ error });
   res.status(204).send();
 }

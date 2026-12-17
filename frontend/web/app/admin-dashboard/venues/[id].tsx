@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
-import { adminApi, AdminVenue } from '../../../src/lib/adminApi';
+import { adminApi, AdminVenue, isDeletedVenue } from '../../../src/lib/adminApi';
 import { useVenueReviews } from '../../../src/lib/useVenueReviews';
 import { Sport } from '../../../src/components/SportIcon';
 import { StarRating } from '../../../src/components/StarRating';
@@ -128,6 +128,7 @@ export default function AdminVenueDetail() {
   }
 
   const pending = venue.status === 'pending';
+  const deleted = isDeletedVenue(venue);
   const photosChanged = JSON.stringify(photos) !== JSON.stringify(venue.photos);
   const sortedReviews = [...reviews].sort((a, b) => Number(!!b.flagged_at) - Number(!!a.flagged_at));
   const flagged = reviews.filter((r) => r.flagged_at).length;
@@ -165,7 +166,7 @@ export default function AdminVenueDetail() {
 
       <View style={styles.head}>
         <Text style={[styles.status, pending ? styles.statusWarn : venue.status === 'suspended' ? styles.statusBad : styles.statusGood]}>
-          {pending ? 'Waiting for review' : venue.status === 'suspended' ? 'Suspended' : 'Live'}
+          {pending ? 'Waiting for review' : deleted ? 'Deleted' : venue.status === 'suspended' ? 'Suspended' : 'Live'}
         </Text>
         <Text style={styles.title}>{venue.name}</Text>
         <Text style={styles.meta}>
@@ -175,7 +176,8 @@ export default function AdminVenueDetail() {
       </View>
 
       {notice && <Text style={styles.notice}>{notice}</Text>}
-      {venue.status === 'suspended' && venue.rejection_reason && (
+      {deleted && <Text style={styles.sub}>Hidden from players and the owner. Its bookings and payment records are kept.</Text>}
+      {venue.status === 'suspended' && !deleted && venue.rejection_reason && (
         <View style={styles.reasonBox}>
           <Text style={styles.reasonLabel}>Reason given to the owner</Text>
           <Text style={styles.reasonText}>{venue.rejection_reason}</Text>
@@ -215,8 +217,8 @@ export default function AdminVenueDetail() {
           {!pending && actionRow({ p: 'pending', title: 'Move back to review', sub: "Take it off for players until it's checked again" })}
           {panel === 'pending' && confirm({ text: "Players won't be able to book it until someone approves it again.", label: 'Move to review', onPress: () => setStatus('pending') })}
 
-          {actionRow({ p: 'delete', title: 'Delete venue', sub: 'Removes it from Kicko for good', danger: true, last: true })}
-          {panel === 'delete' && confirm({ text: `Delete ${venue.name}? This can't be undone. To hide it for a while, suspend it instead.`, label: 'Yes, delete', onPress: remove, danger: true, last: true })}
+          {!deleted && actionRow({ p: 'delete', title: 'Delete venue', sub: 'Takes it off Kicko and keeps its records', danger: true, last: true })}
+          {panel === 'delete' && confirm({ text: `Delete ${venue.name}? It disappears for players and its owner. You can bring it back from this page.`, label: 'Yes, delete', onPress: remove, danger: true, last: true })}
         </View>
       </View>
 

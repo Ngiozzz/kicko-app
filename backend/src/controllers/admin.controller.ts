@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
+import { NOT_DELETED, removeVenue } from "../services/removeVenue.service.js";
 import { getLogs, type LogLevel } from "../services/logs.service.js";
 import { notify } from "../services/notifications.service.js";
 import { getPlatformSettings } from "../services/settings.service.js";
@@ -37,7 +38,7 @@ export async function getStats(req: Request, res: Response) {
 
   const [{ data: users, error: usersError }, { data: venues, error: venuesError }, { data: deviceRows, error: deviceError }] = await Promise.all([
     supabase.from("users").select("role, admin_approved_at"),
-    supabase.from("venues").select("status"),
+    supabase.from("venues").select("status").or(NOT_DELETED),
     supabase.from("device_events").select("device_type"),
   ]);
 
@@ -328,15 +329,12 @@ export async function dismissReviewFlag(req: Request, res: Response) {
   res.status(200).json({ review: data });
 }
 
-/** Permanently deletes a venue — cascades to its bookings, match sessions, and payouts (see migrations' ON DELETE CASCADE). */
+/** Takes a venue off Kicko. Its bookings and money records are kept, and setVenueStatus can bring it back (see removeVenue.service.ts). */
 export async function deleteVenue(req: Request, res: Response) {
   if (!requireAdmin(req, res)) return;
 
-  const { data: target } = await supabase.from("venues").select("id").eq("id", req.params.id).maybeSingle();
-  if (!target) return res.status(404).json({ error: "Venue not found." });
-
-  const { error } = await supabase.from("venues").delete().eq("id", req.params.id);
-  if (error) return res.status(500).json({ error: "Could not delete this venue." });
+  const { status, error } = await removeVenue(req.params.id);
+  if (error) return res.status(status).json({ error });
   res.status(204).send();
 }
 

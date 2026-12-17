@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
+import { NOT_DELETED } from "../services/removeVenue.service.js";
 
 // users<->venues has two FK paths now (venues.owner_id, and this
 // migration's users.venue_id) — same ambiguous-embed trap as thurfa's
@@ -61,7 +62,7 @@ export async function createManager(req: Request, res: Response) {
   if (email !== undefined && email !== "" && !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: "That email doesn't look right." });
   if (typeof venue_id !== "string" || !venue_id) return res.status(400).json({ error: "Pick a venue to assign this manager to." });
 
-  const { data: venue } = await supabase.from("venues").select("id").eq("id", venue_id).eq("owner_id", req.user!.id).maybeSingle();
+  const { data: venue } = await supabase.from("venues").select("id").eq("id", venue_id).eq("owner_id", req.user!.id).or(NOT_DELETED).maybeSingle();
   if (!venue) return res.status(404).json({ error: "Venue not found." });
 
   const { data: created, error: createError } = await supabase.auth.admin.createUser({
@@ -169,7 +170,7 @@ export async function updateManager(req: Request, res: Response) {
   }
   if (venue_id !== undefined) {
     if (typeof venue_id !== "string" || !venue_id) return res.status(400).json({ error: "Pick a venue." });
-    const { data: venue } = await supabase.from("venues").select("id").eq("id", venue_id).eq("owner_id", req.user!.id).maybeSingle();
+    const { data: venue } = await supabase.from("venues").select("id").eq("id", venue_id).eq("owner_id", req.user!.id).or(NOT_DELETED).maybeSingle();
     if (!venue) return res.status(404).json({ error: "Venue not found." });
     patch.venue_id = venue_id;
   }
