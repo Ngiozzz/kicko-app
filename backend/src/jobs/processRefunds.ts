@@ -17,6 +17,10 @@ type RefundRow = {
   payer_id: string | null;
   payment_id: string | null;
   amount: number;
+  pct: number;
+  requested_by: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
   reason: string | null;
   status: string;
   provider_reference: string | null;
@@ -34,8 +38,15 @@ export function refundStartStatus(): "approved" | "completed" {
   return activePaymentProvider() === "paystack" ? "approved" : "completed";
 }
 
-/** The successful payment this refund goes back against — the one with enough left un-refunded. */
-async function matchPayment(refund: RefundRow): Promise<PaymentRow | null> {
+type RefundPart = { payment: PaymentRow; amount: number };
+
+/**
+ * Which payments this refund goes back against, and how much to each. Usually
+ * one payment covers it. Someone who paid a share and then a top-up is owed
+ * one amount bigger than either, and Paystack only refunds a payment up to
+ * its own size, so that is spread over both. Null if it can't be covered.
+ */
+async function matchPayments(refund: RefundRow): Promise<RefundPart[] | null> {
   let query = supabase.from("payments").select("id, payer_id, amount, provider, provider_reference, phone_number, purpose").eq("status", "success");
   if (refund.session_participant_id) query = query.eq("session_participant_id", refund.session_participant_id);
   else if (refund.booking_id) {
@@ -57,9 +68,17 @@ async function matchPayment(refund: RefundRow): Promise<PaymentRow | null> {
 
   const candidates = payments
     .map((p) => ({ p: p as PaymentRow, left: Number(p.amount) - (refundedFrom.get(p.id) ?? 0) }))
-    .filter((c) => c.left + 0.001 >= Number(refund.amount))
     .sort((a, b) => b.left - a.left);
-  return candidates[0]?.p ?? null;
+
+  const parts: RefundPart[] = [];
+  let toCover = Math.round(Number(refund.amount) * 100);
+  for (const { p, left } of candidates) {
+    const take = Math.min(toCover, Math.round(left * 100));
+    if (take <= 0) break;
+    parts.push({ payment: p, amount: take / 100 });
+    toCover -= take;
+  }
+  return toCover === 0 && parts.length ? parts : null;
 }
 
 async function failRefund(refund: RefundRow, reason: string) {
@@ -86,14 +105,17 @@ async function completeRefund(refundId: string) {
 async function sendOwed() {
   const { data: owed } = await supabase.from("refunds").select("*").eq("status", "approved").is("provider_reference", null).order("created_at").limit(50).returns<RefundRow[]>();
   for (const refund of owed ?? []) {
-    const payment = refund.payment_id
-      ? (await supabase.from("payments").select("id, payer_id, amount, provider, provider_reference, phone_number, purpose").eq("id", refund.payment_id).maybeSingle<PaymentRow>()).data
-      : await matchPayment(refund);
-    if (!payment) {
+    let parts: RefundPart[] | null;
+    if (refund.payment_id) {
+      const { data } = await supabase.from("payments").select("id, payer_id, amount, provider, provider_reference, phone_number, purpose").eq("id", refund.payment_id).maybeSingle<PaymentRow>();
+      parts = data && [{ payment: data, amount: Number(refund.amount) }];
+    } else parts = await matchPayments(refund);
+    if (!parts) {
       await failRefund(refund, "No M-Pesa payment found to send it back against.");
       continue;
     }
-    if (payment.provider !== "paystack" || !payment.provider_reference) {
+    const [{ payment, amount }, ...rest] = parts;
+    if (parts.some((p) => p.payment.provider !== "paystack" || !p.payment.provider_reference)) {
       await failRefund(refund, "That payment was made before real payments went live — refund it by hand.");
       continue;
     }
@@ -109,8 +131,38 @@ async function sendOwed() {
       .maybeSingle();
     if (!claimed) continue;
 
+    if (rest.length) {
+      // This row keeps the first part; the others get their own rows, sent on the next run.
+      const { error: splitError } = await supabase.from("refunds").insert(
+        rest.map((part) => ({
+          booking_id: refund.booking_id,
+          session_participant_id: refund.session_participant_id,
+          payment_id: part.payment.id,
+          payer_id: refund.payer_id ?? part.payment.payer_id,
+          amount: part.amount,
+          pct: refund.pct,
+          reason: refund.reason,
+          status: "approved",
+          requested_by: refund.requested_by,
+          resolved_by: refund.resolved_by,
+          resolved_at: refund.resolved_at,
+        }))
+      );
+      if (splitError) {
+        console.error("split refund failed:", refund.id, splitError);
+        await supabase.from("refunds").update({ status: "approved", payment_id: null, sent_at: null }).eq("id", refund.id).eq("status", "processing");
+        continue;
+      }
+      const { error: shrinkError } = await supabase.from("refunds").update({ amount }).eq("id", refund.id);
+      if (shrinkError) {
+        await failRefund(refund, `Only KES ${amount.toLocaleString()} of this is still to be sent by hand; the rest is going out on its own.`);
+        continue;
+      }
+      refund.amount = amount;
+    }
+
     try {
-      const sent = await createRefund({ transactionReference: payment.provider_reference, amountKes: Number(refund.amount), note: refund.reason ?? "Kicko refund" });
+      const sent = await createRefund({ transactionReference: payment.provider_reference!, amountKes: amount, note: refund.reason ?? "Kicko refund" });
       await supabase.from("refunds").update({ provider_reference: String(sent.id) }).eq("id", refund.id);
       if (sent.status === "processed") await completeRefund(refund.id);
       else if (sent.status === "failed") await failRefund(refund, sent.message || "Paystack refused the refund.");
@@ -164,13 +216,19 @@ export async function settleRefundFromWebhook(providerRefundId: string, outcome:
   else await failRefund(refund, message || "Paystack couldn't complete the refund.");
 }
 
+let running = false;
+
 export async function runProcessRefundsOnce() {
-  if (activePaymentProvider() !== "paystack") return;
+  // A slow run must not overlap the next one.
+  if (running || activePaymentProvider() !== "paystack") return;
+  running = true;
   try {
     await sendOwed();
     await settleInFlight();
   } catch (err) {
     console.error("runProcessRefundsOnce error:", err);
+  } finally {
+    running = false;
   }
 }
 

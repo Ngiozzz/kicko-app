@@ -83,9 +83,11 @@ export default function AdminSessionDetailPage() {
   const { session: s, participants, payments, refunds, bookings, payouts, teams, capacity, users } = d;
   const name = (uid: string | null | undefined) => (uid && users[uid]?.name) || 'someone';
   const byId = new Map(participants.map((p) => [p.id, p]));
-  const paidBy = (pid: string) => payments.filter((p) => p.session_participant_id === pid && p.status === 'success').reduce((a, p) => a + Number(p.amount), 0);
+  // 'cancelled' is money that came in too late and was sent back whole, so it counts as paid here to balance its refund.
+  const cameIn = (status: string) => status === 'success' || status === 'cancelled';
+  const paidBy = (pid: string) => payments.filter((p) => p.session_participant_id === pid && cameIn(p.status)).reduce((a, p) => a + Number(p.amount), 0);
   const refundedTo = (pid: string) => refunds.filter((r) => r.session_participant_id === pid && r.status !== 'denied').reduce((a, r) => a + Number(r.amount), 0);
-  const collected = payments.filter((p) => p.status === 'success').reduce((a, p) => a + Number(p.amount), 0);
+  const collected = payments.filter((p) => cameIn(p.status)).reduce((a, p) => a + Number(p.amount), 0);
   const refunded = refunds.filter((r) => r.status !== 'denied').reduce((a, r) => a + Number(r.amount), 0);
   const booking = bookings[0] ?? null;
   const payout = payouts[0] ?? null;
@@ -113,7 +115,7 @@ export default function AdminSessionDetailPage() {
   for (const p of participants) events.push({ at: p.joined_at, title: `${name(p.user_id)} joined ${isTeam ? 'the team' : `the ${p.side} side`}`, detail: [p.is_captain ? 'Captain' : null, p.status === 'removed' ? 'Later removed or left' : null].filter(Boolean).join(' · ') || null });
   for (const p of payments) {
     events.push({ at: p.initiated_at, title: `M-Pesa prompt to ${p.phone_number}`, detail: `${kes(p.amount)} ${PURPOSE[p.purpose] ?? p.purpose} for ${name(p.payer_id)}` });
-    if (p.status === 'success' && p.completed_at) events.push({ at: p.completed_at, title: `${name(p.payer_id)} paid ${kes(p.amount)}`, detail: p.mpesa_receipt ? `M-Pesa ${p.mpesa_receipt}` : p.provider_reference ? `Ref ${p.provider_reference}` : null, tone: 'good' });
+    if ((p.status === 'success' || p.status === 'cancelled') && p.completed_at) events.push({ at: p.completed_at, title: `${name(p.payer_id)} paid ${kes(p.amount)}${p.status === 'cancelled' ? ' too late, so it was sent back' : ''}`, detail: p.mpesa_receipt ? `M-Pesa ${p.mpesa_receipt}` : p.provider_reference ? `Ref ${p.provider_reference}` : null, tone: 'good' });
     if (p.status === 'failed' || p.status === 'cancelled') events.push({ at: p.completed_at ?? p.initiated_at, title: `Payment ${p.status} for ${name(p.payer_id)}`, detail: p.result_desc, tone: 'bad' });
   }
   for (const r of refunds) {
