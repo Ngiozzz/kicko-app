@@ -15,7 +15,12 @@ import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.j
 import { sideCapacity } from "../services/sideSize.service.js";
 
 const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status, players_per_side, place_id, lat, lng, directions_note";
-const SESSION_SELECT = `*, venue:venues(${VENUE_COLUMNS}), organizer:users(name), home_team:teams!match_sessions_home_team_id_fkey(id, name), away_team:teams!match_sessions_away_team_id_fkey(id, name)`;
+// Every match_sessions column except home_invite_token and away_invite_token.
+// These rows go straight to players, and whoever holds a token can join that
+// side, so only getSession hands them out, and only to a captain.
+export const SESSION_COLUMNS =
+  "id, venue_id, organizer_id, start_at, end_at, total_cost, phase, phase_deadline, decision_reason, roster_extension_minutes, resplit_active, is_open, format, kind, home_team_id, away_team_id, cancellation_reason, home_roster_completed_at, away_roster_completed_at, created_at, updated_at";
+const SESSION_SELECT = `${SESSION_COLUMNS}, venue:venues(${VENUE_COLUMNS}), organizer:users(name), home_team:teams!match_sessions_home_team_id_fkey(id, name), away_team:teams!match_sessions_away_team_id_fkey(id, name)`;
 // Two FKs into users once invited_by exists — must name the one we mean.
 const PARTICIPANT_SELECT = "*, user:users!session_participants_user_id_fkey(id, name, email, phone)";
 
@@ -54,7 +59,7 @@ function shapeParticipant(row: any) {
 }
 
 async function loadSession(id: string) {
-  const result = await supabase.from("match_sessions").select(SESSION_SELECT).eq("id", id).maybeSingle();
+  const result = await supabase.from("match_sessions").select(SESSION_SELECT).eq("id", id).maybeSingle<any>();
   if (result.error || !result.data) return result;
   return { ...result, data: await settleExpiredRoster(result.data) };
 }
@@ -74,10 +79,10 @@ async function settleExpiredRoster(session: any) {
     .eq("id", session.id)
     .eq("phase", "joining")
     .select(SESSION_SELECT)
-    .maybeSingle();
+    .maybeSingle<any>();
   if (paused) return paused;
   // Someone else moved it on first (the job, or another request) — use theirs.
-  const { data: fresh } = await supabase.from("match_sessions").select(SESSION_SELECT).eq("id", session.id).maybeSingle();
+  const { data: fresh } = await supabase.from("match_sessions").select(SESSION_SELECT).eq("id", session.id).maybeSingle<any>();
   return fresh ?? session;
 }
 
@@ -298,7 +303,7 @@ export async function repairSessionPayment(payment: { id: string; payer_id: stri
   }
   if (participant.status === "removed") return null;
 
-  const { data: session } = await supabase.from("match_sessions").select(SESSION_SELECT).eq("id", participant.session_id).maybeSingle();
+  const { data: session } = await supabase.from("match_sessions").select(SESSION_SELECT).eq("id", participant.session_id).maybeSingle<any>();
   if (!session || session.phase === "cancelled") return null;
   if (session.phase !== "funded") {
     const { funded } = await recomputeSessionFunding(participant.id);
@@ -481,7 +486,7 @@ async function recomputeSessionFunding(sessionParticipantId: string) {
       .eq("id", session.id)
       .eq("phase", session.phase)
       .select(SESSION_SELECT)
-      .single();
+      .single<any>();
     if (!error && updated) {
       if (!(await materializeSessionBooking(updated, amountPaid))) {
         const cancelled = await finalizeSessionCancellation(updated, SLOT_TAKEN, { fullRefund: true });
@@ -600,7 +605,7 @@ export async function startSession(opts: {
       format: format ?? null,
     })
     .select(SESSION_SELECT)
-    .single();
+    .single<any>();
   if (sessionError) return { status: 500, error: "Could not start a match session." };
 
   const { error: participantError } = await supabase.from("session_participants").insert({
@@ -729,6 +734,11 @@ export async function getSession(req: Request, res: Response) {
   const amountPaidSoFar = await getAmountPaidTotal(activeParticipantIds(participants ?? []));
   const activeOnSide = (side: Side) => (participants ?? []).filter((p) => p.side === side && p.status !== "declined" && p.status !== "removed").length;
 
+  const sharesHome = isHomeCaptain;
+  const sharesAway = session.kind !== "team" && ((isHomeCaptain && !awayClaimed) || isAwayCaptain);
+  const { data: links } =
+    sharesHome || sharesAway ? await supabase.from("match_sessions").select("home_invite_token, away_invite_token").eq("id", session.id).maybeSingle() : { data: null };
+
   res.status(200).json({
     session,
     caller_side: callerSide,
@@ -737,8 +747,8 @@ export async function getSession(req: Request, res: Response) {
     my_participant: callerParticipant ? shapeParticipant(callerParticipant) : null,
     home: canSeeHome ? homeRows.map(shapeParticipant) : { redacted: true, count: homeRows.filter((p) => p.status === "accepted").length },
     away: canSeeAway ? awayRows.map(shapeParticipant) : { redacted: true, count: awayRows.filter((p) => p.status === "accepted").length },
-    home_join_link: isHomeCaptain ? session.home_invite_token : null,
-    away_join_link: session.kind !== "team" && ((isHomeCaptain && !awayClaimed) || isAwayCaptain) ? session.away_invite_token : null,
+    home_join_link: sharesHome ? (links?.home_invite_token ?? null) : null,
+    away_join_link: sharesAway ? (links?.away_invite_token ?? null) : null,
     per_person_share: perPersonShare,
     total_target: totalTarget,
     amount_paid_so_far: amountPaidSoFar,
@@ -957,17 +967,20 @@ export async function completeRoster(req: Request, res: Response) {
 const INVITE_TOKEN = /^[0-9a-f]{12}$/;
 
 /**
- * Finds the session behind an invite link. The token goes into a filter
+ * Finds the session behind an invite link, and which side the link is for. The token goes into a filter
  * string, where a comma would start a new condition, so anything that isn't
  * exactly a token is treated as "no such link" and never reaches the database.
  */
-async function findSessionByInviteToken(token: string) {
-  if (!INVITE_TOKEN.test(token)) return { data: null, error: null };
-  return supabase
+async function findSessionByInviteToken(token: string): Promise<{ session: any; side: Side; error: unknown }> {
+  if (!INVITE_TOKEN.test(token)) return { session: null, side: "home", error: null };
+  const { data, error } = await supabase
     .from("match_sessions")
-    .select(SESSION_SELECT)
+    .select(`${SESSION_SELECT}, home_invite_token`)
     .or(`home_invite_token.eq.${token},away_invite_token.eq.${token}`)
-    .maybeSingle();
+    .maybeSingle<any>();
+  if (!data) return { session: null, side: "home", error };
+  const { home_invite_token, ...session } = data;
+  return { session, side: home_invite_token === token ? "home" : "away", error };
 }
 
 /** Public preview of an invite link — no identities, just enough to decide whether to join. */
@@ -975,11 +988,10 @@ export async function getJoinInfo(req: Request, res: Response) {
   const token = typeof req.query.token === "string" ? req.query.token : "";
   if (!token) return res.status(400).json({ error: "token is required." });
 
-  const { data: session, error } = await findSessionByInviteToken(token);
+  const { session, side, error } = await findSessionByInviteToken(token);
   if (error) return res.status(500).json({ error: "Could not look up that link." });
   if (!session) return res.status(404).json({ error: "This invite link isn't valid." });
 
-  const side: Side = session.home_invite_token === token ? "home" : "away";
   const { data: participants } = await getParticipants(session.id);
   const captain = findCaptain(participants ?? [], side);
   const headcount = (participants ?? []).filter((p) => p.side === side && p.status === "accepted").length;
@@ -1009,12 +1021,11 @@ export async function joinViaLink(req: Request, res: Response) {
   }
   if (typeof token !== "string" || !token) return res.status(400).json({ error: "token is required." });
 
-  const { data: session, error } = await findSessionByInviteToken(token);
+  const { session, side, error } = await findSessionByInviteToken(token);
   if (error) return res.status(500).json({ error: "Could not look up that link." });
   if (!session) return res.status(404).json({ error: "This invite link isn't valid." });
   if (session.phase !== "joining") return res.status(400).json({ error: "This session is no longer accepting new players." });
 
-  const side: Side = session.home_invite_token === token ? "home" : "away";
   const { data: participants } = await getParticipants(session.id);
   const captain = findCaptain(participants ?? [], side);
   const willBecomeCaptain = side === "away" && !captain;
@@ -1242,7 +1253,7 @@ export async function resplitSession(req: Request, res: Response) {
     .eq("id", session.id)
     .eq("resplit_active", false)
     .select(SESSION_SELECT)
-    .single();
+    .single<any>();
   if (updateError || !updated) return res.status(409).json({ error: "Could not resplit — try again." });
 
   const settings = await getPlatformSettings();
@@ -1329,7 +1340,7 @@ export async function extendRoster(req: Request, res: Response) {
     .eq("phase", "awaiting_decision")
     .eq("roster_extension_minutes", used)
     .select(SESSION_SELECT)
-    .single();
+    .single<any>();
   if (updateError || !updated) return res.status(409).json({ error: "Could not add more time. Try again." });
   res.status(200).json({ session: updated });
 }
@@ -1351,7 +1362,7 @@ export async function proceedToPayment(req: Request, res: Response) {
     .eq("id", session.id)
     .eq("phase", "awaiting_decision")
     .select(SESSION_SELECT)
-    .single();
+    .single<any>();
   if (updateError || !updated) return res.status(409).json({ error: "Could not move on to payment. Try again." });
   void announcePaying(updated.id);
   res.status(200).json({ session: updated });

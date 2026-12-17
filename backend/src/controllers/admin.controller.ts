@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
+import { SESSION_COLUMNS } from "./sessions.controller.js";
 import { NOT_DELETED, removeVenue } from "../services/removeVenue.service.js";
 import { getLogs, type LogLevel } from "../services/logs.service.js";
 import { notify } from "../services/notifications.service.js";
@@ -750,7 +751,7 @@ export async function getAdminTransaction(req: Request, res: Response) {
     supabase.from("payments").select("*").eq("booking_id", booking.id).order("initiated_at", { ascending: true }),
     supabase.from("refunds").select("*").eq("booking_id", booking.id).order("created_at", { ascending: true }),
     supabase.from("booking_participants").select("*").eq("booking_id", booking.id).order("created_at", { ascending: true }),
-    sessionId ? supabase.from("match_sessions").select("*").eq("id", sessionId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    sessionId ? supabase.from("match_sessions").select(SESSION_COLUMNS).eq("id", sessionId).maybeSingle<any>() : Promise.resolve({ data: null, error: null }),
     sessionId ? supabase.from("session_participants").select("*").eq("session_id", sessionId).order("joined_at", { ascending: true }) : Promise.resolve({ data: [], error: null }),
   ]);
 
@@ -803,7 +804,7 @@ export async function getAdminTransaction(req: Request, res: Response) {
 export async function getAdminSession(req: Request, res: Response) {
   if (!requireAdmin(req, res)) return;
 
-  const { data: session, error } = await supabase.from("match_sessions").select("*, venue:venues(id, name, location, sport, owner_id, players_per_side)").eq("id", req.params.id).maybeSingle();
+  const { data: session, error } = await supabase.from("match_sessions").select(`${SESSION_COLUMNS}, venue:venues(id, name, location, sport, owner_id, players_per_side)`).eq("id", req.params.id).maybeSingle<any>();
   if (error) return res.status(500).json({ error: "Could not load this session." });
   if (!session) return res.status(404).json({ error: "Session not found." });
 

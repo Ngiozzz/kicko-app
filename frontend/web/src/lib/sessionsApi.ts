@@ -35,8 +35,6 @@ export type MatchSession = {
   home_team?: { id: string; name: string } | null;
   away_team?: { id: string; name: string } | null;
   cancellation_reason: string | null;
-  home_invite_token: string;
-  away_invite_token: string;
   home_roster_completed_at: string | null;
   away_roster_completed_at: string | null;
   created_at: string;

@@ -827,7 +827,7 @@ export default function MatchSessionDetail() {
         {home_join_link && <InviteLink label={isTeamGame ? 'Invite link' : `${sportContent.sideNames.home} link`} token={home_join_link} share={shareText(home_join_link)} />}
         {away_join_link && (
           <InviteLink
-            label={away_join_link === session.away_invite_token && detail.caller_side === 'away' ? 'Your team link' : `${sportContent.sideNames.away} captain link`}
+            label={detail.caller_side === 'away' ? 'Your team link' : `${sportContent.sideNames.away} captain link`}
             token={away_join_link}
             share={shareText(away_join_link)}
           />
