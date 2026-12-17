@@ -158,11 +158,19 @@ export async function setUserSuspended(req: Request, res: Response) {
     return res.status(400).json({ error: "You can't suspend your own account." });
   }
 
+  const { data: target, error: targetError } = await supabase.from("users").select("role, suspended, admin_approved_at").eq("id", req.params.id).maybeSingle();
+  if (targetError) return res.status(500).json({ error: "Could not load this user." });
+  if (!target) return res.status(404).json({ error: "User not found." });
+  // Otherwise one admin could lock out every CEO, or undo a CEO's decision
+  // about another. A CEO can't suspend themselves, so one always stays active.
+  if (target.role === "ceo" && req.user!.role !== "ceo") {
+    return res.status(403).json({ error: "Only a CEO can suspend or unsuspend another CEO." });
+  }
+
   if (suspended) {
-    const { data: target } = await supabase.from("users").select("role, suspended, admin_approved_at").eq("id", req.params.id).maybeSingle();
     // Only a target that actually counts toward countActiveAdmins() can be
     // "the last one" — a still-pending admin was never part of that floor.
-    const targetCounts = target && (target.role === "ceo" || (target.role === "admin" && target.admin_approved_at));
+    const targetCounts = target.role === "ceo" || (target.role === "admin" && target.admin_approved_at);
     if (targetCounts && !target.suspended && (await countActiveAdmins()) <= 1) {
       return res.status(400).json({ error: "You can't suspend the last remaining admin." });
     }

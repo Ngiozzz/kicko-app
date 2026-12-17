@@ -78,6 +78,8 @@ export default function AdminUserProfile() {
   const isSelf = user.id === self?.id;
   const pending = isPendingAdmin(user);
   const canApprove = self?.role === 'ceo' && pending;
+  // Only a CEO can suspend another CEO (the server checks this too).
+  const canManage = !isSelf && (user.role !== 'ceo' || self?.role === 'ceo');
   const canDelete = user.role === 'admin' && !isSelf;
   const tone = ROLE_STYLE[user.role];
   // Managers sign in with a placeholder address; don't show or mail it.
@@ -278,7 +280,7 @@ export default function AdminUserProfile() {
       )}
 
       {/* Actions */}
-      {!isSelf && (
+      {canManage && (
         <View style={styles.section}>
           <Text style={styles.secTitle}>Manage</Text>
           {error && panel === null && <Text style={styles.error}>{error}</Text>}
