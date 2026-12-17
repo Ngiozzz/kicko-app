@@ -214,7 +214,9 @@ export default function BookingDetail() {
   const isSplit = booking.booking_type === 'split';
   const isUpcoming = new Date(booking.start_at).getTime() > Date.now();
   const isLive = booking.status === 'confirmed' || booking.status === 'pending_payment';
-  const canCancel = isLive && (!isSplit || isOrganizer);
+  // A group game is managed on its own page; the server refuses to cancel it here.
+  const groupGameId = booking.session_id;
+  const canCancel = isLive && !groupGameId && (!isSplit || isOrganizer);
   const iCanRespond = isSplit && myParticipant?.status === 'invited';
   const iCanPayShare = isSplit && booking.status === 'pending_payment' && myParticipant?.status === 'accepted' && !myParticipant.paid;
   const showMatchCode = booking.payment_status === 'paid' && booking.status !== 'cancelled';
@@ -393,6 +395,10 @@ export default function BookingDetail() {
       <Pressable style={[styles.btn, styles.btnOutline]} onPress={() => router.push(`/player/explore/${booking.venue.id}` as any)}>
         <Text style={styles.btnOutlineText}>Book {booking.venue.name} again</Text>
       </Pressable>
+
+      {groupGameId && (
+        <LinkButton onPress={() => router.push(`/player/sessions/${groupGameId}` as any)} label="Go to the group game" style={{ alignSelf: 'center', marginTop: 14 }} />
+      )}
 
       {canCancel &&
         (!confirmingCancel ? (

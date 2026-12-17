@@ -528,6 +528,13 @@ export async function cancelMyBooking(req: Request, res: Response) {
     return res.status(400).json({ error: LOCKED_GAME_ERROR });
   }
 
+  // A group game's booking only exists because everyone paid their share, and
+  // that money is recorded per player on the session. Cancelling it here would
+  // free the pitch while the game still looked paid, with nobody refunded.
+  if (booking.booking_type === "session" || booking.session_id) {
+    return res.status(400).json({ error: "Everyone in this group game has paid, so it can't be cancelled like an ordinary booking. If it can't go ahead, contact support." });
+  }
+
   // Split bookings don't have a single payer to refund — a fixed 2/4-person
   // group either all pays or the whole thing falls through, so cancelling
   // means refunding whoever (if anyone) already paid their own share.
