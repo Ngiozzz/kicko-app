@@ -12,6 +12,7 @@ import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
+import { rosterUser } from "../services/rosterUser.service.js";
 import { attachVenueCheckIns } from "./checkin.controller.js";
 
 const EXCLUSION_VIOLATION = "23P01";
@@ -37,7 +38,7 @@ async function getBookingParticipants(bookingId: string) {
   return supabase.from("booking_participants").select(BOOKING_PARTICIPANT_SELECT).eq("booking_id", bookingId);
 }
 
-function shapeParticipant(row: any) {
+function shapeParticipant(row: any, viewerId: string) {
   return {
     id: row.id,
     booking_id: row.booking_id,
@@ -46,7 +47,7 @@ function shapeParticipant(row: any) {
     share_amount: row.share_amount,
     paid: row.paid,
     paid_amount: row.paid_amount,
-    user: row.user,
+    user: rosterUser(row, viewerId),
   };
 }
 
@@ -496,7 +497,7 @@ export async function createSplitBooking(req: Request, res: Response) {
   }
 
   const { data: participants } = await getBookingParticipants(booking.id);
-  res.status(201).json({ booking, participants: (participants ?? []).map(shapeParticipant) });
+  res.status(201).json({ booking, participants: (participants ?? []).map((p) => shapeParticipant(p, req.user!.id)) });
 }
 
 /** Lists the caller's own bookings, most recent first — both bookings they made and split bookings they're a named participant in. */
@@ -549,7 +550,7 @@ export async function getMyBooking(req: Request, res: Response) {
   if (booking.booking_type !== "split") return res.status(200).json({ booking, my_payments });
 
   const { data: participants } = await getBookingParticipants(booking.id);
-  const shaped = (participants ?? []).map(shapeParticipant);
+  const shaped = (participants ?? []).map((p) => shapeParticipant(p, req.user!.id));
   const myParticipant = shaped.find((p) => p.user?.id === req.user!.id) ?? null;
   res.status(200).json({
     booking,
@@ -588,7 +589,7 @@ export async function claimOpenBookingSlot(req: Request, res: Response) {
     .single();
   if (claimError || !claimed) return res.status(409).json({ error: "That spot was just taken. Try another open game." });
 
-  res.status(201).json({ booking, participant: shapeParticipant(claimed) });
+  res.status(201).json({ booking, participant: shapeParticipant(claimed, req.user!.id) });
 }
 
 /**
@@ -751,7 +752,7 @@ export async function respondToSplitBookingInvite(req: Request, res: Response) {
   await supabase.from("booking_participants").update({ status: accept ? "accepted" : "declined", responded_at: new Date().toISOString() }).eq("id", participant.id);
 
   if (!accept) {
-    const updated = await finalizeSplitBookingCancellation(booking, `${req.user!.name} declined the invite`);
+    const updated = await finalizeSplitBookingCancellation(booking, "An invited player declined");
     if (!updated) return res.status(409).json({ error: "This booking just changed. Refresh and try again." });
     return res.status(200).json({ booking: updated });
   }

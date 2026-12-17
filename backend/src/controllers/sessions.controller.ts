@@ -12,6 +12,7 @@ import { initiateStkPush, StkPushError, type StkPushResult } from "../services/s
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { notify } from "../services/notifications.service.js";
 import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
+import { rosterUser } from "../services/rosterUser.service.js";
 import { sideCapacity } from "../services/sideSize.service.js";
 
 const VENUE_COLUMNS = "id, name, location, sport, photos, price_peak, price_off_peak, owner_id, status, players_per_side, place_id, lat, lng, directions_note";
@@ -42,7 +43,7 @@ function computeParticipantRefund(session: { start_at: string; created_at: strin
   return computeFeeInclusiveRefund(paidAmount, isWalkIn(session), hoursToKickoff(session), settings);
 }
 
-function shapeParticipant(row: any) {
+function shapeParticipant(row: any, viewerId: string | undefined, knownIds?: Set<string>) {
   return {
     id: row.id,
     session_id: row.session_id,
@@ -54,7 +55,7 @@ function shapeParticipant(row: any) {
     joined_at: row.joined_at,
     display_name: row.display_name,
     is_unclaimed: row.user_id === null,
-    user: row.user_id ? row.user : null,
+    user: row.user_id ? rosterUser(row, viewerId, knownIds) : null,
   };
 }
 
@@ -729,6 +730,18 @@ export async function getSession(req: Request, res: Response) {
   const homeRows = sideRows("home");
   const awayRows = sideRows("away");
 
+  // People a side invited with "Use team X" are already that team's members.
+  const teamIds = [session.home_team_id, session.away_team_id].filter(Boolean) as string[];
+  const { data: teammates } =
+    teamIds.length && [...homeRows, ...awayRows].some((p) => p.status === "invited")
+      ? await supabase.from("team_members").select("user_id, team_id").in("team_id", teamIds).eq("status", "accepted")
+      : { data: [] };
+  const shapeSide = (side: Side, rows: any[]) => {
+    const teamId = side === "home" ? session.home_team_id : session.away_team_id;
+    const known = new Set((teammates ?? []).filter((m) => m.team_id === teamId).map((m) => m.user_id as string));
+    return rows.map((p) => shapeParticipant(p, callerId, known));
+  };
+
   const settings = await getPlatformSettings();
   const { totalTarget, perPersonShare } = getCurrentTarget(session, participants ?? [], settings);
   const amountPaidSoFar = await getAmountPaidTotal(activeParticipantIds(participants ?? []));
@@ -744,9 +757,9 @@ export async function getSession(req: Request, res: Response) {
     caller_side: callerSide,
     is_organizer: isOrganizer,
     is_captain: isHomeCaptain || isAwayCaptain,
-    my_participant: callerParticipant ? shapeParticipant(callerParticipant) : null,
-    home: canSeeHome ? homeRows.map(shapeParticipant) : { redacted: true, count: homeRows.filter((p) => p.status === "accepted").length },
-    away: canSeeAway ? awayRows.map(shapeParticipant) : { redacted: true, count: awayRows.filter((p) => p.status === "accepted").length },
+    my_participant: callerParticipant ? shapeParticipant(callerParticipant, req.user?.id) : null,
+    home: canSeeHome ? shapeSide("home", homeRows) : { redacted: true, count: homeRows.filter((p) => p.status === "accepted").length },
+    away: canSeeAway ? shapeSide("away", awayRows) : { redacted: true, count: awayRows.filter((p) => p.status === "accepted").length },
     home_join_link: sharesHome ? (links?.home_invite_token ?? null) : null,
     away_join_link: sharesAway ? (links?.away_invite_token ?? null) : null,
     per_person_share: perPersonShare,
@@ -790,7 +803,7 @@ export async function joinOpenSession(req: Request, res: Response) {
     .single();
   if (insertError) return res.status(500).json({ error: "Could not join this session." });
 
-  res.status(201).json({ session, participant: shapeParticipant(participant) });
+  res.status(201).json({ session, participant: shapeParticipant(participant, req.user?.id) });
 }
 
 /**
@@ -886,7 +899,7 @@ export async function inviteParticipant(req: Request, res: Response) {
     telegram: sessionInvite({ sessionId: session.id, title: `${req.user!.name} invited you to a game`, venueName: session.venue?.name ?? "Kicko", startAt: session.start_at }),
   });
 
-  res.status(201).json({ participant: shapeParticipant(participant) });
+  res.status(201).json({ participant: shapeParticipant(participant, req.user?.id) });
 }
 
 /** Caller accepts/declines their own pending invite. */
@@ -1041,7 +1054,7 @@ export async function joinViaLink(req: Request, res: Response) {
   if (req.user) {
     const existing = (participants ?? []).find((p) => p.user_id === req.user!.id);
     if (existing && existing.status !== "declined" && existing.status !== "removed") {
-      return res.status(200).json({ session, participant: shapeParticipant(existing) });
+      return res.status(200).json({ session, participant: shapeParticipant(existing, req.user?.id) });
     }
     const { data: participant, error: insertError } = await supabase
       .from("session_participants")
@@ -1052,7 +1065,7 @@ export async function joinViaLink(req: Request, res: Response) {
       .select(PARTICIPANT_SELECT)
       .single();
     if (insertError) return res.status(500).json({ error: "Could not join this session." });
-    return res.status(201).json({ session, participant: shapeParticipant(participant) });
+    return res.status(201).json({ session, participant: shapeParticipant(participant, req.user?.id) });
   }
 
   if (typeof display_name !== "string" || !display_name.trim()) {
@@ -1075,7 +1088,7 @@ export async function joinViaLink(req: Request, res: Response) {
     .single();
   if (insertError) return res.status(500).json({ error: "Could not join this session." });
 
-  res.status(201).json({ session, participant: shapeParticipant(participant), claim_token: claimToken });
+  res.status(201).json({ session, participant: shapeParticipant(participant, undefined), claim_token: claimToken });
 }
 
 /** Attaches the caller's real identity to an anonymous placeholder row after they log in. */
@@ -1101,7 +1114,7 @@ export async function claimParticipant(req: Request, res: Response) {
     .single();
   if (updateError) return res.status(500).json({ error: "Could not claim your spot." });
 
-  res.status(200).json({ participant: shapeParticipant(updated) });
+  res.status(200).json({ participant: shapeParticipant(updated, req.user?.id) });
 }
 
 /** What the caller owes right now during awaiting_decision — a resplit top-up (already-paid participants) or the full remainder (organizer only). */

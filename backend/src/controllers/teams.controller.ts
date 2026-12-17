@@ -4,6 +4,7 @@ import { supabase } from "../config/supabase.js";
 import { notify } from "../services/notifications.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
+import { rosterUser } from "../services/rosterUser.service.js";
 import { kenyaWhen, startSession } from "./sessions.controller.js";
 
 // The most teams one player can be on at once (accepted memberships).
@@ -19,7 +20,7 @@ const TEAM_SELECT = "*";
 // same disambiguation session_participants/booking_participants need.
 const TEAM_MEMBER_SELECT = "*, user:users!team_members_user_id_fkey(id, name, email, phone)";
 
-function shapeMember(row: any) {
+function shapeMember(row: any, viewerId: string) {
   return {
     id: row.id,
     team_id: row.team_id,
@@ -27,7 +28,7 @@ function shapeMember(row: any) {
     status: row.status,
     can_organize: row.role === "captain" || Boolean(row.can_organize),
     joined_at: row.joined_at,
-    user: row.user,
+    user: rosterUser(row, viewerId),
   };
 }
 
@@ -118,8 +119,8 @@ export async function getTeam(req: Request, res: Response) {
   const { invite_token, ...publicTeam } = team;
   res.status(200).json({
     team: publicTeam,
-    members: (members ?? []).filter((m) => m.status !== "removed" && m.status !== "declined").map(shapeMember),
-    my_membership: shapeMember(myMembership),
+    members: (members ?? []).filter((m) => m.status !== "removed" && m.status !== "declined").map((m) => shapeMember(m, req.user!.id)),
+    my_membership: shapeMember(myMembership, req.user!.id),
     is_captain: isCaptain,
     can_organize: canOrganize,
     // Any accepted member can pass the link on; it only ever adds people.
@@ -198,7 +199,7 @@ export async function inviteTeamMember(req: Request, res: Response) {
     });
   }
 
-  res.status(201).json({ member: shapeMember(member) });
+  res.status(201).json({ member: shapeMember(member, req.user!.id) });
 }
 
 /** Caller accepts/declines their own pending invite. */
@@ -227,7 +228,7 @@ export async function respondToTeamInvite(req: Request, res: Response) {
     .single();
   if (updateError) return res.status(500).json({ error: "Could not update your invite." });
 
-  res.status(200).json({ member: shapeMember(updated) });
+  res.status(200).json({ member: shapeMember(updated, req.user!.id) });
 }
 
 /** Captain removes anyone else; any member removes themself (leaves). The captain can't be removed or leave: they hand over captaincy first (makeCaptain) or delete the team. */
@@ -351,7 +352,7 @@ export async function setMemberCanOrganize(req: Request, res: Response) {
   if (can_organize) {
     await notify({ userId: target.user_id, type: "team_invite", title: `You can now set up games for ${team.name}`, body: `${req.user!.name} made you an organiser`, link: `/player/teams/${team.id}` });
   }
-  res.status(200).json({ member: shapeMember(updated) });
+  res.status(200).json({ member: shapeMember(updated, req.user!.id) });
 }
 
 /** Captain hands the captaincy to another member, so they can then leave. */

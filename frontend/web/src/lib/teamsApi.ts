@@ -89,7 +89,8 @@ export type TeamMember = {
   // Can set up games for the team. Always true for the captain.
   can_organize: boolean;
   joined_at: string;
-  user: { id: string; name: string; email: string; phone: string | null };
+  // Until they accept, name is a stand-in like "Player ending 678".
+  user: { id: string; name: string };
 };
 
 export type TeamDetail = {

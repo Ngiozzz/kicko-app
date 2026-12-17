@@ -55,7 +55,8 @@ export type BookingParticipant = {
   share_amount: number;
   paid: boolean;
   paid_amount: number;
-  user: { id: string; name: string; email: string; phone: string | null } | null;
+  // Until they accept, name is a stand-in like "Player ending 678".
+  user: { id: string; name: string } | null;
 };
 
 // The lightweight shape bookingsApi.open() returns for browsing.

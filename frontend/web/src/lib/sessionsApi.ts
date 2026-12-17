@@ -57,7 +57,8 @@ export type SessionParticipant = {
   joined_at: string;
   display_name: string | null;
   is_unclaimed: boolean;
-  user: { id: string; name: string; email: string; phone: string | null } | null;
+  // Until they accept, name is a stand-in like "Player ending 678".
+  user: { id: string; name: string } | null;
 };
 
 type RosterSide = SessionParticipant[] | { redacted: true; count: number };
