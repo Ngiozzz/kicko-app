@@ -1,4 +1,5 @@
 import { returnPayment } from "../services/returnPayment.service.js";
+import { ensurePayout } from "../services/ensurePayout.service.js";
 import type { Request, Response } from "express";
 import { hasTelegram } from "../services/telegram.service.js";
 import { splitInvite } from "../services/telegramMessages.js";
@@ -54,8 +55,9 @@ async function loadAccessibleBooking(bookingId: string, userId: string) {
   return { booking: null, error: null };
 }
 
-/** Refunds every split-booking participant who's paid something — a single failure is logged, not fatal to the rest. Mirrors sessions.controller.ts's refundAllPaidParticipants. */
-async function refundAllPaidBookingParticipants(booking: { id: string; start_at: string; created_at: string; is_walk_in: boolean }, reason: string, settings: PlatformSettings) {
+/** Refunds every split-booking participant who's paid something — a single failure is logged, not fatal to the rest. `onlyMissing` skips anyone who already has a refund. Returns how many it added. Mirrors sessions.controller.ts's refundAllPaidParticipants. */
+async function refundAllPaidBookingParticipants(booking: { id: string; start_at: string; created_at: string; is_walk_in: boolean }, reason: string, settings: PlatformSettings, onlyMissing = false): Promise<number> {
+  let added = 0;
   const { data: participants } = await getBookingParticipants(booking.id);
   for (const participant of participants ?? []) {
     if (!participant.paid || participant.paid_amount <= 0) continue;
@@ -65,6 +67,10 @@ async function refundAllPaidBookingParticipants(booking: { id: string; start_at:
     if (participant.user?.id) {
       const { data: kept, error: keptError } = await supabase.from("payments").select("id").eq("booking_id", booking.id).eq("payer_id", participant.user.id).eq("status", "success").limit(1);
       if (!keptError && !kept?.length) continue;
+    }
+    if (onlyMissing) {
+      const { data: earlier, error: earlierError } = await supabase.from("refunds").select("id").eq("booking_id", booking.id).eq("payer_id", participant.user?.id ?? "").limit(1);
+      if (earlierError || earlier?.length) continue;
     }
     const { error } = await supabase.from("refunds").insert({
       booking_id: booking.id,
@@ -76,7 +82,44 @@ async function refundAllPaidBookingParticipants(booking: { id: string; start_at:
       resolved_at: new Date().toISOString(),
     });
     if (error) console.error(`refundAllPaidBookingParticipants: failed for participant ${participant.id}`, error);
+    else added++;
   }
+  return added;
+}
+
+/** Adds refunds a cancelled booking still owes because the server stopped partway through cancelling it. */
+export async function repairBookingCancellation(booking: any): Promise<string | null> {
+  if (booking.booking_type === "split") {
+    const added = await refundAllPaidBookingParticipants(booking, "Booking cancelled", await getPlatformSettings(), true);
+    return added ? `added ${added} missing refund(s)` : null;
+  }
+  if (booking.booking_type !== "individual" || !(Number(booking.refund_amount) > 0)) return null;
+  const { data: refunds, error } = await supabase.from("refunds").select("id").eq("booking_id", booking.id).limit(1);
+  if (error || refunds?.length) return null;
+  const { error: insertError } = await supabase.from("refunds").insert({
+    booking_id: booking.id,
+    amount: booking.refund_amount,
+    pct: booking.refund_pct ?? 100,
+    reason: "Player cancellation",
+    payer_id: booking.player_id,
+    status: refundStartStatus(),
+    resolved_at: new Date().toISOString(),
+  });
+  return insertError ? null : "added the missing refund";
+}
+
+/** The split booking half of payments.controller.ts#repairPayment. */
+export async function repairSplitPayment(payment: { id: string; payer_id: string; amount: number; booking_id: string }): Promise<string | null> {
+  const { data: participant } = await supabase.from("booking_participants").select("paid").eq("booking_id", payment.booking_id).eq("user_id", payment.payer_id).maybeSingle();
+  if (!participant) return null;
+  if (!participant.paid) {
+    const { wasReturned } = await applySplitPayment(payment);
+    return wasReturned ? "returned the money" : "counted the player's share";
+  }
+  const { booking, funded } = await recomputeSplitBookingFunding(payment.booking_id);
+  if (!booking || !funded) return null;
+  const added = await ensurePayout({ booking_id: booking.id, venue_id: booking.venue_id, owner_id: booking.venue.owner_id, amount: booking.subtotal });
+  return added ? "added the missing payout" : null;
 }
 
 /** Shared by the organizer's own cancel action, a declined invite, and the auto-expiry job. Claims the cancellation first so it can't cross with a last payment; returns null if the booking had moved on. */

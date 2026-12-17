@@ -2,8 +2,10 @@ import type { Request, Response } from "express";
 import { kes } from "../services/telegramMessages.js";
 import { sendTelegramRich, tgEscape } from "../services/telegram.service.js";
 import { supabase } from "../config/supabase.js";
-import { applySessionPayment } from "./sessions.controller.js";
-import { applySplitPayment } from "./bookings.controller.js";
+import { applySessionPayment, repairSessionPayment } from "./sessions.controller.js";
+import { applySplitPayment, repairSplitPayment } from "./bookings.controller.js";
+import { warnAdmins } from "../services/adminAlerts.service.js";
+import { ensurePayout } from "../services/ensurePayout.service.js";
 import { returnPayment, returnedMessage } from "../services/returnPayment.service.js";
 import { confirmTournamentEntry } from "./tournaments.controller.js";
 import { notify } from "../services/notifications.service.js";
@@ -13,7 +15,7 @@ import { saveVerifiedPhone } from "../services/phone.service.js";
 import { activePaymentProvider } from "../services/stk.service.js";
 import { finalizePayout } from "../jobs/resolvePayouts.js";
 import { settleRefundFromWebhook } from "../jobs/processRefunds.js";
-import { isValidWebhookSignature, toSubunits, verifyTransaction, type PaystackTransaction } from "../services/paystack.service.js";
+import { isValidWebhookSignature, PaystackError, toSubunits, verifyTransaction, type PaystackTransaction } from "../services/paystack.service.js";
 
 type Payment = Record<string, any>;
 type SettleResult = { status: number; body: unknown };
@@ -24,6 +26,10 @@ const result = (status: number, body: unknown): SettleResult => ({ status, body 
 // payer acts, so it only counts as failed once the prompt is clearly dead.
 const STILL_WAITING = new Set(["pending", "ongoing", "processing", "pay_offline", "send_otp"]);
 const ABANDON_AFTER_MS = 5 * 60 * 1000;
+// M-Pesa prompts expire within minutes, so one still "waiting" after this
+// long is dead, and its slot goes back on sale. If the money does arrive
+// later, settlePayment still handles it.
+const GIVE_UP_AFTER_MS = 30 * 60 * 1000;
 
 /**
  * Flips a pending payment to success exactly once, then confirms whatever
@@ -102,6 +108,9 @@ async function settledBody(payment: Payment): Promise<SettleResult> {
   if (fresh?.status === "cancelled") return returned(payment);
   if (payment.purpose === "booking" || payment.purpose === "split_share") {
     const { data: booking } = await supabase.from("bookings").select("*, venue:venues(id, name, owner_id, price_peak)").eq("id", payment.booking_id).maybeSingle();
+    // Paid, but the booking isn't confirmed yet: another request is finishing
+    // it now, or jobs/reconcilePayments.ts will. Keep the screen waiting.
+    if (payment.purpose === "booking" && booking?.status === "pending_payment") return result(202, { pending: true });
     return result(200, payment.purpose === "booking" ? { booking } : { booking, funded: booking?.status === "confirmed" });
   }
   if (payment.purpose === "venue_photo_assist") {
@@ -238,6 +247,67 @@ async function confirmPurpose(payment: Payment): Promise<SettleResult> {
   return { status: 200, body: { payment: { ...payment, status: "success" } } };
 }
 
+/**
+ * Asks Paystack how a pending payment went and acts on the answer: settles
+ * it, fails it, or answers 202 while the payer may still enter their PIN.
+ */
+export async function checkWithPaystack(payment: Payment): Promise<SettleResult> {
+  const age = Date.now() - new Date(payment.initiated_at).getTime();
+  let tx: PaystackTransaction;
+  try {
+    tx = await verifyTransaction(payment.provider_reference);
+  } catch (err) {
+    // Paystack never got this charge, so there's nothing to wait for.
+    if (age > GIVE_UP_AFTER_MS && err instanceof PaystackError && /not found/i.test(err.message)) {
+      await markFailed(payment);
+      return result(400, { error: "The M-Pesa payment wasn't completed. Try again." });
+    }
+    // Not visible on Paystack's side yet, or Paystack is slow — keep waiting.
+    return result(202, { pending: true });
+  }
+
+  if (tx.status === "success") {
+    if (!amountMatches(payment, tx)) {
+      console.error(`Paystack amount mismatch on payment ${payment.id}: expected ${toSubunits(payment.amount)} KES, got ${tx.amount} ${tx.currency}`);
+      return result(400, { error: "This payment didn't match the amount due. Contact support." });
+    }
+    return withReceipt(payment.id, await settlePayment(payment, tx, await receiptFor(tx)));
+  }
+
+  const waiting = STILL_WAITING.has(tx.status) ? age <= GIVE_UP_AFTER_MS : tx.status === "abandoned" && age <= ABANDON_AFTER_MS;
+  if (waiting) return result(202, { pending: true });
+
+  await markFailed(payment, tx);
+  return result(400, { error: tx.gateway_response || "The M-Pesa payment wasn't completed. Try again." });
+}
+
+/**
+ * Finishes a payment that was recorded as received but whose booking, share
+ * or payout was never completed, because the server stopped or the database
+ * failed in between. Does nothing when everything is in order. Returns what
+ * it fixed, if anything.
+ */
+export async function repairPayment(payment: Payment): Promise<string | null> {
+  if (payment.purpose === "booking") {
+    const { data: booking } = await supabase.from("bookings").select("id, status, payment_status, subtotal, venue_id, venue:venues(owner_id)").eq("id", payment.booking_id).maybeSingle<any>();
+    if (!booking) return null;
+    // "unpaid" tells this apart from a paid booking its player later cancelled.
+    if (booking.status === "pending_payment" || (booking.status === "cancelled" && booking.payment_status === "unpaid")) {
+      const r = await confirmPurpose(payment);
+      if (r.status === 500) {
+        await warnAdmins("A paid booking isn't confirmed", `KES ${Number(payment.amount).toLocaleString()} came in for booking ${booking.id}, but it can't be confirmed. Kicko keeps trying.`);
+        return null;
+      }
+      return r.status === 409 ? "returned the money" : "confirmed the booking";
+    }
+    if (booking.status === "confirmed" && (await ensurePayout({ booking_id: booking.id, venue_id: booking.venue_id, owner_id: booking.venue.owner_id, amount: booking.subtotal }))) return "added the missing payout";
+    return null;
+  }
+  if (payment.purpose === "split_share") return repairSplitPayment(payment as any);
+  if (payment.session_participant_id) return repairSessionPayment(payment as any);
+  return null;
+}
+
 async function markFailed(payment: Payment, raw?: unknown) {
   const { data: flipped } = await supabase
     .from("payments")
@@ -291,30 +361,8 @@ export async function confirmPayment(req: Request, res: Response) {
   if (payment.status !== "pending") return res.status(400).json({ error: `Payment ${payment.status}. Start it again to retry.` });
 
   if (payment.provider === "paystack") {
-    let tx: PaystackTransaction;
-    try {
-      tx = await verifyTransaction(payment.provider_reference);
-    } catch {
-      // Not visible on Paystack's side yet, or Paystack is slow — keep waiting.
-      return res.status(202).json({ pending: true });
-    }
-
-    if (tx.status === "success") {
-      if (!amountMatches(payment, tx)) {
-        console.error(`Paystack amount mismatch on payment ${payment.id}: expected ${toSubunits(payment.amount)} KES, got ${tx.amount} ${tx.currency}`);
-        return res.status(400).json({ error: "This payment didn't match the amount due. Contact support." });
-      }
-      const r = await withReceipt(payment.id, await settlePayment(payment, tx, await receiptFor(tx)));
-      return res.status(r.status).json(r.body);
-    }
-
-    const stale = Date.now() - new Date(payment.initiated_at).getTime() > ABANDON_AFTER_MS;
-    if (STILL_WAITING.has(tx.status) || (tx.status === "abandoned" && !stale)) {
-      return res.status(202).json({ pending: true });
-    }
-
-    await markFailed(payment, tx);
-    return res.status(400).json({ error: tx.gateway_response || "The M-Pesa payment wasn't completed. Try again." });
+    const r = await checkWithPaystack(payment);
+    return res.status(r.status).json(r.body);
   }
 
   if (activePaymentProvider() === "paystack") {

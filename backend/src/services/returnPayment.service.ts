@@ -47,3 +47,13 @@ export async function returnPayment(payment: ReturnablePayment, reason: string):
     link: "/player/bookings",
   });
 }
+
+/** Finishes a return that stopped between marking the payment and recording its refund. */
+export async function repairReturnedPayment(payment: ReturnablePayment): Promise<string | null> {
+  if (!payment.session_participant_id && !payment.booking_id) return null;
+  const { data: refunds, error } = await supabase.from("refunds").select("id").eq("payment_id", payment.id).limit(1);
+  if (error || refunds?.length) return null;
+  await supabase.from("payments").update({ status: "success" }).eq("id", payment.id).eq("status", "cancelled");
+  await returnPayment(payment, "It came in after the game was cancelled or already paid for.");
+  return "finished returning the money";
+}

@@ -1,4 +1,5 @@
 import { returnPayment } from "../services/returnPayment.service.js";
+import { ensurePayout } from "../services/ensurePayout.service.js";
 import { warnAdmins } from "../services/adminAlerts.service.js";
 import crypto from "node:crypto";
 import { kes, payNow, sessionInvite } from "../services/telegramMessages.js";
@@ -199,8 +200,9 @@ function activeParticipantIds(participants: any[]): string[] {
   return participants.filter((p) => p.status !== "removed").map((p) => p.id);
 }
 
-/** Refunds every participant who's paid something, one at a time — a single failure is logged, not fatal to the rest. */
-async function refundAllPaidParticipants(session: { id: string; start_at: string; created_at: string }, reason: string, settings: PlatformSettings) {
+/** Refunds every participant who's paid something, one at a time — a single failure is logged, not fatal to the rest. `onlyMissing` skips anyone who already has a refund. Returns how many it added. */
+async function refundAllPaidParticipants(session: { id: string; start_at: string; created_at: string }, reason: string, settings: PlatformSettings, onlyMissing = false): Promise<number> {
+  let added = 0;
   const { data: participants } = await getParticipants(session.id);
   for (const participant of participants ?? []) {
     // A removed participant was already refunded when they left or were
@@ -211,8 +213,10 @@ async function refundAllPaidParticipants(session: { id: string; start_at: string
     if (totalPaid <= 0) continue;
     // Belt and braces: never refund more than is left after earlier refunds.
     // Payments returned whole (returnPayment) are already out of totalPaid.
-    const { data: earlier } = await supabase.from("refunds").select("amount, status, payment:payments(status)").eq("session_participant_id", participant.id);
-    const alreadyRefunded = (earlier ?? []).filter((r: any) => r.status !== "denied" && r.payment?.status !== "cancelled").reduce((sum, r) => sum + Number(r.amount), 0);
+    const { data: earlierRows, error: earlierError } = await supabase.from("refunds").select("amount, status, payment:payments(status)").eq("session_participant_id", participant.id);
+    const earlier = (earlierRows ?? []).filter((r: any) => r.payment?.status !== "cancelled");
+    if (onlyMissing && (earlierError || earlier.length)) continue;
+    const alreadyRefunded = earlier.filter((r) => r.status !== "denied").reduce((sum, r) => sum + Number(r.amount), 0);
     const refundAmount = Math.min(computeParticipantRefund(session, totalPaid, settings), +(totalPaid - alreadyRefunded).toFixed(2));
     if (refundAmount <= 0) continue;
     const { error } = await supabase.from("refunds").insert({
@@ -224,7 +228,9 @@ async function refundAllPaidParticipants(session: { id: string; start_at: string
       resolved_at: new Date().toISOString(),
     });
     if (error) console.error(`refundAllPaidParticipants: failed for participant ${participant.id}`, error);
+    else added++;
   }
+  return added;
 }
 
 /** Sends every payment back whole, for when the game fell through and it was nobody's choice. */
@@ -268,6 +274,47 @@ export async function finalizeSessionCancellation(session: any, reason: string, 
   }
 
   return updated;
+}
+
+const SLOT_TAKEN = "Someone else booked this slot before everyone had paid. Everyone gets their full payment back.";
+
+/** Adds refunds a cancelled game still owes because the server stopped partway through cancelling it. */
+export async function repairSessionCancellation(session: any): Promise<string | null> {
+  if (session.cancellation_reason === SLOT_TAKEN) {
+    await returnAllPayments(session.id, SLOT_TAKEN);
+    return null;
+  }
+  const added = await refundAllPaidParticipants(session, session.cancellation_reason ?? "Session cancelled", await getPlatformSettings(), true);
+  return added ? `added ${added} missing refund(s)` : null;
+}
+
+/** The group game half of payments.controller.ts#repairPayment. */
+export async function repairSessionPayment(payment: { id: string; payer_id: string; amount: number; purpose: string; session_participant_id: string }): Promise<string | null> {
+  const { data: participant } = await supabase.from("session_participants").select("id, session_id, status, paid").eq("id", payment.session_participant_id).maybeSingle();
+  if (!participant) return null;
+  if (payment.purpose === "session_share" && !participant.paid) {
+    const { wasReturned } = await applySessionPayment(payment);
+    return wasReturned ? "returned the money" : "counted the player's share";
+  }
+  if (participant.status === "removed") return null;
+
+  const { data: session } = await supabase.from("match_sessions").select(SESSION_SELECT).eq("id", participant.session_id).maybeSingle();
+  if (!session || session.phase === "cancelled") return null;
+  if (session.phase !== "funded") {
+    const { funded } = await recomputeSessionFunding(participant.id);
+    return funded ? "booked the fully paid game" : null;
+  }
+
+  const { data: bookings, error } = await supabase.from("bookings").select("id").eq("session_id", session.id).neq("status", "cancelled").limit(1);
+  if (error) return null;
+  if (bookings?.length) {
+    const added = await ensurePayout({ session_id: session.id, venue_id: session.venue_id, owner_id: session.venue.owner_id, amount: session.total_cost });
+    return added ? "added the missing payout" : null;
+  }
+  const { data: participants } = await getParticipants(session.id);
+  if (await materializeSessionBooking(session, await getAmountPaidTotal(activeParticipantIds(participants ?? [])))) return "booked the fully paid game";
+  await finalizeSessionCancellation(session, SLOT_TAKEN, { fullRefund: true });
+  return "cancelled it, the slot was taken";
 }
 
 /**
@@ -437,7 +484,7 @@ async function recomputeSessionFunding(sessionParticipantId: string) {
       .single();
     if (!error && updated) {
       if (!(await materializeSessionBooking(updated, amountPaid))) {
-        const cancelled = await finalizeSessionCancellation(updated, "Someone else booked this slot before everyone had paid. Everyone gets their full payment back.", { fullRefund: true });
+        const cancelled = await finalizeSessionCancellation(updated, SLOT_TAKEN, { fullRefund: true });
         return { session: cancelled ?? updated, funded: false };
       }
 

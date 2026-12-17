@@ -25,6 +25,7 @@ import { startMatchSessionExpiryJob } from "./jobs/expireMatchSessions.js";
 import { startSplitBookingExpiryJob } from "./jobs/expireSplitBookings.js";
 import { startResolvePayoutsJob } from "./jobs/resolvePayouts.js";
 import { startProcessRefundsJob } from "./jobs/processRefunds.js";
+import { startReconcilePaymentsJob } from "./jobs/reconcilePayments.js";
 import { startGameReminderJob } from "./jobs/sendGameReminders.js";
 import { startReviewRequestJob } from "./jobs/sendReviewRequests.js";
 import { requestLogger } from "./middleware/requestLogger.middleware.js";
@@ -106,6 +107,7 @@ app.listen(PORT, () => {
   startMatchSessionExpiryJob();
   startSplitBookingExpiryJob();
   startResolvePayoutsJob();
+  startReconcilePaymentsJob();
   startProcessRefundsJob();
   startGameReminderJob();
   startReviewRequestJob();
