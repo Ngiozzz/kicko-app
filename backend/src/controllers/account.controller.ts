@@ -1,6 +1,7 @@
 import { toPaystackPhone } from "../services/paystack.service.js";
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
+import { phoneHolders } from "../services/phone.service.js";
 import { parseDevice } from "../services/deviceInfo.service.js";
 
 /**
@@ -20,6 +21,9 @@ export async function recordDeviceEvent(req: Request, res: Response) {
   await supabase.from("device_events").insert({ user_id: req.user!.id, event, device_type: deviceType, browser });
   res.status(204).send();
 }
+
+const PHONE_TAKEN = "That phone number is already on another Kicko account.";
+const PHONE_UNPROVEN = "That phone number is on another Kicko account that hasn't verified it. If it's yours, verify it with Telegram below and it moves to you.";
 
 /**
  * Updates the caller's own name/phone. Email is intentionally not editable
@@ -44,7 +48,16 @@ export async function updateOwnAccount(req: Request, res: Response) {
     const current = req.user!.phone ? (toPaystackPhone(req.user!.phone) ?? req.user!.phone) : null;
     update.phone = next;
     // A different number hasn't been proven yet (see phone.service.ts).
-    if (next !== current) update.phone_verified_at = null;
+    if (next !== current) {
+      update.phone_verified_at = null;
+      if (next) {
+        const { holders, error: lookupError } = await phoneHolders(next);
+        if (lookupError) return res.status(500).json({ error: "Could not update your profile." });
+        // A manager may also have their own player or owner account.
+        const others = holders.filter((u) => u.id !== req.user!.id && u.role !== "manager");
+        if (others.length) return res.status(409).json({ error: others[0].phone_verified_at ? PHONE_TAKEN : PHONE_UNPROVEN });
+      }
+    }
   }
   // Playing preferences are player-only fields, but harmless to accept from
   // anyone — the columns are just null for every other role.
@@ -58,7 +71,7 @@ export async function updateOwnAccount(req: Request, res: Response) {
     .select("id, role, name, email, phone, phone_verified_at, suspended, sport, position, owner_id, avatar_url")
     .single();
 
-  if (error?.code === "23505") return res.status(409).json({ error: "That phone number is already on another Kicko account." });
+  if (error?.code === "23505") return res.status(409).json({ error: PHONE_TAKEN });
   if (error || !data) return res.status(500).json({ error: "Could not update your profile." });
   res.status(200).json({ user: data });
 }

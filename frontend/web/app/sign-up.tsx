@@ -79,11 +79,12 @@ export default function SignUp() {
     // ..._auth_signup_trigger.sql). No separate insert call from the
     // client: the backend owns public.users, this is the one exception
     // baked into the trigger itself, same pattern Thurfa uses.
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { name, phone: phone || null, role } },
-    });
+    const signUp = (withPhone: string | null) => supabase.auth.signUp({ email, password, options: { data: { name, phone: withPhone, role } } });
+    let { data, error: signUpError } = await signUp(phone.trim() || null);
+    // The profile can't be saved when the number is already on another
+    // account. Don't lock them out: sign up without it, and they can verify
+    // it as theirs in Settings.
+    if (phone.trim() && signUpError && /database error/i.test(signUpError.message)) ({ data, error: signUpError } = await signUp(null));
     setLoading(false);
 
     if (signUpError) {

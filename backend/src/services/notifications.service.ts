@@ -32,6 +32,7 @@ export type NotificationType =
   | "game_refunded"
   | "game_reminder"
   | "session_pay_now" // player: a session moved to paying, their share is due
+  | "phone_removed" // their unproven number was verified by someone else
   | "player_cant_make_it"; // organiser: someone on their game says they can't make it
 
 /**

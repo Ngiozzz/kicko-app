@@ -12,6 +12,7 @@ import { initiateStkPush, StkPushError, type StkPushResult } from "../services/s
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { notify } from "../services/notifications.service.js";
 import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
+import { findPlayerByPhone } from "../services/phone.service.js";
 import { rosterUser } from "../services/rosterUser.service.js";
 import { sideCapacity } from "../services/sideSize.service.js";
 
@@ -870,9 +871,8 @@ export async function inviteParticipant(req: Request, res: Response) {
   const activeOnSide = (participants ?? []).filter((p) => p.side === side && p.status !== "declined" && p.status !== "removed").length;
   if (activeOnSide >= sideCap(session, side, settings)) return res.status(400).json({ error: session.kind === "team" && side === "away" ? "This is a team game, there's no other side." : "This side is full." });
 
-  const { data: invitee, error: inviteeError } = await supabase.from("users").select("id, name, phone").eq("phone", phone.trim()).eq("role", "player").maybeSingle();
-  if (inviteeError) return res.status(500).json({ error: "Could not look up that player." });
-  if (!invitee) return res.status(404).json({ error: "No Kicko player found with that phone number." });
+  const { player: invitee, status, error: lookupError } = await findPlayerByPhone(phone);
+  if (!invitee) return res.status(status).json({ error: lookupError });
 
   const existing = (participants ?? []).find((p) => p.user_id === invitee.id);
   if (existing && existing.status !== "declined" && existing.status !== "removed") {

@@ -12,6 +12,7 @@ import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
+import { findPlayerByPhone } from "../services/phone.service.js";
 import { rosterUser } from "../services/rosterUser.service.js";
 import { attachVenueCheckIns } from "./checkin.controller.js";
 
@@ -419,9 +420,8 @@ export async function createSplitBooking(req: Request, res: Response) {
   const openSlotCount = partner_phones.filter((p) => p === null).length;
   for (const phone of partner_phones) {
     if (phone === null) continue;
-    const { data: partner, error: partnerError } = await supabase.from("users").select("id, name, phone, email").eq("phone", phone.trim()).eq("role", "player").maybeSingle();
-    if (partnerError) return res.status(500).json({ error: "Could not look up one of the players." });
-    if (!partner) return res.status(404).json({ error: `No Kicko player found with phone ${phone.trim()}. They'll need an account first.` });
+    const { player: partner, status, error: lookupError } = await findPlayerByPhone(phone);
+    if (!partner) return res.status(status).json({ error: status === 404 ? `No Kicko player found with phone ${phone.trim()}. They'll need an account first.` : `${phone.trim()}: ${lookupError}` });
     if (partner.id === req.user!.id || partners.some((p) => p.id === partner.id)) {
       return res.status(400).json({ error: "Each player can only be added once." });
     }

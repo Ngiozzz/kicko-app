@@ -4,6 +4,7 @@ import { supabase } from "../config/supabase.js";
 import { notify } from "../services/notifications.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
+import { findPlayerByPhone } from "../services/phone.service.js";
 import { rosterUser } from "../services/rosterUser.service.js";
 import { kenyaWhen, startSession } from "./sessions.controller.js";
 
@@ -159,9 +160,8 @@ export async function inviteTeamMember(req: Request, res: Response) {
   const { phone } = req.body;
   if (typeof phone !== "string" || !phone.trim()) return res.status(400).json({ error: "phone is required." });
 
-  const { data: invitee, error: inviteeError } = await supabase.from("users").select("id, name, phone, email").eq("phone", phone.trim()).eq("role", "player").maybeSingle();
-  if (inviteeError) return res.status(500).json({ error: "Could not look up that player." });
-  if (!invitee) return res.status(404).json({ error: "No Kicko player found with that phone number." });
+  const { player: invitee, status, error: lookupError } = await findPlayerByPhone(phone);
+  if (!invitee) return res.status(status).json({ error: lookupError });
 
   const { data: existing } = await supabase.from("team_members").select("*").eq("team_id", team.id).eq("user_id", invitee.id).maybeSingle();
   if (existing && existing.status !== "declined" && existing.status !== "removed") {
