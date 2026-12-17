@@ -845,16 +845,29 @@ export async function completeRoster(req: Request, res: Response) {
   res.status(200).json({ session: updated });
 }
 
+/** The only shape the database ever generates for an invite link. */
+const INVITE_TOKEN = /^[0-9a-f]{12}$/;
+
+/**
+ * Finds the session behind an invite link. The token goes into a filter
+ * string, where a comma would start a new condition, so anything that isn't
+ * exactly a token is treated as "no such link" and never reaches the database.
+ */
+async function findSessionByInviteToken(token: string) {
+  if (!INVITE_TOKEN.test(token)) return { data: null, error: null };
+  return supabase
+    .from("match_sessions")
+    .select(SESSION_SELECT)
+    .or(`home_invite_token.eq.${token},away_invite_token.eq.${token}`)
+    .maybeSingle();
+}
+
 /** Public preview of an invite link — no identities, just enough to decide whether to join. */
 export async function getJoinInfo(req: Request, res: Response) {
   const token = typeof req.query.token === "string" ? req.query.token : "";
   if (!token) return res.status(400).json({ error: "token is required." });
 
-  const { data: session, error } = await supabase
-    .from("match_sessions")
-    .select(SESSION_SELECT)
-    .or(`home_invite_token.eq.${token},away_invite_token.eq.${token}`)
-    .maybeSingle();
+  const { data: session, error } = await findSessionByInviteToken(token);
   if (error) return res.status(500).json({ error: "Could not look up that link." });
   if (!session) return res.status(404).json({ error: "This invite link isn't valid." });
 
@@ -888,11 +901,7 @@ export async function joinViaLink(req: Request, res: Response) {
   }
   if (typeof token !== "string" || !token) return res.status(400).json({ error: "token is required." });
 
-  const { data: session, error } = await supabase
-    .from("match_sessions")
-    .select(SESSION_SELECT)
-    .or(`home_invite_token.eq.${token},away_invite_token.eq.${token}`)
-    .maybeSingle();
+  const { data: session, error } = await findSessionByInviteToken(token);
   if (error) return res.status(500).json({ error: "Could not look up that link." });
   if (!session) return res.status(404).json({ error: "This invite link isn't valid." });
   if (session.phase !== "joining") return res.status(400).json({ error: "This session is no longer accepting new players." });
