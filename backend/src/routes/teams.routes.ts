@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
-import { publicLimiter, sensitiveActionLimiter } from "../middleware/rateLimit.middleware.js";
+import { inviteLimiter, publicLimiter, sensitiveActionLimiter } from "../middleware/rateLimit.middleware.js";
 import {
   createTeam,
   listMyTeams,
@@ -36,7 +36,7 @@ router.post("/join", sensitiveActionLimiter, joinTeamViaLink);
 router.get("/:id", getTeam);
 router.patch("/:id", updateTeam);
 router.delete("/:id", deleteTeam);
-router.post("/:id/invite", sensitiveActionLimiter, inviteTeamMember);
+router.post("/:id/invite", sensitiveActionLimiter, inviteLimiter, inviteTeamMember);
 router.post("/:id/invite-link/reset", resetTeamInviteLink);
 router.post("/:id/respond", respondToTeamInvite);
 router.patch("/:id/members/:memberId", setMemberCanOrganize);

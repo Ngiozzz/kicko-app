@@ -4,6 +4,8 @@ import { supabase } from "../config/supabase.js";
 import { notify } from "../services/notifications.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
+import { mayMessageInvite, messageName, teamInvitedTooOften } from "../services/inviteMessages.service.js";
+import { hasTelegram } from "../services/telegram.service.js";
 import { findPlayerByPhone } from "../services/phone.service.js";
 import { rosterUser } from "../services/rosterUser.service.js";
 import { kenyaWhen, startSession } from "./sessions.controller.js";
@@ -15,6 +17,10 @@ async function activeTeamCount(userId: string): Promise<number> {
   const { count } = await supabase.from("team_members").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "accepted");
   return count ?? 0;
 }
+
+// Team names go into invite texts and lists.
+const MAX_TEAM_NAME = 60;
+const NAME_TOO_LONG = `Team names can be up to ${MAX_TEAM_NAME} characters.`;
 
 const TEAM_SELECT = "*";
 // Two FKs into users (user_id, invited_by) — must name the one we mean,
@@ -43,6 +49,7 @@ export async function createTeam(req: Request, res: Response) {
 
   const { name, sport } = req.body;
   if (typeof name !== "string" || !name.trim()) return res.status(400).json({ error: "name is required." });
+  if (name.trim().length > MAX_TEAM_NAME) return res.status(400).json({ error: NAME_TOO_LONG });
   if ((await activeTeamCount(req.user!.id)) >= MAX_TEAMS) {
     return res.status(400).json({ error: `You're on ${MAX_TEAMS} teams already, the most you can be on. Leave one to make a new team.` });
   }
@@ -140,6 +147,7 @@ export async function updateTeam(req: Request, res: Response) {
   const update: Record<string, unknown> = {};
   if (name !== undefined) {
     if (typeof name !== "string" || !name.trim()) return res.status(400).json({ error: "name can't be empty." });
+    if (name.trim().length > MAX_TEAM_NAME) return res.status(400).json({ error: NAME_TOO_LONG });
     update.name = name.trim();
   }
   if (sport !== undefined) update.sport = typeof sport === "string" && sport.trim() ? sport.trim() : null;
@@ -167,6 +175,9 @@ export async function inviteTeamMember(req: Request, res: Response) {
   if (existing && existing.status !== "declined" && existing.status !== "removed") {
     return res.status(400).json({ error: "That player is already on this team." });
   }
+  if (await teamInvitedTooOften(invitee.id, team.id)) {
+    return res.status(429).json({ error: "You've invited this player several times today. Try again tomorrow, or send them the team link." });
+  }
 
   const { data: member, error: upsertError } = await supabase
     .from("team_members")
@@ -185,13 +196,17 @@ export async function inviteTeamMember(req: Request, res: Response) {
     body: team.sport ? `Team · ${team.sport}` : "Team",
     link: `/player/teams/${team.id}`,
   });
-  if (invitee.phone) {
-    await sendSms({ to: invitee.phone, message: `Kicko: ${req.user!.name} invited you to join their team "${team.name}". Open Kicko to accept.` });
+  const mayMessage = await mayMessageInvite(invitee.id, `/player/teams/${team.id}`);
+  const inviterName = messageName(req.user!.name, "A player");
+  const teamName = messageName(team.name, "a team");
+  // Players on Telegram get it there when push can't reach them: no SMS needed.
+  if (mayMessage && invitee.phone && !(await hasTelegram(invitee.id))) {
+    await sendSms({ to: invitee.phone, message: `Kicko: ${inviterName} invited you to join their team "${teamName}". Open Kicko to accept.` });
   }
-  if (invitee.email) {
+  if (mayMessage && invitee.email) {
     await sendTemplatedEmail("team_invite", invitee.email, {
-      inviterName: req.user!.name,
-      teamName: team.name,
+      inviterName,
+      teamName,
       sportLine: team.sport ? ` · ${team.sport}` : "",
       acceptUrl: `${FRONTEND_URL}/player/teams/${team.id}`,
       declineUrl: `${FRONTEND_URL}/player/teams/${team.id}`,

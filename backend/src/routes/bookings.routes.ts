@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware.js";
-import { sensitiveActionLimiter } from "../middleware/rateLimit.middleware.js";
+import { inviteLimiter, sensitiveActionLimiter } from "../middleware/rateLimit.middleware.js";
 import {
   createBooking,
   createSplitBooking,
@@ -22,7 +22,7 @@ router.get("/mine", listMyBookings);
 router.get("/open", listOpenSplitBookings);
 router.get("/venue", listVenueBookings);
 router.post("/", sensitiveActionLimiter, createBooking);
-router.post("/split", sensitiveActionLimiter, createSplitBooking);
+router.post("/split", sensitiveActionLimiter, inviteLimiter, createSplitBooking);
 router.get("/:id", getMyBooking);
 router.post("/:id/cancel", cancelMyBooking);
 router.post("/:id/respond", respondToSplitBookingInvite);

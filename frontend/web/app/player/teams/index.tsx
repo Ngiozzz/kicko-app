@@ -82,7 +82,7 @@ export default function PlayerTeams() {
   const form = (
     <View style={styles.form}>
       <Text style={styles.fieldLabel}>Team name</Text>
-      <TextInput value={name} onChangeText={setName} placeholder="e.g. Nyali Sevens" placeholderTextColor={colors.textSoft} style={styles.input} autoFocus onSubmitEditing={handleCreate} />
+      <TextInput maxLength={60} value={name} onChangeText={setName} placeholder="e.g. Nyali Sevens" placeholderTextColor={colors.textSoft} style={styles.input} autoFocus onSubmitEditing={handleCreate} />
 
       <Text style={[styles.fieldLabel, { marginTop: 16 }]}>Sport</Text>
       <View style={styles.sportRow}>

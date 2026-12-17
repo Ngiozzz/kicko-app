@@ -268,7 +268,7 @@ export default function TeamPage() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Team name</Text>
           <View style={styles.rowGap}>
-            <TextInput value={rename ?? team.name} onChangeText={setRename} style={[styles.input, styles.flex1]} />
+            <TextInput maxLength={60} value={rename ?? team.name} onChangeText={setRename} style={[styles.input, styles.flex1]} />
             <Pressable
               disabled={busy || rename === null || !rename.trim() || rename.trim() === team.name}
               onPress={() => run(() => teamsApi.update(id, { name: rename!.trim() }), () => setRename(null))}

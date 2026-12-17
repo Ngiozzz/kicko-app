@@ -33,6 +33,21 @@ export const sensitiveActionLimiter = rateLimit({
 });
 
 /**
+ * Invites by phone number, which can each send a text Kicko pays for.
+ * Counted per player, so changing networks doesn't reset it. Needs
+ * requireAuth to have run first. What each recipient can get is limited
+ * separately (inviteMessages.service.ts).
+ */
+export const inviteLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000,
+  limit: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => req.user!.id,
+  handler: jsonHandler("You've sent a lot of invites today. Try again tomorrow, or share your invite link."),
+});
+
+/**
  * "Has my M-Pesa payment arrived yet?" The payment screens ask every 4
  * seconds for up to 3 minutes, about 45 requests per payment, and none of
  * them costs money or sends a prompt. Counted per player, not per IP, so

@@ -12,6 +12,7 @@ import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
 import { sendSms } from "../services/sms.service.js";
 import { isGameLocked, LOCKED_GAME_ERROR } from "../services/matchCode.service.js";
+import { mayMessageInvite, messageName } from "../services/inviteMessages.service.js";
 import { findPlayerByPhone } from "../services/phone.service.js";
 import { rosterUser } from "../services/rosterUser.service.js";
 import { attachVenueCheckIns } from "./checkin.controller.js";
@@ -476,16 +477,18 @@ export async function createSplitBooking(req: Request, res: Response) {
       link: `/player/bookings/${booking.id}`,
       telegram: splitInvite({ bookingId: booking.id, inviterName: req.user!.name, venueName: venue.name, startAt: booking.start_at, share: perPersonShare }),
     });
+    if (!(await mayMessageInvite(p.id, `/player/bookings/${booking.id}`))) continue;
+    const inviterName = messageName(req.user!.name, "A player");
     // Players on Telegram get the invite there, with buttons: no SMS needed.
     if (p.phone && !(await hasTelegram(p.id))) {
       await sendSms({
         to: p.phone,
-        message: `Kicko: ${req.user!.name} invited you to split a ${format} booking at ${venue.name} on ${when}. Your share: KES ${perPersonShare.toLocaleString()}. Open Kicko to accept and pay.`,
+        message: `Kicko: ${inviterName} invited you to split a ${format} booking at ${venue.name} on ${when}. Your share: KES ${perPersonShare.toLocaleString()}. Open Kicko to accept and pay.`,
       });
     }
     if (p.email) {
       await sendTemplatedEmail("split_booking_invite", p.email, {
-        inviterName: req.user!.name,
+        inviterName,
         venueName: venue.name,
         when,
         shareAmount: `KES ${perPersonShare.toLocaleString()}`,
