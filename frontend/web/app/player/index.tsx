@@ -7,7 +7,7 @@ import { bookingsApi, Booking } from '../../src/lib/bookingsApi';
 import { sessionsApi, MatchSession, sessionKindLabel } from '../../src/lib/sessionsApi';
 import { TodayGameCard } from '../../src/components/player/TodayGameCard';
 import { SportIcon, Sport } from '../../src/components/SportIcon';
-import type { Venue } from '../../src/lib/venuesApi';
+import type { PlayerVenue } from '../../src/lib/venuesApi';
 import { formatKenyaDate, freeHours, kenyaToday, localDate } from '../../src/lib/slots';
 import { hhmm, useNow } from '../../src/components/TimePicker';
 import { KickoLoader } from '../../src/components/KickoLoader';
@@ -98,7 +98,7 @@ function countdown(startIso: string, endIso: string, now: number): string {
   return `Starts in ${Math.round(hours / 24)} days`;
 }
 
-function Thumb({ venue, style }: { venue: Pick<Venue, 'photos' | 'sport'>; style: object }) {
+function Thumb({ venue, style }: { venue: Pick<PlayerVenue, 'photos' | 'sport'>; style: object }) {
   return (
     <View style={[styles.thumb, style]}>
       {venue.photos[0] ? (
@@ -167,7 +167,7 @@ function NoGame() {
 export default function PlayerHome() {
   const now = useNow();
   const [name, setName] = useState<string | null>(null);
-  const [venues, setVenues] = useState<Venue[] | null>(null);
+  const [venues, setVenues] = useState<PlayerVenue[] | null>(null);
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [sessions, setSessions] = useState<MatchSession[]>([]);
   const [todayBooked, setTodayBooked] = useState<VenueBookedSlot[] | null>(null);

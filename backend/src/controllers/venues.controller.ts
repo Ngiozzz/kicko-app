@@ -3,6 +3,7 @@ import { supabase } from "../config/supabase.js";
 import { kenyaDayRange } from "../services/dates.service.js";
 import { linkInviteToVenue } from "./invites.controller.js";
 import { NOT_DELETED, removeVenue } from "../services/removeVenue.service.js";
+import { PUBLIC_VENUE_SELECT } from "./public.controller.js";
 import { isPlaceId } from "../services/places.service.js";
 import { notify } from "../services/notifications.service.js";
 import { sendTemplatedEmail, FRONTEND_URL } from "../services/email.service.js";
@@ -12,6 +13,9 @@ const SPORTS = ["football", "basketball", "tennis", "padel", "volleyball"];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PAYOUT_TYPES = ["phone", "paybill", "till"];
 const PHOTO_ASSIST_FEE = 500;
+// What a signed-in player may see. Never `*`: venues also holds the M-Pesa
+// number, till or paybill its owner is paid on.
+const PLAYER_VENUE_SELECT = `${PUBLIC_VENUE_SELECT}, players_per_side`;
 
 // Mirrors the admin venue-review page's own fmtTime (24h "HH:MM" -> "6:00 AM").
 function fmtTime(t: string): string {
@@ -99,7 +103,7 @@ function validateVenueInput(body: Record<string, unknown>) {
 export async function listExploreVenues(req: Request, res: Response) {
   const { data, error } = await supabase
     .from("venues")
-    .select("*")
+    .select(PLAYER_VENUE_SELECT)
     .eq("status", "verified")
     .order("created_at", { ascending: false });
 
@@ -111,7 +115,7 @@ export async function listExploreVenues(req: Request, res: Response) {
 export async function getExploreVenue(req: Request, res: Response) {
   const { data, error } = await supabase
     .from("venues")
-    .select("*")
+    .select(PLAYER_VENUE_SELECT)
     .eq("id", req.params.id)
     .eq("status", "verified")
     .maybeSingle();
@@ -196,6 +200,13 @@ export async function getVenue(req: Request, res: Response) {
   // Revenue = the venue's own cut (subtotal), not the service fee — matches
   // what actually gets paid out (see payouts.amount across the codebase).
   const totalRevenue = (bookings ?? []).filter((b) => b.payment_status === "paid").reduce((sum, b) => sum + Number(b.subtotal), 0);
+
+  // Where the money goes is between the owner and Kicko.
+  if (isAssignedManager) {
+    delete data.payout_type;
+    delete data.payout_number;
+    delete data.payout_account_ref;
+  }
 
   res.status(200).json({ venue: data, stats: { totalBookings, totalRevenue } });
 }

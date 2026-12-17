@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
-import { exploreApi, Venue, VenueBookedSlot } from '../../../src/lib/venuesApi';
+import { exploreApi, PlayerVenue, VenueBookedSlot } from '../../../src/lib/venuesApi';
 import { SportIcon, Sport } from '../../../src/components/SportIcon';
 import { getSportContent } from '../../../src/content/sportContent';
 import { KickoLoader } from '../../../src/components/KickoLoader';
@@ -20,7 +20,7 @@ import { LinkButton } from '../../../src/components/ui';
 
 type Times = { date: string; hours: number[] };
 
-function nextFree(v: Venue, today: VenueBookedSlot[], tomorrow: VenueBookedSlot[]): Times {
+function nextFree(v: PlayerVenue, today: VenueBookedSlot[], tomorrow: VenueBookedSlot[]): Times {
   const t = kenyaToday();
   const h = freeHours(v.opening_time, v.closing_time, t, today.filter((b) => b.venue_id === v.id));
   if (h.length > 0) return { date: t, hours: h.slice(0, 4) };
@@ -32,7 +32,7 @@ export default function NewOpenSession() {
   const router = useRouter();
   const { team: teamId } = useLocalSearchParams<{ team?: string }>();
   const [team, setTeam] = useState<Team | null>(null);
-  const [rows, setRows] = useState<{ venue: Venue; times: Times }[] | null>(null);
+  const [rows, setRows] = useState<{ venue: PlayerVenue; times: Times }[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -62,8 +62,8 @@ export default function NewOpenSession() {
     }, [load]),
   );
 
-  const base = (v: Venue) => (team ? `/player/teams/${team.id}/explore/${v.id}?open=0` : `/player/explore/${v.id}?open=1`);
-  const go = (v: Venue, date?: string, hour?: number) => router.push((hour == null ? base(v) : `${base(v)}&date=${date}&hour=${hour}`) as any);
+  const base = (v: PlayerVenue) => (team ? `/player/teams/${team.id}/explore/${v.id}?open=0` : `/player/explore/${v.id}?open=1`);
+  const go = (v: PlayerVenue, date?: string, hour?: number) => router.push((hour == null ? base(v) : `${base(v)}&date=${date}&hour=${hour}`) as any);
 
   return (
     <View style={styles.page}>

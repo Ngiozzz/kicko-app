@@ -76,6 +76,9 @@ export type PublicVenue = Omit<
   'owner_id' | 'payout_type' | 'payout_number' | 'payout_account_ref' | 'players_per_side' | 'status' | 'updated_at' | 'photo_assist_requested_at'
 >;
 
+// What signed-in players get: the public details plus the side size.
+export type PlayerVenue = PublicVenue & Pick<Venue, 'players_per_side'>;
+
 // Owner-initiated: pay a flat KES 500 for admin to add photos to a venue
 // instead of uploading them directly (see VenuePhotoGallery on the owner
 // form). Same request/confirm shape as every other STK-backed payment.
@@ -87,6 +90,7 @@ export const venuePhotoAssistApi = {
 
 export const venuesApi = {
   list: () => apiFetch<{ venues: Venue[] }>('/api/venues'),
+  // For a manager the payout fields are left out.
   get: (id: string) => apiFetch<{ venue: Venue; stats: VenueStats }>(`/api/venues/${id}`),
   create: (input: VenueInput & { invite_code?: string }) =>
     apiFetch<{ venue: Venue }>('/api/venues', { method: 'POST', body: JSON.stringify(input) }),
@@ -98,10 +102,10 @@ export const venuesApi = {
 export type BookedSlot = { start_at: string; end_at: string };
 export type VenueBookedSlot = BookedSlot & { venue_id: string };
 
-// Player-facing venue browsing — same Venue shape, scoped to status='verified'.
+// Player-facing venue browsing, scoped to status='verified'.
 export const exploreApi = {
-  list: () => apiFetch<{ venues: Venue[] }>('/api/venues/explore'),
-  get: (id: string) => apiFetch<{ venue: Venue }>(`/api/venues/explore/${id}`),
+  list: () => apiFetch<{ venues: PlayerVenue[] }>('/api/venues/explore'),
+  get: (id: string) => apiFetch<{ venue: PlayerVenue }>(`/api/venues/explore/${id}`),
   availability: (id: string, date: string) =>
     apiFetch<{ booked: BookedSlot[] }>(`/api/venues/explore/${id}/availability?date=${date}`),
   availabilityForDate: (date: string) =>

@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
 import { teamsApi, NewPlanOption, TeamPlan, TeamPlanOption } from '../../lib/teamsApi';
-import { exploreApi, Venue, VenueBookedSlot } from '../../lib/venuesApi';
+import { exploreApi, PlayerVenue, VenueBookedSlot } from '../../lib/venuesApi';
 import { refreshMyTeams, useMyTeams } from '../../lib/useMyTeams';
 import { getSportContent } from '../../content/sportContent';
 import { SportIcon, Sport } from '../../components/SportIcon';
@@ -31,14 +31,14 @@ const first = (n: string) => n.split(' ')[0];
 const names = (list: { name: string }[]) => (list.length <= 4 ? list.map((p) => first(p.name)).join(', ') : `${list.slice(0, 3).map((p) => first(p.name)).join(', ')} and ${list.length - 3} more`);
 const kenyaStart = (date: string, hour: number) => new Date(`${date}T${String(hour).padStart(2, '0')}:00:00+03:00`);
 
-type Draft = { venue: Venue; date: string; hour: number; hours: number };
+type Draft = { venue: PlayerVenue; date: string; hour: number; hours: number };
 const draftKey = (d: Draft) => `${d.venue.id}|${d.date}|${d.hour}|${d.hours}`;
 const toOption = (d: Draft): NewPlanOption => {
   const start = kenyaStart(d.date, d.hour);
   return { venue_id: d.venue.id, start_at: start.toISOString(), end_at: new Date(start.getTime() + d.hours * 3600000).toISOString() };
 };
 
-function VenueCard({ venue, active, free, perHead, onPress }: { venue: Venue; active: boolean; free: number[] | null; perHead: number | null; onPress: () => void }) {
+function VenueCard({ venue, active, free, perHead, onPress }: { venue: PlayerVenue; active: boolean; free: number[] | null; perHead: number | null; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={[styles.vCard, active && styles.vCardOn]} accessibilityRole="radio" accessibilityState={{ checked: active }}>
       <View style={styles.vThumb}>{venue.photos[0] ? <Image source={{ uri: venue.photos[0] }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <SportIcon sport={venue.sport as Sport} size={22} />}</View>
@@ -75,7 +75,7 @@ export function NewPlanForm({
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const [venues, setVenues] = useState<Venue[] | null>(null);
+  const [venues, setVenues] = useState<PlayerVenue[] | null>(null);
   const [venueId, setVenueId] = useState<string | null>(prefill.venueId ?? null);
   const [date, setDate] = useState(prefill.date ?? kenyaToday());
   const [booked, setBooked] = useState<VenueBookedSlot[] | null>(null);
@@ -113,13 +113,13 @@ export function NewPlanForm({
   }, [date]);
 
   const venue = venues?.find((v) => v.id === venueId) ?? null;
-  const freeFor = (v: Venue) => (booked ? freeHours(v.opening_time, v.closing_time, date, booked.filter((b) => b.venue_id === v.id)) : null);
+  const freeFor = (v: PlayerVenue) => (booked ? freeHours(v.opening_time, v.closing_time, date, booked.filter((b) => b.venue_id === v.id)) : null);
   const free = venue ? freeFor(venue) ?? [] : [];
   const days = Array.from({ length: 7 }, (_, i) => addDays(kenyaToday(), i));
   const current: Draft | null = venue && hour != null && free.includes(hour) ? { venue, date, hour, hours } : null;
   const currentIsNew = current && !options.some((o) => draftKey(o) === draftKey(current));
   const toSend = currentIsNew && options.length < MAX_OPTIONS ? [...options, current!] : options;
-  const perHead = (v: Venue) => (memberCount > 0 ? Math.ceil((v.price_peak * hours) / memberCount) : null);
+  const perHead = (v: PlayerVenue) => (memberCount > 0 ? Math.ceil((v.price_peak * hours) / memberCount) : null);
 
   function addOption() {
     if (!current || !currentIsNew || options.length >= MAX_OPTIONS) return;

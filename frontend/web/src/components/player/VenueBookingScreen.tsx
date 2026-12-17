@@ -5,7 +5,7 @@ import { Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensi
 import Svg, { Path } from 'react-native-svg';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors, fonts, radius } from '@kicko/shared';
-import { exploreApi, Venue, BookedSlot } from '../../lib/venuesApi';
+import { exploreApi, PlayerVenue, BookedSlot } from '../../lib/venuesApi';
 import { bookingsApi, paymentsApi, Booking, Payment, SplitFormat, isPending } from '../../lib/bookingsApi';
 import { usePaymentPolling, isLivePayment, shouldKeepWaiting, PAYMENT_TIMEOUT_MESSAGE } from '../../lib/usePaymentPolling';
 import { sessionsApi } from '../../lib/sessionsApi';
@@ -60,7 +60,7 @@ export function VenueBookingScreen({ venueId, teamId: fixedTeamId }: { venueId?:
   const teamMode = Boolean(fixedTeamId);
   const router = useRouter();
 
-  const [venue, setVenue] = useState<Venue | null>(null);
+  const [venue, setVenue] = useState<PlayerVenue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => (isPickableDate(dateParam) ? dateParam : localDate(new Date())));
   const [booked, setBooked] = useState<BookedSlot[] | null>(null);

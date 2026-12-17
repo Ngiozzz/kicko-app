@@ -4,9 +4,9 @@ import { kenyaDayRange } from "../services/dates.service.js";
 
 // Explicit allowlist — never `select("*")` here. venues also carries
 // owner_id/payout_type/payout_number/payout_account_ref, which must never
-// reach an unauthenticated response (see venues.controller.ts's authenticated
-// explore endpoints for the private version of these same queries).
-const PUBLIC_VENUE_SELECT =
+// reach a visitor or a player. The signed-in explore endpoints build on this
+// list too (venues.controller.ts's PLAYER_VENUE_SELECT).
+export const PUBLIC_VENUE_SELECT =
   "id, name, location, sport, price_peak, price_off_peak, opening_time, closing_time, amenities, photos, avg_rating, review_count, created_at, place_id, address, lat, lng, directions_note";
 
 // Narrower than reviews.controller.ts's REVIEW_SELECT — drops booking_id,
