@@ -116,7 +116,7 @@ export default function AdminSessionDetailPage() {
   for (const p of payments) {
     events.push({ at: p.initiated_at, title: `M-Pesa prompt to ${p.phone_number}`, detail: `${kes(p.amount)} ${PURPOSE[p.purpose] ?? p.purpose} for ${name(p.payer_id)}` });
     if ((p.status === 'success' || p.status === 'cancelled') && p.completed_at) events.push({ at: p.completed_at, title: `${name(p.payer_id)} paid ${kes(p.amount)}${p.status === 'cancelled' ? ' too late, so it was sent back' : ''}`, detail: p.mpesa_receipt ? `M-Pesa ${p.mpesa_receipt}` : p.provider_reference ? `Ref ${p.provider_reference}` : null, tone: 'good' });
-    if (p.status === 'failed' || p.status === 'cancelled') events.push({ at: p.completed_at ?? p.initiated_at, title: `Payment ${p.status} for ${name(p.payer_id)}`, detail: p.result_desc, tone: 'bad' });
+    if (p.status === 'failed') events.push({ at: p.completed_at ?? p.initiated_at, title: `Payment failed for ${name(p.payer_id)}`, detail: p.result_desc, tone: 'bad' });
   }
   for (const r of refunds) {
     const who = name(byId.get(r.session_participant_id ?? '')?.user_id);
