@@ -21,6 +21,7 @@ import invitesRoutes from "./routes/invites.routes.js";
 import placesRoutes from "./routes/places.routes.js";
 import telegramRoutes from "./routes/telegram.routes.js";
 import { startTelegram } from "./services/telegram.service.js";
+import { logPaymentMode } from "./services/stk.service.js";
 import { startMatchSessionExpiryJob } from "./jobs/expireMatchSessions.js";
 import { startSplitBookingExpiryJob } from "./jobs/expireSplitBookings.js";
 import { startResolvePayoutsJob } from "./jobs/resolvePayouts.js";
@@ -96,6 +97,7 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 const PORT = process.env.PORT || 4001;
 app.listen(PORT, () => {
   console.log(`🟢 Kicko backend running on http://localhost:${PORT}`);
+  logPaymentMode();
   // Not a job: connecting Telegram has to work even with DISABLE_JOBS=true.
   startTelegram();
   // Local previews share the live database, so the jobs (payouts,

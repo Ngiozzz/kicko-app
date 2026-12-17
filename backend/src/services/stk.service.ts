@@ -2,17 +2,32 @@ import crypto from "node:crypto";
 import { chargeMpesa, toPaystackPhone, PaystackError } from "./paystack.service.js";
 
 /**
- * Which provider real money moves through. PAYMENT_PROVIDER=paystack sends a
- * real M-Pesa prompt through Paystack; anything else (the default, for local
- * development) is the stub, where no money moves and the client confirms the
- * payment itself with "Simulate M-Pesa confirmation". When Daraja is
- * approved it becomes a third value here, and nothing that calls
- * initiateStkPush has to change.
+ * Which provider real money moves through. Paystack, which sends a real
+ * M-Pesa prompt, unless PAYMENT_PROVIDER=stub asks for the local-development
+ * stub, where no money moves and the client confirms the payment itself with
+ * "Simulate M-Pesa confirmation". That would make bookings free, so the live
+ * server ignores the setting, and a missing or misspelled one means Paystack.
+ * When Daraja is approved it becomes a third value here, and nothing that
+ * calls initiateStkPush has to change.
  */
 export type PaymentProvider = "paystack" | "mpesa_stk";
 
 export function activePaymentProvider(): PaymentProvider {
-  return process.env.PAYMENT_PROVIDER === "paystack" ? "paystack" : "mpesa_stk";
+  const stub = process.env.PAYMENT_PROVIDER?.trim().toLowerCase() === "stub";
+  return stub && !isLiveServer() ? "mpesa_stk" : "paystack";
+}
+
+/** Render sets RENDER=true on everything it runs. */
+const isLiveServer = () => process.env.RENDER === "true" || process.env.NODE_ENV === "production";
+
+/** Says at startup how payments will work, and what's wrong with the settings if anything is. */
+export function logPaymentMode() {
+  if (activePaymentProvider() === "mpesa_stk") return console.log("💳 Payments: test mode, no money moves (PAYMENT_PROVIDER=stub)");
+  console.log("💳 Payments: real M-Pesa through Paystack");
+  const key = process.env.PAYSTACK_SECRET_KEY;
+  if (!key) console.error("PAYSTACK_SECRET_KEY is not set, so every payment will fail.");
+  else if (isLiveServer() && key.startsWith("sk_test_")) console.error("PAYSTACK_SECRET_KEY is a Paystack test key, so bookings can be paid for without real money.");
+  if (isLiveServer() && process.env.PAYMENT_PROVIDER !== "paystack") console.warn("PAYMENT_PROVIDER isn't 'paystack'. Using Paystack anyway, because this is the live server.");
 }
 
 export interface StkPushResult {
