@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
 import { NOT_DELETED } from "../services/removeVenue.service.js";
+import { setLoginBlocked } from "../services/loginBlock.service.js";
 
 // users<->venues has two FK paths now (venues.owner_id, and this
 // migration's users.venue_id) — same ambiguous-embed trap as thurfa's
@@ -195,6 +196,10 @@ export async function updateManager(req: Request, res: Response) {
 
   const { data, error } = await supabase.from("users").update(patch).eq("id", current.id).select(MANAGER_COLUMNS).single();
   if (error || !data) return res.status(500).json({ error: "Could not save these changes." });
+  // Supabase Storage never sees users.suspended, so the login is blocked there too.
+  if (typeof patch.suspended === "boolean" && !(await setLoginBlocked(data.id, patch.suspended))) {
+    return res.status(500).json({ error: "Saved, but their sign-in couldn't be updated. Try again." });
+  }
   res.status(200).json({ manager: data });
 }
 

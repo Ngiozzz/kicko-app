@@ -7,6 +7,7 @@ import { resolveNext } from '../../src/lib/roleRoute';
 import { readAndClearOAuthIntent } from '../../src/lib/oauthIntent';
 import { KickoLoader } from '../../src/components/KickoLoader';
 import { LinkButton } from '../../src/components/ui';
+import { explainBanned } from '../../src/lib/suspendedMessage';
 
 const BULLETS = [
   'Real-time bookings across every court you manage',
@@ -81,7 +82,7 @@ export default function AuthCallback() {
 
     const oauthError = parseHashOrQueryParam('error_description') ?? parseHashOrQueryParam('error');
     if (oauthError) {
-      setError(oauthError);
+      setError(explainBanned(oauthError));
       return;
     }
 

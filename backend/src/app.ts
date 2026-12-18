@@ -32,6 +32,7 @@ import { startReviewRequestJob } from "./jobs/sendReviewRequests.js";
 import { requestLogger } from "./middleware/requestLogger.middleware.js";
 import { apiLimiter } from "./middleware/rateLimit.middleware.js";
 import { catchAsyncErrors, logUnhandledRejections } from "./config/asyncErrors.js";
+import { blockSuspendedLogins } from "./services/loginBlock.service.js";
 
 dotenv.config();
 
@@ -106,6 +107,8 @@ app.listen(PORT, () => {
     console.log("⏸  Background jobs disabled (DISABLE_JOBS=true)");
     return;
   }
+  // Blocks the Supabase login of anyone suspended before suspending did that.
+  void blockSuspendedLogins();
   startMatchSessionExpiryJob();
   startSplitBookingExpiryJob();
   startResolvePayoutsJob();

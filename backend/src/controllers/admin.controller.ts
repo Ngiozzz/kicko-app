@@ -8,6 +8,7 @@ import { getPlatformSettings } from "../services/settings.service.js";
 import { sideCapacity } from "../services/sideSize.service.js";
 import { sendEmail, sendTemplatedEmail, renderEmailTemplate, SAMPLE_VARS, FALLBACK_TEMPLATES, FRONTEND_URL, SUPPORT_EMAIL_URL, wrapper, escapeHtml, type EmailTemplateKey } from "../services/email.service.js";
 import { attachMpesaCodes } from "./bookings.controller.js";
+import { setLoginBlocked } from "../services/loginBlock.service.js";
 
 // 'ceo' is a full admin-equivalent account — same access, distinct label.
 // A pending admin (role='admin', admin_approved_at still null — see
@@ -185,6 +186,10 @@ export async function setUserSuspended(req: Request, res: Response) {
 
   if (error) return res.status(500).json({ error: "Could not update this user." });
   if (!data) return res.status(404).json({ error: "User not found." });
+  // Supabase Storage never sees users.suspended, so the login is blocked there too.
+  if (!(await setLoginBlocked(data.id, suspended))) {
+    return res.status(500).json({ error: suspended ? "Suspended, but their sign-in couldn't be blocked. Press Suspend again." : "Unsuspended, but their sign-in couldn't be unblocked. Press Unsuspend again." });
+  }
   res.status(200).json({ user: data });
 }
 

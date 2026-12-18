@@ -8,6 +8,7 @@ import { resolveHomeRoute } from '../src/lib/roleRoute';
 import { stashOAuthIntent } from '../src/lib/oauthIntent';
 import { SignedOutNotice } from '../src/components/SignedOutNotice';
 import { LinkButton } from '../src/components/ui';
+import { explainBanned } from '../src/lib/suspendedMessage';
 
 // Fixed dark palette, independent of the app-wide light/dark toggle — this
 // screen is a distinct "internal tool" identity, not a themed public page.
@@ -113,7 +114,7 @@ export default function AdminSignIn() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       setLoading(false);
-      setFormError(error.message);
+      setFormError(explainBanned(error.message));
       return;
     }
 

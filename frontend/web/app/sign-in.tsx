@@ -14,6 +14,7 @@ import { publicVenuesApi, PublicVenue } from '../src/lib/venuesApi';
 import { formatKenyaDate } from '../src/lib/slots';
 import { hhmm } from '../src/components/TimePicker';
 import { SignedOutNotice } from '../src/components/SignedOutNotice';
+import { explainBanned } from '../src/lib/suspendedMessage';
 
 const ROLES: Role[] = ['player', 'owner', 'manager'];
 const ROLE_NAMES: Record<Role, string> = { player: 'Player', owner: 'Owner', manager: 'Manager' };
@@ -134,7 +135,7 @@ export default function SignIn() {
       : await supabase.auth.signInWithPassword({ email: identifier, password });
     if (signInError) {
       setLoading(false);
-      setFormError(signInError.message === 'Invalid login credentials' ? 'That email and password don’t match. Try again, or reset your password.' : signInError.message);
+      setFormError(signInError.message === 'Invalid login credentials' ? 'That email and password don’t match. Try again, or reset your password.' : explainBanned(signInError.message));
       return;
     }
 
