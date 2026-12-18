@@ -76,3 +76,13 @@ export const placesLimiter = rateLimit({
   legacyHeaders: false,
   handler: jsonHandler("Too many place searches. Please wait a few minutes."),
 });
+
+/** "Send a test" for push notifications. Counted per person; needs requireAuth first. */
+export const pushTestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => req.user!.id,
+  handler: jsonHandler("You've sent a few tests already. Try again in a few minutes."),
+});

@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { supabase } from "../config/supabase.js";
-import { sendPush, vapidPublicKey } from "../services/push.service.js";
+import { sendPush, vapidPublicKey, isPushServiceEndpoint, MAX_PUSH_DEVICES } from "../services/push.service.js";
 
 /** The VAPID public key the browser needs to subscribe. Served here so the web app needs no extra env var. */
 export function getPushKey(_req: Request, res: Response) {
@@ -14,7 +14,7 @@ export async function subscribePush(req: Request, res: Response) {
   const endpoint = typeof sub?.endpoint === "string" ? sub.endpoint : null;
   const p256dh = sub?.keys?.p256dh;
   const auth = sub?.keys?.auth;
-  if (!endpoint || !endpoint.startsWith("https://") || typeof p256dh !== "string" || typeof auth !== "string") {
+  if (!endpoint || !isPushServiceEndpoint(endpoint) || typeof p256dh !== "string" || typeof auth !== "string" || p256dh.length > 200 || auth.length > 100) {
     return res.status(400).json({ error: "Invalid push subscription." });
   }
 
@@ -26,6 +26,15 @@ export async function subscribePush(req: Request, res: Response) {
     console.error("subscribePush error:", error);
     return res.status(500).json({ error: "Could not turn on notifications." });
   }
+
+  // Keep the newest devices only.
+  const { data: extra } = await supabase
+    .from("push_subscriptions")
+    .select("id")
+    .eq("user_id", req.user!.id)
+    .order("created_at", { ascending: false })
+    .range(MAX_PUSH_DEVICES, MAX_PUSH_DEVICES + 999);
+  if (extra?.length) await supabase.from("push_subscriptions").delete().in("id", extra.map((s) => s.id));
   res.status(204).send();
 }
 
