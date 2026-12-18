@@ -266,7 +266,10 @@ export async function removeTeamMember(req: Request, res: Response) {
   if (!isSelf && !isCaptain) return res.status(403).json({ error: "Only the captain can remove another player." });
   if (target.role === "captain") return res.status(400).json({ error: "The captain can't be removed from their own team." });
 
-  const { error: updateError } = await supabase.from("team_members").update({ status: "removed" }).eq("id", target.id);
+  // Leaving is stored as 'declined', so the invite link still lets them back
+  // in. 'removed' means the captain took them off: the link refuses them
+  // (joinTeamViaLink) until the captain invites them again.
+  const { error: updateError } = await supabase.from("team_members").update({ status: isSelf ? "declined" : "removed" }).eq("id", target.id);
   if (updateError) return res.status(500).json({ error: "Could not remove that player." });
 
   res.status(200).json({ ok: true });
@@ -305,7 +308,7 @@ export async function getTeamJoinInfo(req: Request, res: Response) {
   res.status(200).json({ team_id: team.id, name: team.name, sport: team.sport, captain_name: captain?.name ?? "The captain", member_count: count ?? 0 });
 }
 
-/** Signed-in player joins a team through its invite link. Rejoining after leaving or declining works too. */
+/** Signed-in player joins a team through its invite link. Rejoining after leaving or declining works too; a player the captain removed needs a new invite. */
 export async function joinTeamViaLink(req: Request, res: Response) {
   if (req.user!.role !== "player") return res.status(403).json({ error: "Only players can join teams." });
   const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
@@ -317,6 +320,9 @@ export async function joinTeamViaLink(req: Request, res: Response) {
 
   const { data: existing } = await supabase.from("team_members").select("*").eq("team_id", team.id).eq("user_id", req.user!.id).maybeSingle();
   if (existing?.status === "accepted") return res.status(200).json({ team_id: team.id, already: true });
+  if (existing?.status === "removed") {
+    return res.status(403).json({ error: `You're no longer on ${team.name}. Ask the captain to invite you again.` });
+  }
   if ((await activeTeamCount(req.user!.id)) >= MAX_TEAMS) {
     return res.status(400).json({ error: `You're already on ${MAX_TEAMS} teams. Leave one to join ${team.name}.` });
   }

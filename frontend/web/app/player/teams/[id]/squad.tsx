@@ -233,7 +233,7 @@ export default function TeamPage() {
                     {confirm && 'memberId' in confirm && confirm.memberId === m.id ? (
                       <View style={styles.confirm}>
                         <Text style={styles.confirmText}>
-                          {confirm.kind === 'captain' ? `Make ${m.user.name} captain? You'll stay on the team as an organiser.` : `Remove ${m.user.name} from ${team.name}?`}
+                          {confirm.kind === 'captain' ? `Make ${m.user.name} captain? You'll stay on the team as an organiser.` : `Remove ${m.user.name} from ${team.name}? They can only come back if you invite them again.`}
                         </Text>
                         <View style={styles.rowGap}>
                           <Pressable
