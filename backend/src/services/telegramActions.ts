@@ -219,20 +219,37 @@ async function cantMakeItTap(tap: Tap, user: { id: string; name: string }, kind:
   let organizerId: string | null = null;
   let venueName = "your game";
   let startAt: string | null = null;
+  let endAt: string | null = null;
+  let cancelled = false;
+  let inGame = false;
   if (kind === "s") {
-    const { data } = await supabase.from("match_sessions").select("organizer_id, start_at, venue:venues(name)").eq("id", id).maybeSingle();
+    const { data } = await supabase.from("match_sessions").select("organizer_id, start_at, end_at, phase, venue:venues(name)").eq("id", id).maybeSingle();
     organizerId = data?.organizer_id ?? null;
     venueName = (data as any)?.venue?.name ?? venueName;
     startAt = data?.start_at ?? null;
+    endAt = data?.end_at ?? null;
+    cancelled = data?.phase === "cancelled";
+    const { data: me } = await supabase.from("session_participants").select("id").eq("session_id", id).eq("user_id", user.id).eq("status", "accepted").limit(1);
+    inGame = Boolean(me?.length);
   } else {
     const { data: org } = await supabase.from("booking_participants").select("user_id").eq("booking_id", id).eq("is_organizer", true).maybeSingle();
-    const { data: b } = await supabase.from("bookings").select("start_at, venue:venues(name)").eq("id", id).maybeSingle();
+    const { data: b } = await supabase.from("bookings").select("start_at, end_at, status, venue:venues(name)").eq("id", id).maybeSingle();
     organizerId = org?.user_id ?? null;
     venueName = (b as any)?.venue?.name ?? venueName;
     startAt = b?.start_at ?? null;
+    endAt = b?.end_at ?? null;
+    cancelled = b?.status === "cancelled";
+    const { data: me } = await supabase.from("booking_participants").select("id").eq("booking_id", id).eq("user_id", user.id).eq("status", "accepted").limit(1);
+    inGame = Boolean(me?.length);
   }
   if (!organizerId) return answerCallback(tap.id, "Couldn't find this game's organiser.");
   if (organizerId === user.id) return answerCallback(tap.id, "You're the organiser: cancel or change the game in Kicko.");
+  // The button can outlive someone's place in the game (removed, left, or
+  // this chat now connected to another account): only a player still in it
+  // may tell the organiser, and only before the game is cancelled or over.
+  if (!inGame) return answerCallback(tap.id, "You're not in this game any more.");
+  if (cancelled) return answerCallback(tap.id, "This game was cancelled.");
+  if (endAt && new Date(endAt).getTime() < Date.now()) return answerCallback(tap.id, "This game is over.");
 
   const link = kind === "s" ? `/player/sessions/${id}` : `/player/bookings/${id}`;
   const { data: organizer } = await supabase.from("users").select("name").eq("id", organizerId).maybeSingle();
