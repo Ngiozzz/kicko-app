@@ -1,7 +1,7 @@
 import { supabase } from "../config/supabase.js";
 import { NOT_DELETED } from "./removeVenue.service.js";
 import { enterMatchCode } from "../controllers/checkin.controller.js";
-import { checkInState, loadGame, loadPayout, type Game, type PayoutRow } from "./matchCode.service.js";
+import { checkInState, loadGame, loadPayout, takeCodeAttempt, MAX_CODE_ATTEMPTS, type Game, type PayoutRow } from "./matchCode.service.js";
 import { getPlatformSettings } from "./settings.service.js";
 import { answerCallback, editMessage, sendRichToChat, sendTelegramRich, tgEscape as esc, type TelegramButton } from "./telegram.service.js";
 import { errorOf, ok, runAs, type Handler } from "./telegramActions.js";
@@ -186,22 +186,31 @@ async function typedCode(chatId: number, user: VenueUser, code: string): Promise
     return;
   }
   const about = await describe(candidates.map((c) => c.row));
+  // Locked games are left out, so a code can't be tested against them.
+  const unlocked = candidates.filter((c) => c.payout.match_code_attempts < MAX_CODE_ATTEMPTS);
   // The code says which game when it matches one; otherwise a single open game is the obvious one.
-  // A wrong code with several games open: ask which, so the wrong try counts against that game only.
-  const pick = candidates.find((c) => c.payout.match_code === code) ?? (candidates.length === 1 ? candidates[0] : null);
+  const pick = unlocked.find((c) => c.payout.match_code === code) ?? (candidates.length === 1 ? candidates[0] : null);
   if (pick) {
     await sendRichToChat(chatId, { text: await checkIn(user, pick, code, about.get(pick.row.id)!) }, BOT);
     return;
   }
-  await sendRichToChat(
-    chatId,
-    {
-      text: `Which game is code <code>${code}</code> for?`,
-      // Button labels are plain text: "8:00 pm · Glenn Ngio".
-      buttons: candidates.map((c) => [{ text: `${time(c.row.start_at)} · ${about.get(c.row.id)!.split(" · ")[0]}`, data: `k:${c.game.sessionId ? "s" : "b"}:${c.game.sessionId ?? c.game.bookingId}:${code}` }]),
-    },
-    BOT,
-  );
+  if (!unlocked.length) {
+    await sendRichToChat(chatId, { text: "❌ <b>Too many wrong codes.</b>\nCheck-in is locked for the games open now. Kicko support will sort out the payouts." }, BOT);
+    return;
+  }
+  // Several games open and the code matches none: it was checked against
+  // each of them, so it's a wrong try on each. Otherwise someone could keep
+  // typing codes without ever using a try.
+  let fewestLeft = MAX_CODE_ATTEMPTS;
+  for (const c of unlocked) {
+    const used = await takeCodeAttempt(c.payout.id);
+    fewestLeft = Math.min(fewestLeft, used === null ? 0 : MAX_CODE_ATTEMPTS - used);
+  }
+  const left =
+    fewestLeft > 0
+      ? `\n${fewestLeft} ${fewestLeft === 1 ? "try" : "tries"} left before check-in locks. Each wrong code counts against every game open now.`
+      : "\nCheck-in is now locked for at least one of these games. Kicko support will sort out the payout.";
+  await sendRichToChat(chatId, { text: `❌ <b>That code doesn't match any game open for check-in.</b>${left}` }, BOT);
 }
 
 // ── Entry points from telegram.service ─────────────────────────────────────

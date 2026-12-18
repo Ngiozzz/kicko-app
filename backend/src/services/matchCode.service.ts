@@ -270,29 +270,50 @@ export type EnterResult =
   | { ok: true; release_at: string }
   | { ok: false; status: number; error: string; attempts_left?: number };
 
+/**
+ * Uses up one of a game's code tries before the code is compared, so codes
+ * sent at the same moment can't share one try. Reads the stored count fresh
+ * (not a copy loaded earlier) and only moves it up by one if nobody else
+ * did first. Returns how many tries are now used, or null if none were left.
+ */
+export async function takeCodeAttempt(payoutId: string): Promise<number | null> {
+  for (let i = 0; i < 20; i++) {
+    const { data: row, error } = await supabase.from("payouts").select("match_code_attempts").eq("id", payoutId).maybeSingle();
+    if (error || !row) return null;
+    const used = Number(row.match_code_attempts ?? 0);
+    if (used >= MAX_CODE_ATTEMPTS) return null;
+    const { data: took } = await supabase.from("payouts").update({ match_code_attempts: used + 1 }).eq("id", payoutId).eq("match_code_attempts", used).select("id");
+    if (took?.length) return used + 1;
+  }
+  return null;
+}
+
+/** The message for a wrong code, given how many tries are now used. */
+export function wrongCodeResult(used: number): EnterResult {
+  const left = Math.max(0, MAX_CODE_ATTEMPTS - used);
+  return {
+    ok: false,
+    status: left === 0 ? 423 : 400,
+    error: left === 0 ? "That code is wrong, and check-in is now locked for this game. Kicko support will sort out the payout." : `That code is wrong. ${left} ${left === 1 ? "try" : "tries"} left.`,
+    attempts_left: left,
+  };
+}
+
+const LOCKED: EnterResult = { ok: false, status: 423, error: "Too many wrong codes. Check-in is locked for this game; Kicko support will sort out the payout.", attempts_left: 0 };
+
 export async function enterCode(game: Game, payout: PayoutRow, entered: string, userId: string, settings: PlatformSettings): Promise<EnterResult> {
   const state = checkInState(payout, game.startAt, settings);
   if (state === "not_required") return { ok: false, status: 400, error: "This game was booked before match codes started. It's paid out at full time as before." };
   if (state === "upcoming") return { ok: false, status: 400, error: `The code isn't showing yet. Ask the players for it from ${settings.match_code_show_before_minutes} minutes before kick-off.` };
   if (state === "missed") return { ok: false, status: 400, error: "The check-in window has closed. Kicko support will sort out this payout." };
   if (state !== "open") return { ok: false, status: 400, error: "This game is already checked in." };
-  if (payout.match_code_attempts >= MAX_CODE_ATTEMPTS) {
-    return { ok: false, status: 423, error: "Too many wrong codes. Check-in is locked for this game; Kicko support will sort out the payout.", attempts_left: 0 };
-  }
+  if (payout.match_code_attempts >= MAX_CODE_ATTEMPTS) return LOCKED;
   if (!/^\d{6}$/.test(entered)) return { ok: false, status: 400, error: "The code is 6 digits." };
 
   const actual = await ensureMatchCode(payout);
-  if (!codesMatch(entered, actual)) {
-    const attempts = payout.match_code_attempts + 1;
-    await supabase.from("payouts").update({ match_code_attempts: attempts }).eq("id", payout.id).eq("match_code_attempts", payout.match_code_attempts);
-    const left = Math.max(0, MAX_CODE_ATTEMPTS - attempts);
-    return {
-      ok: false,
-      status: left === 0 ? 423 : 400,
-      error: left === 0 ? "That code is wrong, and check-in is now locked for this game. Kicko support will sort out the payout." : `That code is wrong. ${left} ${left === 1 ? "try" : "tries"} left.`,
-      attempts_left: left,
-    };
-  }
+  const used = await takeCodeAttempt(payout.id);
+  if (used === null) return LOCKED;
+  if (!codesMatch(entered, actual)) return wrongCodeResult(used);
 
   const now = new Date();
   const releaseAt = new Date(now.getTime() + settings.payout_hold_minutes * 60_000).toISOString();
@@ -305,6 +326,8 @@ export async function enterCode(game: Game, payout: PayoutRow, entered: string, 
     .select("id")
     .maybeSingle();
   if (!updated) return { ok: false, status: 409, error: "This game was just checked in from another device." };
+  // The right code isn't a wrong try: give it back (the count is shown to admins as wrong tries).
+  await supabase.from("payouts").update({ match_code_attempts: used - 1 }).eq("id", payout.id).eq("match_code_attempts", used);
 
   const holdMins = settings.payout_hold_minutes;
   for (const playerId of await paidPlayerIds(game)) {
