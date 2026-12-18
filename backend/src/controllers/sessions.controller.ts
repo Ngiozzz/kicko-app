@@ -1,4 +1,4 @@
-import { returnPayment } from "../services/returnPayment.service.js";
+import { returnPayment, sessionCancelRefundId, isDuplicate } from "../services/returnPayment.service.js";
 import { ensurePayout } from "../services/ensurePayout.service.js";
 import { warnAdmins } from "../services/adminAlerts.service.js";
 import crypto from "node:crypto";
@@ -207,8 +207,18 @@ function activeParticipantIds(participants: any[]): string[] {
   return participants.filter((p) => p.status !== "removed").map((p) => p.id);
 }
 
-/** Refunds every participant who's paid something, one at a time — a single failure is logged, not fatal to the rest. `onlyMissing` skips anyone who already has a refund. Returns how many it added. */
-async function refundAllPaidParticipants(session: { id: string; start_at: string; created_at: string }, reason: string, settings: PlatformSettings, onlyMissing = false): Promise<number> {
+/**
+ * Refunds every participant who's paid something, one at a time — a single
+ * failure is logged, not fatal to the rest. Returns how many it added refunds for.
+ *
+ * Each payment gets its own refund row with a fixed id (sessionCancelRefundId),
+ * holding its part of the player's refund. A payment that lands while the game
+ * is being cancelled is returned whole under the same id, so whichever comes
+ * first wins and it can never be refunded twice or left out. Running this
+ * again (`repairing`) only adds the rows still missing, and leaves alone
+ * anyone refunded some other way, such as a cancellation from before these rows.
+ */
+async function refundAllPaidParticipants(session: { id: string; start_at: string; created_at: string }, reason: string, settings: PlatformSettings, repairing = false): Promise<number> {
   let added = 0;
   const { data: participants } = await getParticipants(session.id);
   for (const participant of participants ?? []) {
@@ -216,26 +226,59 @@ async function refundAllPaidParticipants(session: { id: string; start_at: string
     // removed (removeParticipant); their row only stays to keep the fee in
     // the accounts. Refunding them again here paid them twice.
     if (!participant.paid || participant.status === "removed") continue;
-    const totalPaid = await getParticipantPaidTotal(participant.id);
+    const { data: payments, error: paymentsError } = await supabase.from("payments").select("id, payer_id, amount").eq("status", "success").eq("session_participant_id", participant.id).order("created_at").order("id");
+    if (paymentsError) {
+      console.error(`refundAllPaidParticipants: could not read payments for participant ${participant.id}`, paymentsError);
+      continue;
+    }
+    const totalPaid = (payments ?? []).reduce((sum, p) => sum + Number(p.amount), 0);
     if (totalPaid <= 0) continue;
-    // Belt and braces: never refund more than is left after earlier refunds.
-    // Payments returned whole (returnPayment) are already out of totalPaid.
-    const { data: earlierRows, error: earlierError } = await supabase.from("refunds").select("amount, status, payment:payments(status)").eq("session_participant_id", participant.id);
-    const earlier = (earlierRows ?? []).filter((r: any) => r.payment?.status !== "cancelled");
-    if (onlyMissing && (earlierError || earlier.length)) continue;
+    const slotIds = new Set((payments ?? []).map((p) => sessionCancelRefundId(p.id)));
+    // Never refund more than is left after earlier refunds (not counting this
+    // cancellation's own rows). Payments returned whole are already out of totalPaid.
+    const { data: earlierRows, error: earlierError } = await supabase.from("refunds").select("id, amount, status, payment:payments(status)").eq("session_participant_id", participant.id);
+    if (earlierError) {
+      console.error(`refundAllPaidParticipants: could not read refunds for participant ${participant.id}`, earlierError);
+      continue;
+    }
+    const earlier = (earlierRows ?? []).filter((r: any) => r.payment?.status !== "cancelled" && !slotIds.has(r.id));
+    if (repairing && earlier.length) continue;
     const alreadyRefunded = earlier.filter((r) => r.status !== "denied").reduce((sum, r) => sum + Number(r.amount), 0);
     const refundAmount = Math.min(computeParticipantRefund(session, totalPaid, settings), +(totalPaid - alreadyRefunded).toFixed(2));
     if (refundAmount <= 0) continue;
-    const { error } = await supabase.from("refunds").insert({
-      session_participant_id: participant.id,
-      amount: refundAmount,
-      pct: computeRefundPct(isWalkIn(session), hoursToKickoff(session), settings),
-      reason,
-      status: refundStartStatus(),
-      resolved_at: new Date().toISOString(),
-    });
-    if (error) console.error(`refundAllPaidParticipants: failed for participant ${participant.id}`, error);
-    else added++;
+
+    // Split it over the payments, in cents. The booking fee was added to the
+    // first payment (the share), so later ones (top-ups) each get the policy's
+    // percentage of themselves and the first takes what's left. A top-up that's
+    // returned whole instead then leaves exactly the share's refund behind.
+    const pct = computeRefundPct(isWalkIn(session), hoursToKickoff(session), settings);
+    const parts = new Array<number>((payments ?? []).length).fill(0);
+    let left = Math.round(refundAmount * 100);
+    for (let i = parts.length - 1; i >= 1; i--) {
+      parts[i] = Math.min(Math.round(Number(payments![i].amount) * pct), left);
+      left -= parts[i];
+    }
+    parts[0] = left;
+    let addedHere = false;
+    for (const [i, payment] of (payments ?? []).entries()) {
+      const cents = parts[i];
+      if (cents <= 0) continue;
+      const { error } = await supabase.from("refunds").insert({
+        id: sessionCancelRefundId(payment.id),
+        session_participant_id: participant.id,
+        payment_id: payment.id,
+        payer_id: payment.payer_id,
+        amount: cents / 100,
+        pct,
+        reason,
+        status: refundStartStatus(),
+        resolved_at: new Date().toISOString(),
+      });
+      // Already there: refunded earlier in this cancellation, or returned whole as it landed.
+      if (error && !isDuplicate(error)) console.error(`refundAllPaidParticipants: failed for payment ${payment.id}`, error);
+      else if (!error) addedHere = true;
+    }
+    if (addedHere) added++;
   }
   return added;
 }
@@ -439,11 +482,11 @@ export async function applySessionPayment(payment: { id: string; payer_id: strin
   const { data: session } = participant ? await loadSession(participant.session_id) : { data: null };
   if (!participant || !session) return { session: null, funded: false, wasReturned: false };
 
-  const giveBack = async (reason: string) => {
-    await returnPayment(payment, reason);
+  const giveBack = async (reason: string, refundId?: string) => {
+    await returnPayment(payment, reason, refundId);
     return { session, funded: session.phase === "funded", wasReturned: true };
   };
-  if (session.phase === "cancelled") return giveBack("The game was cancelled before your payment came in.");
+  if (session.phase === "cancelled") return giveBack("The game was cancelled before your payment came in.", sessionCancelRefundId(payment.id));
   if (participant.status !== "accepted") return giveBack("You had already left the game when your payment came in.");
   if (session.phase === "funded") {
     // Funded without this payment, so somebody else covered it. If it was
@@ -460,11 +503,12 @@ export async function applySessionPayment(payment: { id: string; payer_id: strin
 
   const outcome = await recomputeSessionFunding(participant.id);
   if (outcome.session?.phase !== "cancelled") return { ...outcome, wasReturned: false };
-  // Cancelled while this was settling. Give it back unless the cancellation
-  // already counted it in the player's refund.
-  const { data: refunds } = await supabase.from("refunds").select("id").eq("session_participant_id", participant.id).limit(1);
-  if (!refunds?.length) await returnPayment(payment, "The game was cancelled before your payment came in.");
-  return { ...outcome, wasReturned: true };
+  // Cancelled while this was settling. Give it back whole, unless the
+  // cancellation already counted it: then the shared refund id is taken and
+  // returnPayment leaves it in the player's refund.
+  await returnPayment(payment, "The game was cancelled before your payment came in.", sessionCancelRefundId(payment.id));
+  const { data: after } = await supabase.from("payments").select("status").eq("id", payment.id).maybeSingle();
+  return { ...outcome, wasReturned: after?.status === "cancelled" };
 }
 
 // Recomputes whether the session is now fully funded and, if so, flips phase

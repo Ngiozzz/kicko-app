@@ -28,6 +28,17 @@ export function splitCancelRefundId(bookingId: string, payerId: string): string 
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
+/**
+ * One fixed refund id per payment when a group game is cancelled. The
+ * cancellation's refund for that payment and a whole return of it (because it
+ * landed while the game was being cancelled) share this id, so the database
+ * keeps only whichever came first and the money can't go back twice.
+ */
+export function sessionCancelRefundId(paymentId: string): string {
+  const h = createHash("sha256").update(`session-cancel:${paymentId}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 /** Postgres "already exists": the refund with this fixed id was recorded first by the other path. */
 export const isDuplicate = (error: { code?: string } | null | undefined) => error?.code === "23505";
 
