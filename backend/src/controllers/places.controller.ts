@@ -8,6 +8,9 @@ import { autocomplete, coordsFromMapsUrl, details, inKenya, isPlaceId, PlacesUna
 
 const SESSION_RE = /^[A-Za-z0-9-]{8,64}$/;
 
+/** Signed in (optionalAuth) or a visitor known only by IP: each gets its own daily share. */
+const requester = (req: Request) => ({ userId: req.user?.id ?? null, ip: req.ip });
+
 function fail(res: Response, err: unknown) {
   // 503 + fallback tells the website to switch to a plain text box.
   if (err instanceof PlacesUnavailable) return res.status(503).json({ error: err.message, fallback: true });
@@ -22,7 +25,7 @@ export async function placesAutocomplete(req: Request, res: Response) {
   const session = typeof req.query.session === "string" && SESSION_RE.test(req.query.session) ? req.query.session : undefined;
   const kind = req.query.kind === "area" ? "area" : "venue";
   try {
-    res.status(200).json({ suggestions: await autocomplete(q, session, kind) });
+    res.status(200).json({ suggestions: await autocomplete(q, session, kind, requester(req)) });
   } catch (err) {
     fail(res, err);
   }
@@ -33,7 +36,7 @@ export async function placeDetails(req: Request, res: Response) {
   if (!isPlaceId(req.params.placeId)) return res.status(400).json({ error: "Unknown place." });
   const session = typeof req.query.session === "string" && SESSION_RE.test(req.query.session) ? req.query.session : undefined;
   try {
-    res.status(200).json({ place: await details(req.params.placeId, session) });
+    res.status(200).json({ place: await details(req.params.placeId, session, requester(req)) });
   } catch (err) {
     fail(res, err);
   }

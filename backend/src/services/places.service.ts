@@ -13,16 +13,60 @@ const KEY = process.env.GOOGLE_MAPS_API_KEY ?? "";
 // Per API, per day (Kenya time). Plenty for Kicko today; raise via env.
 const DAILY_CAP = Number(process.env.GOOGLE_DAILY_CAP ?? 2000);
 
+// Visitors without an account may use only part of the day's cap, so they
+// can never switch place search off for signed-in owners and players.
+const VISITOR_SHARE = Number(process.env.GOOGLE_VISITOR_SHARE ?? 0.5);
+// Each requester's own daily share, per API. Visitors are counted by IP,
+// which mobile networks share between many people, hence the higher number.
+const PER_ACCOUNT_DAILY = Number(process.env.GOOGLE_PER_ACCOUNT_DAILY ?? 300);
+const PER_VISITOR_IP_DAILY = Number(process.env.GOOGLE_PER_VISITOR_IP_DAILY ?? 200);
+
 type Api = "autocomplete" | "details" | "staticmap" | "geocode";
 
 export class PlacesUnavailable extends Error {}
+/** This requester used their own share for today; others are unaffected. */
+export class PlacesQuotaUsed extends PlacesUnavailable {}
 
-async function guard(api: Api) {
+/** Who is asking, for place searches anyone can make. */
+export type Requester = { userId?: string | null; ip?: string };
+
+// In memory: resets if the server restarts, which only ever gives more.
+let quotaDay = "";
+const quotaUsed = new Map<string, number>();
+
+const kenyaDay = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+
+function takeOwnShare(api: Api, who: Requester) {
+  const today = kenyaDay();
+  if (today !== quotaDay) {
+    quotaDay = today;
+    quotaUsed.clear();
+  }
+  const key = who.userId ? `${api}:user:${who.userId}` : `${api}:ip:${who.ip ?? "unknown"}`;
+  const limit = who.userId ? PER_ACCOUNT_DAILY : PER_VISITOR_IP_DAILY;
+  const used = quotaUsed.get(key) ?? 0;
+  if (used >= limit) throw new PlacesQuotaUsed("You've used place search a lot today. Type the place instead.");
+  quotaUsed.set(key, used + 1);
+}
+
+async function guard(api: Api, who?: Requester) {
   if (!KEY) throw new PlacesUnavailable("Google Maps is not set up.");
+  // Checked before the shared counter, so a requester over their share uses none of it.
+  if (who) takeOwnShare(api, who);
+  // Visitors look before adding, so once their part is used up their
+  // refused searches don't eat into what's kept for signed-in people.
+  if (who && !who.userId) {
+    const { data: row, error: readError } = await supabase.from("google_api_usage").select("calls").eq("day", kenyaDay()).eq("api", api).maybeSingle();
+    if (readError) throw new PlacesUnavailable("Could not check today's Google usage.");
+    if ((row?.calls ?? 0) >= DAILY_CAP * VISITOR_SHARE) throw new PlacesUnavailable("Place search is resting for today.");
+  }
   const { data, error } = await supabase.rpc("bump_google_api_usage", { p_api: api });
   if (error) throw new PlacesUnavailable("Could not check today's Google usage.");
   if (typeof data === "number" && data > DAILY_CAP) {
     if (data === DAILY_CAP + 1) console.warn(`[places] daily cap of ${DAILY_CAP} reached for ${api}; falling back until tomorrow`);
+    throw new PlacesUnavailable("Place search is resting for today.");
+  }
+  if (who && !who.userId && typeof data === "number" && data > DAILY_CAP * VISITOR_SHARE) {
     throw new PlacesUnavailable("Place search is resting for today.");
   }
 }
@@ -34,8 +78,8 @@ export type PlaceSuggestion = { place_id: string; name: string; secondary: strin
  * courts, schools, clubs); kind "area" only for areas, for the "near me"
  * fallback when someone won't share their location. Kenya only.
  */
-export async function autocomplete(input: string, sessionToken: string | undefined, kind: "venue" | "area"): Promise<PlaceSuggestion[]> {
-  await guard("autocomplete");
+export async function autocomplete(input: string, sessionToken: string | undefined, kind: "venue" | "area", who: Requester): Promise<PlaceSuggestion[]> {
+  await guard("autocomplete", who);
   const res = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": KEY },
@@ -66,8 +110,8 @@ export type PlaceDetails = { place_id: string; address: string; area: string; la
  * autocomplete calls makes Google bill the whole search as one session.
  * Only "Essentials" fields are asked for, the cheapest tier.
  */
-export async function details(placeId: string, sessionToken: string | undefined): Promise<PlaceDetails> {
-  await guard("details");
+export async function details(placeId: string, sessionToken: string | undefined, who: Requester): Promise<PlaceDetails> {
+  await guard("details", who);
   const qs = sessionToken ? `?sessionToken=${encodeURIComponent(sessionToken)}` : "";
   const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}${qs}`, {
     headers: { "X-Goog-Api-Key": KEY, "X-Goog-FieldMask": "id,formattedAddress,shortFormattedAddress,location,addressComponents" },
