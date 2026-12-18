@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { supabase } from "../config/supabase.js";
 import { refundStartStatus } from "../jobs/processRefunds.js";
 import { notify } from "./notifications.service.js";
@@ -17,7 +18,21 @@ export const returnedMessage = (amount: number) =>
  * returned". That makes this safe to call twice, and keeps the money out of
  * every total that adds up successful payments.
  */
-export async function returnPayment(payment: ReturnablePayment, reason: string): Promise<void> {
+/**
+ * One fixed refund id per player per split booking cancellation. A
+ * cancellation and a payment landing during it can both decide to send that
+ * player's money back; with the same id the database keeps only the first.
+ */
+export function splitCancelRefundId(bookingId: string, payerId: string): string {
+  const h = createHash("sha256").update(`split-cancel:${bookingId}:${payerId}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** Postgres "already exists": the refund with this fixed id was recorded first by the other path. */
+export const isDuplicate = (error: { code?: string } | null | undefined) => error?.code === "23505";
+
+/** `refundId` is for a split booking cancelled while this payment settled: see splitCancelRefundId. */
+export async function returnPayment(payment: ReturnablePayment, reason: string, refundId?: string): Promise<void> {
   const { data: claimed, error } = await supabase.from("payments").update({ status: "cancelled" }).eq("id", payment.id).eq("status", "success").select("id");
   if (!error && !claimed?.length) return;
 
@@ -25,6 +40,7 @@ export async function returnPayment(payment: ReturnablePayment, reason: string):
     ? { error }
     : await supabase.from("refunds").insert({
         ...(payment.session_participant_id ? { session_participant_id: payment.session_participant_id } : { booking_id: payment.booking_id }),
+        ...(refundId ? { id: refundId } : {}),
         payment_id: payment.id,
         payer_id: payment.payer_id,
         amount: payment.amount,
@@ -33,6 +49,11 @@ export async function returnPayment(payment: ReturnablePayment, reason: string):
         status: refundStartStatus(),
         resolved_at: new Date().toISOString(),
       });
+  if (refundError && isDuplicate(refundError)) {
+    // The cancellation already refunded this player, so this payment is kept and counted there.
+    await supabase.from("payments").update({ status: "success" }).eq("id", payment.id).eq("status", "cancelled");
+    return;
+  }
   if (refundError) {
     console.error(`returnPayment: could not record the refund for payment ${payment.id}`, refundError);
     await supabase.from("payments").update({ status: "success" }).eq("id", payment.id).eq("status", "cancelled");

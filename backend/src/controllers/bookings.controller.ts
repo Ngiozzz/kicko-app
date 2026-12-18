@@ -1,4 +1,4 @@
-import { returnPayment } from "../services/returnPayment.service.js";
+import { returnPayment, splitCancelRefundId, isDuplicate } from "../services/returnPayment.service.js";
 import { ensurePayout } from "../services/ensurePayout.service.js";
 import type { Request, Response } from "express";
 import { hasTelegram } from "../services/telegram.service.js";
@@ -82,6 +82,8 @@ async function refundAllPaidBookingParticipants(booking: { id: string; start_at:
       if (earlierError || earlier?.length) continue;
     }
     const { error } = await supabase.from("refunds").insert({
+      // Same id as a late payment's return (applySplitPayment), so only one of them is kept.
+      ...(participant.user?.id ? { id: splitCancelRefundId(booking.id, participant.user.id) } : {}),
       booking_id: booking.id,
       amount: refundAmount,
       pct: computeRefundPct(booking.is_walk_in, hoursToKickoff(booking), settings),
@@ -90,6 +92,7 @@ async function refundAllPaidBookingParticipants(booking: { id: string; start_at:
       status: refundStartStatus(),
       resolved_at: new Date().toISOString(),
     });
+    if (isDuplicate(error)) continue;
     if (error) console.error(`refundAllPaidBookingParticipants: failed for participant ${participant.id}`, error);
     else added++;
   }
@@ -212,9 +215,9 @@ export async function applySplitPayment(payment: { id: string; payer_id: string;
 
   const outcome = await recomputeSplitBookingFunding(payment.booking_id);
   if (outcome.booking?.status !== "cancelled") return { ...outcome, wasReturned: false };
-  // Cancelled while this was settling. Give it back unless the cancellation already refunded this player.
-  const { data: refunds } = await supabase.from("refunds").select("id").eq("booking_id", payment.booking_id).eq("payer_id", payment.payer_id).limit(1);
-  if (!refunds?.length) await returnPayment(payment, "The booking was cancelled before your payment came in.");
+  // Cancelled while this was settling. Give it back unless the cancellation
+  // refunds this player: the shared refund id lets only one of them through.
+  await returnPayment(payment, "The booking was cancelled before your payment came in.", splitCancelRefundId(payment.booking_id, payment.payer_id));
   return { ...outcome, wasReturned: true };
 }
 
