@@ -247,8 +247,32 @@ const VENUE_HELP =
 const HELP =
   "This bot sends your Kicko booking confirmations and game reminders.\n\nTo connect: open Kicko → Settings → Notifications → <b>Connect Telegram</b>.\nTo stop: send /stop.";
 
+// Telegram's deliveries skip the shared per-IP limit (they all come from
+// Telegram's own servers), so each chat gets its own: one person sending a
+// flood of messages or taps only slows themselves, and can't use up the
+// bot's sending allowance with replies.
+const CHAT_WINDOW_MS = 60_000;
+const CHAT_LIMIT = 20;
+const chatHits = new Map<string, { start: number; count: number }>();
+
+/** True if this chat sent more than CHAT_LIMIT updates in the last minute. */
+export function chatOverLimit(bot: BotKey, chatId: unknown, now = Date.now()): boolean {
+  if (chatId == null) return false;
+  if (chatHits.size > 10_000) for (const [k, v] of chatHits) if (now - v.start >= CHAT_WINDOW_MS) chatHits.delete(k);
+  const key = `${bot}:${chatId}`;
+  const hit = chatHits.get(key);
+  if (!hit || now - hit.start >= CHAT_WINDOW_MS) {
+    chatHits.set(key, { start: now, count: 1 });
+    return false;
+  }
+  hit.count++;
+  if (hit.count === CHAT_LIMIT + 1) console.warn(`[telegram${bot === "venue" ? ":venue" : ""}] chat ${chatId} sent over ${CHAT_LIMIT} updates in a minute; ignoring until it slows down`);
+  return hit.count > CHAT_LIMIT;
+}
+
 /** Handles one update from Telegram (webhook or polling). Only private chats with the bot matter. */
 export async function handleUpdate(update: any, bot: BotKey = "app"): Promise<void> {
+  if (chatOverLimit(bot, update?.message?.chat?.id ?? update?.callback_query?.message?.chat?.id ?? update?.callback_query?.from?.id)) return;
   // Button taps and free-text replies are player actions: telegramActions.ts
   // (loaded lazily, it pulls in the booking/session controllers).
   // One line per update (no message text, no names): enough to trace a tap that went nowhere.
@@ -366,10 +390,4 @@ async function poll(bot: BotKey): Promise<void> {
   }
 }
 
-export function webhookSecretMatches(header: unknown): boolean {
-  const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
-  if (!secret || typeof header !== "string") return false;
-  const a = Buffer.from(header);
-  const b = Buffer.from(secret);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
+export { webhookSecretMatches } from "./telegramSecret.js";

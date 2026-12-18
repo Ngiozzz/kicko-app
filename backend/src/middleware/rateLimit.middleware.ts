@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import rateLimit from "express-rate-limit";
+import { webhookSecretMatches } from "../services/telegramSecret.js";
 
 const jsonHandler = (message: string) => (req: Request, res: Response) => {
   res.status(429).json({ error: message });
@@ -11,6 +12,14 @@ export const apiLimiter = rateLimit({
   limit: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  // Telegram delivers every user's bot messages from its own servers, so
+  // counting them by IP lets one person's flood block everyone's. They're
+  // limited per chat instead (telegram.service.ts chatOverLimit). Only real
+  // deliveries carry the secret; anything else is still counted here.
+  skip: (req) =>
+    req.method === "POST" &&
+    (req.path === "/telegram/webhook" || req.path === "/telegram/venue-webhook") &&
+    webhookSecretMatches(req.headers["x-telegram-bot-api-secret-token"]),
   handler: jsonHandler("Too many requests. Please try again later."),
 });
 
